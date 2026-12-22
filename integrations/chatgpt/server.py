@@ -54,8 +54,12 @@ def _session(*, write: bool = False):
 def _actions(world: WorldState) -> dict[str, ActionIntent]:
     if world.protagonist().death_year is not None:
         return {}
+    # Compute eligible future choices under the corrected rules without changing the saved world.
+    future = world.model_copy(deep=True) if world.schema_version == 1 else world
+    if future is not world:
+        future.schema_version = 2
     return {opt.category: opt for opt in derive_options(
-        world, world.current_year - world.protagonist().birth_year
+        future, world.current_year - world.protagonist().birth_year
     ) if opt.description != CUSTOM_SENTINEL}
 
 
@@ -72,6 +76,10 @@ def _card(state: Session) -> dict[str, Any]:
         "stage": stage, "revision": state.revision, "name": person.name, "year": year,
         "age": (year if person.death_year is None else person.death_year) - person.birth_year,
         "story": state.story,
+        "ruleset_version": world.schema_version,
+        "next_year_ruleset": 2,
+        "ruleset_notice": ("The next explicitly committed year uses corrected rules v2; prior records stay unchanged."
+                           if world.schema_version == 1 else "Corrected rules v2."),
         "can_start_new": len(state.paused) < MAX_PAUSED and state.revision < 1000,
         "paused": [{"slot": slot, "name": life.world.protagonist().name,
                     "year": life.world.current_year} for slot, life in state.paused.items()
@@ -226,6 +234,7 @@ def play_one_year(revision: Revision, choice_id: str) -> dict[str, Any]:
         if choice_id != "drift" and choice_id not in choices:
             raise ValueError("That choice is not on the current card.")
         staged = world.model_copy(deep=True)
+        staged.schema_version = 2
         result = default_director(staged).run_year(choices.get(choice_id))
         state.favor = advance_favor(staged, state.favor)
         state.world, state.revision, state.story = staged, state.revision + 1, result.narrative
@@ -356,6 +365,7 @@ def play_planned_year(revision: Revision, plan_id: Annotated[str, Field(max_leng
         if state.legacy is not None or (state.favor is not None and state.favor.offered):
             raise ValueError("Resolve the pending family decision before advancing time.")
         staged = world.model_copy(deep=True)
+        staged.schema_version = 2
         result, receipt = planning.run(staged, plan_id)
         state.favor = advance_favor(staged, state.favor)
         state.world, state.revision, state.story = staged, state.revision + 1, result.narrative

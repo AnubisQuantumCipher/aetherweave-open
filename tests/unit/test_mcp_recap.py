@@ -37,7 +37,7 @@ def test_get_recap_fresh_life_no_autoplay_returns_zero_catchup(sandbox: Path) ->
     assert recap["current_year"] == minted["year"]
 
 
-def test_get_recap_with_autoplay_advances_time(sandbox: Path) -> None:
+def test_legacy_recap_does_not_advance_time(sandbox: Path) -> None:
     """Autoplay-enabled life with simulated wall-clock advance must
     register > 0 catchup years inside get_recap."""
     from aetherweave.persistence import load_world, save_world
@@ -55,9 +55,9 @@ def test_get_recap_with_autoplay_advances_time(sandbox: Path) -> None:
     save_world(world, life_id=life_id)
 
     recap = mcp_server.get_recap(life_id=life_id)
-    assert recap["years_advanced_during_catchup"] > 0
+    assert recap["years_advanced_during_catchup"] == 0
     # And the world's current_year must have advanced by that amount.
-    assert recap["current_year"] >= minted["year"] + recap["years_advanced_during_catchup"]
+    assert recap["current_year"] == minted["year"]
 
 
 def test_get_recap_narrative_mentions_protagonist_and_is_non_empty(sandbox: Path) -> None:

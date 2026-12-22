@@ -47,4 +47,12 @@ Optional real browser qualification: after building, run `node tests/mobile-prev
 - Ask for a life briefing only on request: `life_recap(opt_in=true)`. Keep the returned `next_cursor` and page through `has_more`; on a life/generation switch refresh intentionally. A recurring Dot recap requires separate user opt-in. It should read committed state, remain quiet if no meaningful new event or changed commitment, and never advance time. No scheduled task is created by the game.
 - Ask for a life journal: `life_journal` returns a bounded JSON page with evidence indexes and family context. Follow `next_cursor` only at the same committed revision. If stale, start a fresh journal. The browser can download each page. This is fictional history, not a complete restore archive or authenticated record. The checksummed portable save remains the transfer/recovery mechanism.
 
+New lives use simulation ruleset 2. A loaded historical ruleset-1 save
+remains readable without rewriting committed events. Read-only plan
+previews describe the eligible future corrected rules; the authorized
+next-year commit upgrades only the staged copy. Historical records and
+paused worlds are preserved. No automatic life advancement is performed.
+A save checksum protects integrity against accidental corruption, not
+authenticity; prior conversation memories are not the save.
+
 Voice-first means the tool output can be read aloud without a dashboard; transport tests exercise MCP and browser with synthetic worlds. They do not prove every device supports the same tools, actual speech recognition, external account installation, or public retention. See the [official capability research](../../../reports/dot_native_research_v0.10.0.md) for the platform boundaries.

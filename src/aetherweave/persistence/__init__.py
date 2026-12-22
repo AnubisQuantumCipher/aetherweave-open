@@ -1,4 +1,4 @@
-"""Persistence (SQLite index + atomic per-life JSON/JSONL). Hierarchical memory."""
+"""Local atomic JSON snapshots with OS locking and content-CAS writes."""
 from __future__ import annotations
 
 from .store import (

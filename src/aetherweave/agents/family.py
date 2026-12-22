@@ -22,9 +22,8 @@ intentionally don't touch:
   3. Inheritance. When a parent dies (BiologyAgent emits the Death event
      via the protagonist mortality path; for NPCs we run a deterministic
      mortality check here against the same rule), the protagonist gets a
-     small wealth_proxy bump (stored on values_alignment as
-     ``wealth_proxy`` since CareerState doesn't have a wealth field yet)
-     plus a memory-eligible ``loss`` event tagged ``inheritance``.
+     loss event. Legacy rules also recorded a wealth_proxy bump; corrected
+     rules do not claim estate transfers without a real accounting operation.
 
 Determinism: every draw routes through ``rng_factory("family")``. Child
 blending uses a fresh random.Random seeded from the family stream so
@@ -148,6 +147,13 @@ class FamilyAgent(AgentBase):
         if partner_id is None:
             return None
 
+        if world.schema_version >= 2:
+            partner = world.characters.get(partner_id)
+            if (partner is None or partner.death_year is not None or age < 18
+                    or year - partner.birth_year < 18 or _is_married(partner)
+                    or known_union_partners(world, partner_id) - {prot.id}):
+                return None
+
         edge = world.graph.get(prot.id, partner_id)
         if edge is None:
             return None
@@ -193,6 +199,9 @@ class FamilyAgent(AgentBase):
         prot.values_alignment["partner_id_hash"] = float(stable_hash32(partner_id) % 100000)
 
         partner = world.characters.get(partner_id)
+        if world.schema_version >= 2 and partner is not None:
+            partner.values_alignment["marriage_year"] = float(year)
+            partner.values_alignment["partner_id_hash"] = float(stable_hash32(prot.id) % 100000)
         partner_name = partner.name if partner is not None else "their partner"
         return Event(
             year=year,
@@ -245,6 +254,16 @@ class FamilyAgent(AgentBase):
             # A legacy invalid romantic edge must not create an unrelated
             # child by pretending the recorded partner never existed.
             return None
+        if world.schema_version >= 2:
+            if partner is None:
+                # A known union cannot silently be replaced by an unnamed partner.
+                # An independently recorded anonymous NPC marriage has no person ID.
+                if "npc_partner_hash" not in prot.values_alignment or known_union_partners(world, prot.id):
+                    return None
+            elif (partner.death_year is not None or year - partner.birth_year < 18
+                  or "npc_partner_hash" in partner.values_alignment
+                  or known_union_partners(world, partner.id) - {prot.id}):
+                return None
         partner_traits = partner.traits if partner is not None else TraitVector()
 
         # Seed a fresh RNG for trait blending so heritability noise
@@ -252,6 +271,9 @@ class FamilyAgent(AgentBase):
         # in the same lineage don't collide.
         existing_kids = _children_of(world, prot.id)
         child_idx = len(existing_kids)
+        if world.schema_version >= 2:
+            child_idx = len(FamilyTree.from_graph(world.graph, character_ids=world.characters)
+                            .children_of(prot.id))
         blend_rng = random.Random(
             (world.seed ^ (year << 12) ^ (child_idx + 1) ^ 0xC81D) & 0xFFFFFFFF
         )
@@ -348,12 +370,16 @@ class FamilyAgent(AgentBase):
             npc.death_year = year
             tags = ["death", "loss"]
             inheritance_applied = False
-            if _is_parent_of(npc.id, prot.id):
+            parent_known = (_is_parent_of(npc.id, prot.id) if world.schema_version < 2
+                            else npc.id in FamilyTree.from_graph(
+                                world.graph, character_ids=world.characters).parents.get(prot.id, set()))
+            if parent_known:
                 tags.append("parent_death")
-                # Inheritance bump on the protagonist's wealth_proxy.
-                cur = float(prot.values_alignment.get("wealth_proxy", 0.5))
-                prot.values_alignment["wealth_proxy"] = min(1.0, cur + _INHERITANCE_WEALTH_BUMP)
-                inheritance_applied = True
+                if world.schema_version < 2:
+                    # Historical compatibility only, never a current estate transfer.
+                    cur = float(prot.values_alignment.get("wealth_proxy", 0.5))
+                    prot.values_alignment["wealth_proxy"] = min(1.0, cur + _INHERITANCE_WEALTH_BUMP)
+                    inheritance_applied = True
             if inheritance_applied:
                 tags.append("inheritance")
             events.append(Event(
@@ -404,10 +430,8 @@ def _family_orientation(traits: TraitVector) -> float:
 def _blend_traits(a: TraitVector, b: TraitVector, rng: random.Random) -> TraitVector:
     """Seeded-RNG heritability blend.
 
-    TraitVector.heritability_blend builds an internal random.Random
-    without accepting a seed, so we re-implement the same midpoint +
-    mutation math here using the caller-supplied RNG. This keeps child
-    trait outcomes reproducible across reruns of the same seed.
+    The midpoint + mutation math uses the caller-supplied RNG, preserving
+    historical arithmetic and reproductive outcomes under the same seed.
     """
     mutation = 0.12
     blended: dict[str, float] = {}
@@ -439,8 +463,32 @@ def _current_partner_id(world: WorldState) -> str | None:
             continue
         kinds = [str(h.get("kind", "")) for h in rel.history]
         if "romantic_start" in kinds and "romantic_end" not in kinds:
+            if world.schema_version >= 2:
+                partner = world.characters.get(b)
+                if partner is None or partner.death_year is not None:
+                    continue
             return b
     return None
+
+
+def known_union_partners(world: WorldState, person_id: str) -> set[str]:
+    """Graph-proven unions, including legacy known marriages.
+
+    A death/end marker must never turn an identified partner into an anonymous
+    spouse. Keep historical marriage edges conservative until divorce/remarriage
+    has its own authoritative transition.
+    """
+    partners: set[str] = set()
+    for (a, b), edge in world.graph.edges.items():
+        if person_id not in (a, b):
+            continue
+        other = b if a == person_id else a
+        if other == person_id or other not in world.characters:
+            continue
+        kinds = [str(entry.get("kind", "")) for entry in edge.history]
+        if "marriage" in kinds or ("romantic_start" in kinds and "romantic_end" not in kinds):
+            partners.add(other)
+    return partners
 
 
 def _romantic_start_year(edge: Relationship) -> int | None:

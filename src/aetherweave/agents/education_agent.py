@@ -98,6 +98,10 @@ class EducationAgent(AgentBase):
 
         events: list[Event] = []
         ed = prot.education_record
+        restricted = False
+        if world.schema_version >= 2:
+            from aetherweave.simulation.life_context import derive_life_context
+            restricted = derive_life_context(world).status in {"incarcerated", "hospitalized", "deceased"}
         # Legacy saves lack enrollment counters. Recover only the attendance
         # supported by their recorded schooling; never invent missing years.
         if ed.college_years is None:
@@ -107,13 +111,14 @@ class EducationAgent(AgentBase):
 
         # Phase 1: primary + secondary, ages 5..17. Auto-attended.
         if _PRIMARY_START <= age < _SECONDARY_END:
-            _attend_year(prot)
+            if not restricted:
+                _attend_year(prot)
             return events
 
         # Phase 2: graduation transitions fire at the START of the year
         # the protagonist turns the threshold age. Each emits at most
         # once because _record_degree is rank-gated.
-        if age == _SECONDARY_END:
+        if age == _SECONDARY_END and (world.schema_version < 2 or ed.years_attended >= 13):
             ev = _record_degree(prot, year, _DEGREE_SECONDARY)
             if ev is not None:
                 events.append(ev)
@@ -123,7 +128,7 @@ class EducationAgent(AgentBase):
         focus = getattr(world, "_annual_focus", "")
         explicit = focus in {"education_study", "education_work"} and education_focus_allowed(world, year)
         # Phase 3: college window, ages 18..21. Open iff choice, trait OR dice.
-        if _SECONDARY_END <= age < _COLLEGE_END:
+        if not restricted and _SECONDARY_END <= age < _COLLEGE_END:
             if explicit:
                 ed.college_enrolled = focus == "education_study"
             if self._wants_college(prot, rng):
@@ -140,7 +145,7 @@ class EducationAgent(AgentBase):
 
         # Phase 5: grad window, ages 22..25. Gated on prior college AND
         # conscientiousness — the bar is higher than for undergrad.
-        if _COLLEGE_END <= age < _GRAD_END:
+        if not restricted and _COLLEGE_END <= age < _GRAD_END:
             if explicit and _degree_rank(ed.highest_degree) >= _DEGREE_RANK[_DEGREE_BACHELOR]:
                 ed.graduate_enrolled = focus == "education_study"
             if self._wants_grad(prot, rng):

@@ -102,6 +102,10 @@ class CareerAgent(AgentBase):
         # returns below (children/retirees). NPC ticks emit no events
         # — they just drift performance/human_capital realistically.
         self._tick_npc_careers(world, year)
+        if world.schema_version >= 2:
+            from aetherweave.simulation.life_context import derive_life_context
+            if derive_life_context(world).status in {"incarcerated", "hospitalized", "deceased"}:
+                return []
 
         # Child stage (0-5): nothing to do. The world owns this slice.
         if age < _AGE_EDUCATION_START:

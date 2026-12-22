@@ -45,7 +45,7 @@ def test_main_returns_zero_on_empty_manifest(sandbox: Path) -> None:
     assert autoplay_entrypoint.main() == 0
 
 
-def test_main_advances_enabled_and_leaves_disabled(sandbox: Path) -> None:
+def test_main_preserves_enabled_and_disabled(sandbox: Path) -> None:
     _mint_life(seed=701, life_id="enabled")
     _mint_life(seed=702, life_id="disabled")
 
@@ -69,41 +69,16 @@ def test_main_advances_enabled_and_leaves_disabled(sandbox: Path) -> None:
     # Catch-up is stochastic (death may halt early) but must have moved
     # the enabled life forward by at least one year and at most three.
     advanced = enabled_after.current_year - starting_year_enabled
-    assert 1 <= advanced <= 3
+    assert advanced == 0
     # The disabled life must not have advanced a single year.
     assert disabled_after.current_year == starting_year_disabled
     assert disabled_after.autoplay_enabled is False
 
 
-def test_main_returns_zero_when_one_life_raises(
-    sandbox: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _mint_life(seed=703, life_id="alpha")
-    _mint_life(seed=704, life_id="beta")
-
-    # Enable autoplay on beta with a fresh backdated stamp so apply_pending
-    # would advance it — proves the loop continues past alpha's failure.
-    beta = load_world("beta")
-    starting_year = beta.current_year
-    tick_minutes = 15
-    backdated = int(time.time()) - tick_minutes * 60 * 2
-    enable_autoplay(beta, tick_minutes=tick_minutes, now_unix=backdated)
-    save_world(beta, life_id="beta")
-
-    real_apply = autoplay_entrypoint.apply_pending
-
-    def _selective_boom(world, **kwargs):
-        # WHY: target the first life by protagonist seed so the second
-        # one still benefits from the real apply_pending and we can
-        # assert the loop kept walking.
-        if world.seed == 703:
-            raise RuntimeError("synthetic explosion for alpha")
-        return real_apply(world, **kwargs)
-
-    monkeypatch.setattr(autoplay_entrypoint, "apply_pending", _selective_boom)
-
+def test_main_never_lists_or_reads_saves(monkeypatch):
+    import aetherweave.persistence.store as store
+    def forbidden(*args, **kwargs):
+        pytest.fail("retired ticker touched a save")
+    for name in ("list_lives", "load_world", "save_world"):
+        monkeypatch.setattr(store, name, forbidden)
     assert autoplay_entrypoint.main() == 0
-
-    # Beta must have still advanced despite alpha raising.
-    beta_after = load_world("beta")
-    assert beta_after.current_year > starting_year

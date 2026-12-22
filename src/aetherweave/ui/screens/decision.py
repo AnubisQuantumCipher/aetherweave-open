@@ -19,7 +19,7 @@ from textual.containers import Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Static
 
-from aetherweave.llm import LLMClient, parse_intent
+from aetherweave.llm import LLMClient
 from aetherweave.models import ActionIntent, WorldState
 
 # Sentinel + derive_options live in the headless core so non-Textual
@@ -95,7 +95,10 @@ class DecisionScreen(ModalScreen[ActionIntent | None]):
         # Optional LLM overlay for free-text intent parsing. None means
         # rules-only — the parser remains usable either way.
         self.llm = llm
-        self.options = derive_options(world, age)
+        future = world.model_copy(deep=True) if world.schema_version == 1 else world
+        if future is not world:
+            future.schema_version = 2
+        self.options = derive_options(future, age)
         # Set to True once we've swapped the button list for the Input field
         # so the cancel binding knows which surface is live.
         self._custom_active = False
@@ -148,8 +151,8 @@ class DecisionScreen(ModalScreen[ActionIntent | None]):
             # Remove existing title + buttons in one batched pass so the
             # DOM is clean before any new id-bearing widget is mounted.
             await box.remove_children()
-            await box.mount(Label("Describe what you do this year:", id="decision-title"))
-            await box.mount(Input(placeholder="e.g. start a community garden", id="decision-input"))
+            await box.mount(Label("Select an exact offered category or label:", id="decision-title"))
+            await box.mount(Input(placeholder="e.g. family", id="decision-input"))
             # Small preview line below the input. Reactivity is driven by
             # on_input_changed below; the initial render is intentionally
             # empty so the operator sees the preview appear as they type.
@@ -173,12 +176,16 @@ class DecisionScreen(ModalScreen[ActionIntent | None]):
             self._previewed_intent = None
             preview.update("")
             return
-        intent = parse_intent(stripped, llm=self.llm)
-        self._previewed_intent = intent
-        targets = ", ".join(intent.targets) if intent.targets else "—"
-        preview.update(
-            escape(f"[{intent.category}] intensity={intent.intensity:.2f}  targets: {targets}")
-        )
+        # Ordinary play does not map arbitrary prose to an irreversible
+        # action. An exact offered label or category is a valid selection.
+        candidate = [opt for opt in self.options
+                     if opt.description != _CUSTOM_SENTINEL and
+                     stripped.casefold() in {opt.category.casefold(), opt.description.casefold()}]
+        self._previewed_intent = candidate[0] if len(candidate) == 1 else None
+        if self._previewed_intent is None:
+            preview.update("No exact eligible choice. Type its label or category, or Esc to cancel. No time will advance.")
+        else:
+            preview.update(escape(f"Selected: {self._previewed_intent.description}. Enter commits one year."))
 
     def on_input_changed(self, event: Input.Changed) -> None:
         # Only the custom-mode Input exists during this phase; an id
@@ -198,8 +205,10 @@ class DecisionScreen(ModalScreen[ActionIntent | None]):
         # Prefer the previewed intent so the operator's confirm matches
         # what they saw on screen. Fall back to a fresh parse if the
         # preview never rendered (e.g. submit-without-change in tests).
-        intent = self._previewed_intent or parse_intent(text, llm=self.llm)
-        self.dismiss(intent)
+        self._render_preview(text)
+        if self._previewed_intent is None:
+            return
+        self.dismiss(self._previewed_intent)
 
     def action_cancel(self) -> None:
         self.dismiss(None)

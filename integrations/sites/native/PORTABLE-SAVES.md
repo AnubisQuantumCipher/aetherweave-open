@@ -35,7 +35,14 @@ nonfinite numbers, invalid world/revision/paused-slot structures, malformed
 checksums, and oversized inputs fail closed. The transport accepts at most
 1,500,000 bytes; checkpoints at most 1,100,000 bytes. The current engine's
 model compatibility applies; this is not a guarantee of arbitrary future
-schema compatibility. Restore does not advance game time.
+schema compatibility. Restore does not advance game time. Engine world ruleset 1 and 2 are
+recognized, independently of the portable envelope's unchanged version 1.
+The next explicitly selected annual action uses corrected ruleset 2 on
+the staged active world. Earlier records remain semantically unchanged
+(older JSON may acquire null/default fields on active-world serialization);
+paused checkpoint bytes remain untouched except when intentionally switching
+lives. Export immediately after restoring to verify exact original bytes.
+Historical replay is a separate, explicitly selected library operation.
 
 These routes are intentionally not exposed as MCP tools: backups should stay
 with the owner rather than become large private model-context payloads.

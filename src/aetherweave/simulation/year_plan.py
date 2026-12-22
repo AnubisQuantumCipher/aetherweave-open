@@ -137,11 +137,18 @@ def describe(world: WorldState) -> dict[str, Any]:
     """Return the available year plans and grounded current-life context."""
     char = world.protagonist()
     occupation = char.career.current_occupation
-    choices = [choice.card() for choice in _choices(world)]
+    future = world.model_copy(deep=True) if world.schema_version == 1 else world
+    if future is not world:
+        future.schema_version = 2
+    choices = [choice.card() for choice in _choices(future)]
     path = life_paths.history(world)
     return {
         "year": world.current_year, "name": char.name, "character_id": char.id,
-        "age": world.current_year - char.birth_year,
+        "age": (char.death_year if char.death_year is not None else world.current_year) - char.birth_year,
+        "ruleset_version": world.schema_version,
+        "next_year_ruleset": 2,
+        "ruleset_notice": ("The next explicitly committed year uses corrected rules v2; prior records stay unchanged."
+                           if world.schema_version == 1 else "Corrected rules v2."),
         "status": derive_life_context(world).status,
         "occupation": occupation.title if occupation else None,
         "education": char.education_record.highest_degree or None,

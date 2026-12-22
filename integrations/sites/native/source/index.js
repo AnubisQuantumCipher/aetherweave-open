@@ -14,7 +14,7 @@ const schema = (properties={},required=[])=>({type:"object",properties,required,
 const tools = [
  {name:"show_life_card",description:"Read the current committed life and pending turn; never advances the game.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
  {name:"start_life",description:"On explicit player request, start a new seed if no life exists. The hosted engine commits the result; if pending, use only the existing retry path.",inputSchema:schema({seed},["seed"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
- {name:"play_one_year",description:"Only after explicit player selection, execute one year against the current revision. A pending result is not a completed turn.",inputSchema:schema({revision:rev,choice_id:text},["revision","choice_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}},
+ {name:"play_one_year",description:"Only after explicit player selection, execute one year against the current revision. A pending result is not a completed turn. A v1 save uses corrected v2 rules on its next explicit year; prior history is retained.",inputSchema:schema({revision:rev,choice_id:text},["revision","choice_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}},
  {name:"new_life",description:"On explicit player request queue pausing the current life and creating another.",inputSchema:schema({revision:rev,seed},["revision"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
  {name:"resume_life",description:"On explicit player request queue resuming a paused life.",inputSchema:schema({revision:rev,slot:rev},["revision","slot"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
  {name:"continue_as_heir",description:"On explicit player request queue continuing as a selected heir.",inputSchema:schema({revision:rev,heir_id:text},["revision","heir_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}},
@@ -39,7 +39,7 @@ for (const tool of tools)if(["show_life_card","family_tree","relationship_contac
  tool._meta={ui:{resourceUri:uiURI},"openai/ui":{entrypoints:tool.name==="show_life_card"?[{type:"global"},{type:"thread"}]:[]}};
 tools.push(
  {name:"year_plan",description:"Offer grounded plans for this fictional character for one year; read-only.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
- {name:"play_planned_year",description:"Commit one explicitly selected offered plan after the player confirms, one year only, with the current revision. Never infer selection from a question.",inputSchema:schema({revision:rev,plan_id:{type:"string",minLength:1,maxLength:80}},["revision","plan_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}}
+ {name:"play_planned_year",description:"Commit one explicitly selected offered plan after the player confirms, one year only, with the current revision. Never infer selection from a question. Tell a v1 player about the revised v2 future rules before confirming.",inputSchema:schema({revision:rev,plan_id:{type:"string",minLength:1,maxLength:80}},["revision","plan_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}}
 );
 const conversationTools = new Set(["voice_plan","inspect_contact","life_recap","life_journal"]);
 const readHints = {readOnlyHint:true,destructiveHint:false,openWorldHint:false};
@@ -62,7 +62,16 @@ function int(x,min,max){return typeof x==="number"&&Number.isSafeInteger(x)&&x>=
 async function getState(db,owner){return db.prepare("SELECT revision,card_json,checkpoint,checkpoint_sha256,last_job FROM players WHERE owner=?").bind(owner).first();}
 async function pending(db,owner){return db.prepare("SELECT job_id,base_revision,action,args_json,status FROM jobs WHERE owner=? AND status='pending' ORDER BY base_revision LIMIT 1").bind(owner).first();}
 async function getJob(db,owner,id){return db.prepare("SELECT job_id,base_revision,action,args_json,status,result_sha256 FROM jobs WHERE owner=? AND job_id=?").bind(owner,id).first();}
-const cardOf=s=>s?JSON.parse(s.card_json):{stage:"start",revision:0};
+const cardOf=s=>{
+ if(!s)return {stage:"start",revision:0};
+ const card=JSON.parse(s.card_json);
+ // v1 persisted cards remain untouched in D1; disclose new law on read.
+ if(!Object.hasOwn(card,"ruleset_version")){
+  card.ruleset_version=1;card.next_year_ruleset=2;
+  card.ruleset_notice="The next explicitly committed year uses corrected rules v2; prior records stay unchanged.";
+ }
+ return card;
+};
 function publicJob(j){return j?{job_id:j.job_id,base_revision:j.base_revision,action:j.action,status:j.status}:null;}
 async function readCard(db,owner){const s=await getState(db,owner),j=await pending(db,owner);return {card:cardOf(s),pending:publicJob(j),engine_status:j?"pending_engine_execution":"committed",note:"Time advances only when the hosted simulation commits the exact next revision."};}
 function validateAction(action,a,card){

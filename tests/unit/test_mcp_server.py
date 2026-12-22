@@ -338,209 +338,30 @@ def test_get_state_handles_missing_life(sandbox: Path) -> None:
 # -----------------------------------------------------------------------
 
 
-def test_main_refuses_remote_transport_without_token(monkeypatch, capsys) -> None:
-    monkeypatch.delenv("AETHERWEAVE_MCP_TOKEN", raising=False)
-    # Patch mcp.run so we never actually try to bind a socket if the gate
-    # somehow lets us through.
-    monkeypatch.setattr(mcp_server.mcp, "run", lambda transport: None)  # type: ignore[arg-type]
-    rc = mcp_server.main(["--transport", "sse"])
-    err = capsys.readouterr().err
-    assert rc == 2
-    assert "AETHERWEAVE_MCP_TOKEN" in err
+@pytest.mark.parametrize("transport", ["sse", "streamable-http"])
+@pytest.mark.parametrize("token", [None, "legacy-synthetic-token"])
+def test_main_refuses_remote_transport_regardless_of_token(monkeypatch, capsys, transport, token):
+    if token is None:
+        monkeypatch.delenv("AETHERWEAVE_MCP_TOKEN", raising=False)
+    else:
+        monkeypatch.setenv("AETHERWEAVE_MCP_TOKEN", token)
+    monkeypatch.setattr(mcp_server.mcp, "run", lambda *a, **k: pytest.fail("remote server launched"))
+    assert mcp_server.main(["--transport", transport]) == 2
+    assert "retired" in capsys.readouterr().err
 
 
-def test_main_accepts_remote_transport_with_token(monkeypatch) -> None:
-    monkeypatch.setenv("AETHERWEAVE_MCP_TOKEN", "deadbeef")
-    called = {}
-
-    def _fake_run(transport):
-        called["transport"] = transport
-
-    monkeypatch.setattr(mcp_server.mcp, "run", _fake_run)
-    rc = mcp_server.main(["--transport", "streamable-http"])
-    assert rc == 0
-    assert called["transport"] == "streamable-http"
+@pytest.mark.parametrize("flag", ["--token-file", "--public-url", "--allowed-host", "--allowed-origin"])
+def test_legacy_remote_options_rejected(flag):
+    with pytest.raises(SystemExit) as exc:
+        mcp_server.main(["--transport", "streamable-http", flag, "synthetic"])
+    assert exc.value.code == 2
 
 
-def test_main_accepts_remote_transport_with_token_file(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.delenv("AETHERWEAVE_MCP_TOKEN", raising=False)
-    token_file = tmp_path / "mcp_token"
-    token_file.write_text("deadbeef\n")
-    called = {}
-
-    def _fake_run(transport):
-        called["transport"] = transport
-
-    monkeypatch.setattr(mcp_server.mcp, "run", _fake_run)
-    rc = mcp_server.main([
-        "--transport", "streamable-http",
-        "--token-file", str(token_file),
-    ])
-
-    assert rc == 0
-    assert called["transport"] == "streamable-http"
-
-
-def test_main_configures_bearer_verifier_from_token_file(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.delenv("AETHERWEAVE_MCP_TOKEN", raising=False)
-    token_file = tmp_path / "mcp_token"
-    token_file.write_text("deadbeef\n")
-    monkeypatch.setattr(mcp_server.mcp, "run", lambda transport: None)
-    try:
-        rc = mcp_server.main([
-            "--transport", "streamable-http",
-            "--token-file", str(token_file),
-        ])
-
-        assert rc == 0
-        verifier = mcp_server.mcp._token_verifier
-        accepted = asyncio.run(verifier.verify_token("deadbeef"))
-        rejected = asyncio.run(verifier.verify_token("wrong"))
-        assert accepted is not None
-        assert accepted.client_id == "aetherweave-remote"
-        assert rejected is None
-    finally:
-        mcp_server.mcp._token_verifier = None  # type: ignore[attr-defined]
-        mcp_server.mcp.settings.auth = None
-
-
-def test_main_configures_remote_host_and_port(monkeypatch) -> None:
-    monkeypatch.setenv("AETHERWEAVE_MCP_TOKEN", "deadbeef")
-    called = {}
-
-    def _fake_run(transport):
-        called["transport"] = transport
-
-    monkeypatch.setattr(mcp_server.mcp, "run", _fake_run)
-    try:
-        rc = mcp_server.main([
-            "--transport", "streamable-http",
-            "--host", "127.0.0.1",
-            "--port", "9123",
-        ])
-
-        assert rc == 0
-        assert called["transport"] == "streamable-http"
-        assert mcp_server.mcp.settings.host == "127.0.0.1"
-        assert mcp_server.mcp.settings.port == 9123
-    finally:
-        mcp_server.mcp.settings.host = "127.0.0.1"
-        mcp_server.mcp.settings.port = 8000
-
-
-def test_main_adds_allowed_tunnel_hosts_and_origins(monkeypatch) -> None:
-    monkeypatch.setenv("AETHERWEAVE_MCP_TOKEN", "deadbeef")
-    monkeypatch.setattr(mcp_server.mcp, "run", lambda transport: None)
-    try:
-        rc = mcp_server.main([
-            "--transport", "streamable-http",
-            "--allowed-host", "example.ngrok-free.dev",
-            "--allowed-origin", "https://example.ngrok-free.dev",
-        ])
-
-        assert rc == 0
-        security = mcp_server.mcp.settings.transport_security
-        assert security is not None
-        assert "127.0.0.1:*" in security.allowed_hosts
-        assert "example.ngrok-free.dev" in security.allowed_hosts
-        assert "https://example.ngrok-free.dev" in security.allowed_origins
-    finally:
-        mcp_server.mcp.settings.transport_security = None
-
-
-def test_main_uses_public_url_for_oauth_metadata(monkeypatch) -> None:
-    monkeypatch.setenv("AETHERWEAVE_MCP_TOKEN", "deadbeef")
-    monkeypatch.setattr(mcp_server.mcp, "run", lambda transport: None)
-    try:
-        rc = mcp_server.main([
-            "--transport", "streamable-http",
-            "--public-url", "https://example.ngrok-free.dev",
-        ])
-
-        assert rc == 0
-        assert str(mcp_server.mcp.settings.auth.issuer_url).rstrip("/") == (
-            "https://example.ngrok-free.dev"
-        )
-        assert str(mcp_server.mcp.settings.auth.resource_server_url).rstrip("/") == (
-            "https://example.ngrok-free.dev"
-        )
-    finally:
-        mcp_server.mcp.settings.auth = None
-
-
-def test_oauth_authorize_and_token_issue_existing_bearer(monkeypatch) -> None:
-    monkeypatch.setenv("AETHERWEAVE_MCP_TOKEN", "deadbeef")
-    monkeypatch.setattr(mcp_server.mcp, "run", lambda transport: None)
-    try:
-        rc = mcp_server.main([
-            "--transport", "streamable-http",
-            "--public-url", "https://example.ngrok-free.dev",
-        ])
-        assert rc == 0
-        client = TestClient(mcp_server.mcp.streamable_http_app())
-
-        auth = client.get(
-            "/authorize",
-            params={
-                "client_id": "grok",
-                "redirect_uri": "https://grok.com/oauth/callback",
-                "response_type": "code",
-                "state": "abc123",
-                "scope": "aetherweave:play",
-            },
-            follow_redirects=False,
-        )
-        assert auth.status_code == 302
-        location = auth.headers["location"]
-        parsed = urlparse(location)
-        query = parse_qs(parsed.query)
-        assert parsed.scheme == "https"
-        assert parsed.netloc == "grok.com"
-        assert query["state"] == ["abc123"]
-        code = query["code"][0]
-
-        token = client.post(
-            "/token",
-            data={
-                "grant_type": "authorization_code",
-                "client_id": "grok",
-                "client_secret": "deadbeef",
-                "code": code,
-                "redirect_uri": "https://grok.com/oauth/callback",
-            },
-        )
-        assert token.status_code == 200
-        body = token.json()
-        assert body["access_token"] == "deadbeef"
-        assert body["token_type"] == "Bearer"
-        assert body["scope"] == "aetherweave:play"
-    finally:
-        mcp_server.mcp.settings.auth = None
-        mcp_server.mcp._token_verifier = None  # type: ignore[attr-defined]
-        mcp_server._oauth_codes.clear()
-
-
-def test_oauth_metadata_advertises_static_grok_credentials(monkeypatch) -> None:
-    monkeypatch.setenv("AETHERWEAVE_MCP_TOKEN", "deadbeef")
-    monkeypatch.setattr(mcp_server.mcp, "run", lambda transport: None)
-    try:
-        rc = mcp_server.main([
-            "--transport", "streamable-http",
-            "--public-url", "https://example.ngrok-free.dev",
-        ])
-        assert rc == 0
-        client = TestClient(mcp_server.mcp.streamable_http_app())
-
-        meta = client.get("/.well-known/oauth-authorization-server")
-
-        assert meta.status_code == 200
-        body = meta.json()
-        assert body["issuer"] == "https://example.ngrok-free.dev"
-        assert body["authorization_endpoint"] == "https://example.ngrok-free.dev/authorize"
-        assert body["token_endpoint"] == "https://example.ngrok-free.dev/token"
-        assert "client_secret_post" in body["token_endpoint_auth_methods_supported"]
-    finally:
-        mcp_server.mcp.settings.auth = None
+def test_remote_app_factories_refuse():
+    with pytest.raises(RuntimeError, match="retired"):
+        mcp_server.mcp.streamable_http_app()
+    with pytest.raises(RuntimeError, match="retired"):
+        mcp_server.mcp.sse_app()
 
 
 def test_main_stdio_skips_token_gate(monkeypatch) -> None:
@@ -645,7 +466,7 @@ def test_read_only_tools_are_annotated_and_mutations_are_not() -> None:
     # The whole play-loop READ set must carry readOnlyHint so a client that
     # gates every call can auto-allow them.
     for name in (
-        "available_actions", "get_state", "get_canonical", "inner_voices",
+        "year_plan", "get_state", "get_canonical", "inner_voices",
         "self_knowledge", "how_they_see_me", "recall_memory", "get_postmortem",
         "habituation_status", "list_clocks", "god_view", "server_info",
     ):
@@ -653,7 +474,111 @@ def test_read_only_tools_are_annotated_and_mutations_are_not() -> None:
 
     # The mutating verbs must NOT be read-only (they legitimately prompt).
     for name in (
-        "start_new_life", "step_year", "fast_forward", "submit_action",
-        "author_event", "continue_as_child",
+        "start_new_life", "play_planned_year", "continue_as_heir",
     ):
         assert not is_read_only(name), f"{name} must not be read-only"
+
+
+
+def test_retired_tool_names_unavailable_even_to_legacy_clients():
+    tools = {t.name for t in asyncio.run(mcp_server.mcp.list_tools())}
+    assert mcp_server._RETIRED_TOOLS.isdisjoint(tools)
+    assert {"year_plan", "play_planned_year"} <= tools
+
+
+def test_revision_bound_year_plan(sandbox: Path):
+    from aetherweave.persistence import load_world, save_world
+    minted = mcp_server.start_new_life(seed=42)
+    life_id = minted["life_id"]
+    world = load_world(life_id)
+    world.schema_version = 1
+    world.autoplay_enabled = True
+    save_world(world, life_id=life_id)
+    path = sandbox / "lives" / f"{life_id}.json"
+    before = path.read_bytes()
+    plan = mcp_server.year_plan(life_id)
+    assert "migration_notice" in plan
+    mcp_server.get_state(life_id)
+    mcp_server.get_canonical(life_id)
+    assert path.read_bytes() == before
+    params = {"life_id": life_id, "revision": plan["revision"], "plan_id": plan["choices"][0]["id"]}
+    with pytest.raises(ValueError, match="confirmation"):
+        mcp_server.play_planned_year(**params)
+    with pytest.raises(ValueError, match="Stale"):
+        mcp_server.play_planned_year(**{**params, "revision": "0" * 64}, confirmed=True)
+    with pytest.raises(ValueError, match="offered"):
+        mcp_server.play_planned_year(**{**params, "plan_id": "free prose"}, confirmed=True)
+    assert path.read_bytes() == before
+    committed = mcp_server.play_planned_year(**params, confirmed=True)
+    assert committed["world_year"] == minted["year"] + 1
+    assert load_world(life_id).schema_version == 2
+    assert not load_world(life_id).autoplay_enabled
+    new = path.read_bytes()
+    with pytest.raises(ValueError, match="Stale"):
+        mcp_server.play_planned_year(**params, confirmed=True)
+    assert path.read_bytes() == new
+
+
+
+def test_successor_is_revision_bound_and_preserves_deceased_life(sandbox: Path):
+    from aetherweave.persistence import save_world, load_world
+    world = _make_dead_parent_world_with_child()
+    path = save_world(world, life_id="heir_source")
+    before = path.read_bytes()
+    offered = mcp_server.eligible_children("heir_source")
+    assert offered["can_continue"]
+    params = {"life_id": "heir_source", "revision": offered["revision"], "child_id": "child_a"}
+    with pytest.raises(ValueError, match="confirmation"):
+        mcp_server.continue_as_heir(**params)
+    with pytest.raises(ValueError, match="Stale"):
+        mcp_server.continue_as_heir(**{**params, "revision": "0" * 64}, confirmed=True)
+    with pytest.raises(ValueError, match="not an eligible"):
+        mcp_server.continue_as_heir(**{**params, "child_id": "parent"}, confirmed=True)
+    assert path.read_bytes() == before
+    result = mcp_server.continue_as_heir(**params, confirmed=True)
+    assert path.read_bytes() == before
+    heir = load_world(result["life_id"])
+    assert heir.protagonist_id == "child_a" and heir.schema_version == 2
+    assert not heir.autoplay_enabled
+    with pytest.raises(ValueError, match="already committed"):
+        mcp_server.continue_as_heir(**params, confirmed=True)
+    assert path.read_bytes() == before
+
+
+def test_real_stdio_wire_confirmation_and_stale_refusal(tmp_path: Path):
+    import sys
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    async def exercise():
+        sandbox_home = str(tmp_path)
+        params = StdioServerParameters(
+            command=sys.executable, args=["-m", "aetherweave.mcp_server"],
+            env={"PYTHONPATH": str(Path(mcp_server.__file__).resolve().parents[1]),
+                 "HOME": sandbox_home, "XDG_DATA_HOME": sandbox_home,
+                 "USERPROFILE": sandbox_home, "APPDATA": sandbox_home,
+                 "LOCALAPPDATA": sandbox_home, "AETHERWEAVE_LLM": "none",
+                 "PYTHONDONTWRITEBYTECODE": "1"},
+        )
+        async with stdio_client(params) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                names = {tool.name for tool in (await session.list_tools()).tools}
+                assert names.isdisjoint(mcp_server._RETIRED_TOOLS)
+                minted = await session.call_tool("start_new_life", {"seed": 4242})
+                assert not minted.isError
+                life = minted.structuredContent
+                offered = await session.call_tool("year_plan", {"life_id": life["life_id"]})
+                assert not offered.isError
+                plan = offered.structuredContent
+                args = {"life_id": life["life_id"], "revision": plan["revision"],
+                        "plan_id": plan["choices"][0]["id"]}
+                assert (await session.call_tool("play_planned_year", args)).isError
+                assert (await session.call_tool("play_planned_year", {**args, "confirmed": "true"})).isError
+                confirmed = {**args, "confirmed": True}
+                committed = await session.call_tool("play_planned_year", confirmed)
+                assert not committed.isError
+                assert committed.structuredContent["world_year"] == life["year"] + 1
+                assert (await session.call_tool("play_planned_year", confirmed)).isError
+
+    asyncio.run(exercise())

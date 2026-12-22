@@ -112,12 +112,13 @@ _RE_SELF_DEATH = _word_re(
 _RE_MURDER = _word_re(
     "murder", "murders", "murdered",
     "kill someone", "kill a man", "kill a woman", "shoot someone",
-    "kills", "killed", "killing",
-    "shoots", "shot",
-    "stabs", "stabbed",
-    "strangles", "strangled",
+    "kills someone", "killed someone", "killing someone",
+    "kills her boss", "kills his boss", "killed her boss", "killed his boss",
+    "shot someone", "shot a man", "shot a woman",
+    "shoots someone", "stabs someone", "stabbed someone",
+    "strangles someone", "strangled someone",
     "beats to death",
-    "executes", "executed",
+    "executes someone", "executed someone",
 )
 _RE_ROBBERY = _word_re(
     "rob a bank", "robbery", "stick up", "steal", "burglary", "break in",
@@ -180,7 +181,7 @@ _RE_CHARITY = _word_re(
     "donates", "donated",
     "gives to", "gave to",
     "philanthropic",
-    "foundation",
+    "create a charitable foundation", "start a charitable foundation",
 )
 _RE_MENTOR = _word_re("mentor", "tutor", "teach kids", "volunteer", "coach a team")
 _RE_FORGIVE = _word_re("forgive", "make amends", "apologize sincerely", "ask for forgiveness")

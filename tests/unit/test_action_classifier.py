@@ -290,3 +290,10 @@ def test_murder_prose_caught_life_sentence_clamps_to_50() -> None:
     # Life parses to 99; CrimeRecord caps sentence_years at 50, so the
     # value clamps to 50 — the test contract is "at least 50 years".
     assert record.sentence_years >= 50
+
+
+
+def test_benign_photography_is_not_a_murder_classification():
+    action = classify_action("I shot a photograph", _solo())
+    assert "murder" not in action.tags
+    assert not action.mutations

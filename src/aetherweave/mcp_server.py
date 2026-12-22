@@ -1,33 +1,12 @@
-"""AetherWeave MCP server — play the life simulator from any MCP client.
+"""Trusted local stdio MCP interface.
 
-Exposes the game's user-facing verbs as MCP tools so a chat client (Grok
-mobile, Claude Desktop, any MCP-aware app) can drive a full lived life
-without touching the TUI. Each tool call is stateless: load the world
-from disk, mutate, save atomically. That keeps the same life resumable
-across clients and matches the existing CLI persistence contract.
-
-Transports:
-* stdio  — for desktop/local MCP clients (the default).
-* sse / streamable-http — for remote clients (Grok mobile via the
-  in-app MCP connector). Bind to a port, tunnel via cloudflared/ngrok,
-  paste the public URL into the client.
-
-Auth:
-* Remote transports require ``AETHERWEAVE_MCP_TOKEN`` or
-  ``AETHERWEAVE_MCP_TOKEN_FILE``. The token is enforced as an HTTP
-  Bearer token by FastMCP for streamable-http / SSE routes, so a
-  tunnel can safely forward the local MCP server without inventing a
-  separate auth layer.
-
-Run:
-    aetherweave-mcp                                  # stdio (local)
-    AETHERWEAVE_MCP_TOKEN=... aetherweave-mcp --transport sse --port 8765
-    aetherweave-mcp --transport streamable-http --token-file ~/mcp_token
+Hosted play is a separate owner-authenticated Sites integration. This server
+has no public HTTP transport or OAuth provider. Legacy free-prose/automatic
+time APIs are not registered tools; normal play uses revision-bound plans.
 """
 from __future__ import annotations
 
 import argparse
-import base64
 import hashlib
 import json
 import os
@@ -36,14 +15,9 @@ import sys
 import time
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlencode
 
-from mcp.server.auth.provider import AccessToken
-from mcp.server.auth.settings import AuthSettings
 from mcp.server.fastmcp import FastMCP
-from mcp.server.transport_security import TransportSecuritySettings
-from starlette.requests import Request
-from starlette.responses import JSONResponse, RedirectResponse
+from pydantic import StrictBool
 
 from aetherweave import __version__
 from aetherweave.models import ActionIntent, WorldState
@@ -68,181 +42,33 @@ from aetherweave.simulation import (
     run_years,
 )
 
-mcp = FastMCP(
+class LocalMCP(FastMCP):
+    """The public local server object itself refuses HTTP transports."""
+
+    def run(self, transport="stdio", *args, **kwargs):
+        if transport != "stdio":
+            raise ValueError("Only trusted local stdio MCP is supported.")
+        return super().run(transport=transport, *args, **kwargs)
+
+    def streamable_http_app(self):
+        raise RuntimeError("Legacy remote MCP is retired; use owner-authenticated Sites.")
+
+    def sse_app(self, *args, **kwargs):
+        raise RuntimeError("Legacy remote MCP is retired; use owner-authenticated Sites.")
+
+
+mcp = LocalMCP(
     "aetherweave",
     instructions=(
-        "AetherWeave is a deeply emergent life simulator. Use start_new_life to "
-        "mint a fresh protagonist, then play_turn as the main loop: pass an "
-        "optional free-text choice and it advances time until the next "
-        "meaningful decision point, returning the situation, stakes, and "
-        "choice menu in one call. step_year / fast_forward / submit_action "
-        "remain for fine-grained control. author_event takes free prose "
-        "('start a cult', 'pull off a $2M heist') and manifests it as a real "
-        "world mutation with consequences. Call get_canonical any time for "
-        "the one true snapshot. After the protagonist dies, get_postmortem "
-        "returns the lifelong chapter narration with ribbons earned."
+        "Read the committed life using get_canonical, then ask year_plan for "
+        "actual eligible plans. Discuss without writing. Only call "
+        "play_planned_year with the exact plan ID, current revision and "
+        "explicit player confirmation. Do not invent events or advance "
+        "time from prose, recaps, or background tasks. Local stdio is for a "
+        "trusted single owner. For hosted play use the owner-authenticated "
+        "Sites integration."
     ),
 )
-
-
-class StaticBearerVerifier:
-    """Minimal bearer-token verifier for remote MCP transports."""
-
-    def __init__(self, token: str):
-        self._token = token
-
-    async def verify_token(self, token: str) -> AccessToken | None:
-        if token != self._token:
-            return None
-        return AccessToken(
-            token=token,
-            client_id="aetherweave-remote",
-            scopes=["aetherweave:play"],
-        )
-
-
-OAUTH_SCOPE = "aetherweave:play"
-OAUTH_CODE_TTL_SECONDS = 600
-_oauth_codes: dict[str, dict[str, Any]] = {}
-_active_remote_token = ""
-_active_public_url = ""
-
-
-def _oauth_client_id() -> str:
-    """Legacy single-client accessor — kept for any caller that still
-    reads the canonical id. New code calls _oauth_client_ids()."""
-    return next(iter(_oauth_client_ids()), "grok")
-
-
-def _oauth_client_ids() -> frozenset[str]:
-    """Allowed OAuth client identifiers. Defaults to grok + claude so both
-    apps can connect with the same server + same bearer token. Override
-    via AETHERWEAVE_MCP_OAUTH_CLIENT_IDS (comma-separated) or the legacy
-    AETHERWEAVE_MCP_OAUTH_CLIENT_ID (single value). The client_id is just
-    an identifier — the actual auth is the bearer-token-as-client_secret
-    check inside the token endpoint, so widening this list does not relax
-    security; it just lets more clients knock on the door before the
-    secret check rejects unauthorized ones.
-    """
-    raw = os.environ.get(
-        "AETHERWEAVE_MCP_OAUTH_CLIENT_IDS",
-        os.environ.get("AETHERWEAVE_MCP_OAUTH_CLIENT_ID", "grok,claude"),
-    )
-    ids = frozenset(s.strip() for s in raw.split(",") if s.strip())
-    return ids or frozenset({"grok", "claude"})
-
-
-def _oauth_public_url() -> str:
-    return _active_public_url or f"http://{mcp.settings.host}:{mcp.settings.port}"
-
-
-def _basic_secret(request: Request) -> str:
-    header = request.headers.get("authorization", "")
-    if not header.lower().startswith("basic "):
-        return ""
-    try:
-        decoded = base64.b64decode(header.split(" ", 1)[1]).decode()
-    except Exception:
-        return ""
-    _client_id, sep, secret = decoded.partition(":")
-    return secret if sep else ""
-
-
-def _pkce_matches(method: str, challenge: str, verifier: str) -> bool:
-    if not challenge:
-        return True
-    if not verifier:
-        return False
-    if method.upper() == "S256":
-        digest = hashlib.sha256(verifier.encode()).digest()
-        actual = base64.urlsafe_b64encode(digest).decode().rstrip("=")
-        return actual == challenge
-    return verifier == challenge
-
-
-@mcp.custom_route("/.well-known/oauth-authorization-server", methods=["GET"])
-async def oauth_metadata(_request: Request) -> JSONResponse:
-    public = _oauth_public_url().rstrip("/")
-    return JSONResponse({
-        "issuer": public,
-        "authorization_endpoint": f"{public}/authorize",
-        "token_endpoint": f"{public}/token",
-        "response_types_supported": ["code"],
-        "grant_types_supported": ["authorization_code"],
-        "scopes_supported": [OAUTH_SCOPE],
-        "code_challenge_methods_supported": ["plain", "S256"],
-        "token_endpoint_auth_methods_supported": [
-            "client_secret_post",
-            "client_secret_basic",
-        ],
-    })
-
-
-@mcp.custom_route("/authorize", methods=["GET"])
-async def oauth_authorize(request: Request) -> JSONResponse | RedirectResponse:
-    params = request.query_params
-    client_id = params.get("client_id", "")
-    redirect_uri = params.get("redirect_uri", "")
-    response_type = params.get("response_type", "")
-    if client_id not in _oauth_client_ids():
-        return JSONResponse({"error": "unauthorized_client"}, status_code=400)
-    if response_type != "code":
-        return JSONResponse({"error": "unsupported_response_type"}, status_code=400)
-    if not redirect_uri:
-        return JSONResponse({"error": "invalid_request", "error_description": "redirect_uri required"}, status_code=400)
-
-    code = secrets.token_urlsafe(32)
-    _oauth_codes[code] = {
-        "client_id": client_id,
-        "redirect_uri": redirect_uri,
-        "scope": params.get("scope") or OAUTH_SCOPE,
-        "code_challenge": params.get("code_challenge", ""),
-        "code_challenge_method": params.get("code_challenge_method", "plain"),
-        "expires_at": time.time() + OAUTH_CODE_TTL_SECONDS,
-    }
-    query = {"code": code}
-    state = params.get("state")
-    if state:
-        query["state"] = state
-    separator = "&" if "?" in redirect_uri else "?"
-    return RedirectResponse(f"{redirect_uri}{separator}{urlencode(query)}", status_code=302)
-
-
-@mcp.custom_route("/token", methods=["POST"])
-async def oauth_token(request: Request) -> JSONResponse:
-    if not _active_remote_token:
-        return JSONResponse({"error": "server_error"}, status_code=503)
-
-    form = parse_qs((await request.body()).decode())
-    values = {key: vals[-1] if vals else "" for key, vals in form.items()}
-    if values.get("grant_type") != "authorization_code":
-        return JSONResponse({"error": "unsupported_grant_type"}, status_code=400)
-    if values.get("client_id") not in _oauth_client_ids():
-        return JSONResponse({"error": "invalid_client"}, status_code=401)
-
-    client_secret = values.get("client_secret") or _basic_secret(request)
-    if client_secret != _active_remote_token:
-        return JSONResponse({"error": "invalid_client"}, status_code=401)
-
-    code = values.get("code", "")
-    grant = _oauth_codes.pop(code, None)
-    if not grant or grant["expires_at"] < time.time():
-        return JSONResponse({"error": "invalid_grant"}, status_code=400)
-    if values.get("redirect_uri") != grant["redirect_uri"]:
-        return JSONResponse({"error": "invalid_grant"}, status_code=400)
-    if not _pkce_matches(
-        grant.get("code_challenge_method", "plain"),
-        grant.get("code_challenge", ""),
-        values.get("code_verifier", ""),
-    ):
-        return JSONResponse({"error": "invalid_grant"}, status_code=400)
-
-    return JSONResponse({
-        "access_token": _active_remote_token,
-        "token_type": "Bearer",
-        "expires_in": 31536000,
-        "scope": grant.get("scope") or OAUTH_SCOPE,
-    })
 
 
 # -----------------------------------------------------------------------
@@ -353,26 +179,8 @@ def _save_or_raise(world: WorldState, life_id: str | None) -> str:
 
 
 def _catchup_with_lock(world: WorldState, life_id: str) -> tuple[int, list[Any], bool]:
-    """Apply pending autoplay catch-up under per-life lock.
-
-    Returns ``(catchup_years, catchup_events, skipped)``. When the lock
-    is held by another process (autoplay LaunchAgent mid-tick, or a
-    sibling MCP call), ``skipped`` is True and the world is left
-    unmodified — the tool still completes on the loaded snapshot rather
-    than blocking the player on a millisecond-late background tick.
-    """
-    from aetherweave.simulation.autoplay import apply_pending
-
-    with try_lifelock(life_id) as holder:
-        if holder is None:
-            return (0, [], True)
-        catchup_years, catchup_events = apply_pending(world)
-        # When years > 0 the world was mutated; persist before releasing
-        # the lock so a concurrent caller sees the advanced state, not a
-        # stale snapshot it would re-advance.
-        if catchup_years > 0:
-            _save_or_raise(world, life_id=life_id)
-        return (catchup_years, catchup_events, False)
+    """Legacy compatibility return shape; elapsed wall time never commits a year."""
+    return (0, [], False)
 
 
 def _save_new_or_raise(world: WorldState) -> str:
@@ -516,13 +324,10 @@ def list_lives() -> list[dict[str, Any]]:
 def get_state(life_id: str, recent_events: int = 5) -> dict[str, Any]:
     """Read the current snapshot of a life: protagonist stats, traits,
     aspirations, finances, plus the last ``recent_events`` events from
-    the world log. Applies any pending background catch-up before
-    serializing so the snapshot reflects elapsed wall-clock time.
+    the world log. This read never writes or advances time.
     """
     world = _load_or_raise(life_id)
     catchup_years, catchup_events, catchup_skipped = _catchup_with_lock(world, life_id)
-    world.last_viewed_at = int(time.time())
-    _save_or_raise(world, life_id=life_id)
     log = world.event_log[-recent_events:] if recent_events > 0 else []
     return {
         "life_id": life_id,
@@ -568,11 +373,7 @@ def get_canonical(life_id: str) -> dict[str, Any]:
     from aetherweave.simulation.life_context import derive_life_context
 
     world = _load_or_raise(life_id)
-    if world.autoplay_enabled:
-        _catchup_with_lock(world, life_id)
-    world.last_viewed_at = int(time.time())
     ctx = derive_life_context(world)
-    _save_or_raise(world, life_id=life_id)
 
     prot = world.protagonist()
     state = {
@@ -590,14 +391,15 @@ def get_canonical(life_id: str) -> dict[str, Any]:
     # suite enforces; a non-empty violation list is the structured
     # equivalent of "you are wrong about reality".
     violations: list[str] = []
-    if ctx.status == "incarcerated":
+    if ctx.income_must_be_zero:
         if prot.finances is not None and prot.finances.annual_income != 0:
             violations.append(
-                f"status=='incarcerated' but annual_income={prot.finances.annual_income}"
+                f"income_must_be_zero for {ctx.status!r} but annual_income={prot.finances.annual_income}"
             )
+    if ctx.status in {"incarcerated", "deceased"}:
         if prot.career.current_occupation is not None:
             violations.append(
-                f"status=='incarcerated' but current_occupation="
+                f"status={ctx.status!r} but current_occupation="
                 f"{prot.career.current_occupation.title!r} is set"
             )
 
@@ -1301,7 +1103,7 @@ def play_turn(
 
 
 @mcp.tool()
-def author_event(life_id: str, description: str) -> dict[str, Any]:
+def author_event(life_id: str, description: str, *, sandbox_confirmed: StrictBool = False) -> dict[str, Any]:
     """Author mode: type *what happens* and the world manifests it.
 
     Different from submit_action — which only nudges values + records
@@ -1342,10 +1144,11 @@ def author_event(life_id: str, description: str) -> dict[str, Any]:
       * catastrophic (3.0): the line that cannot be uncrossed —
         murder, the protagonist's own death
 
-    Long-tail text that matches no specific pattern still produces a
-    moderate decision event with mild karma drift — the surface
-    "type anything and SOMETHING happens" is honored.
+    This historical API is not a registered MCP tool. Ambiguous text is
+    refused without committing a year.
     """
+    if sandbox_confirmed is not True:
+        raise ValueError("Legacy author mode is retired from normal play; explicit sandbox opt-in required.")
     from aetherweave.llm import get_client
     from aetherweave.simulation.action_classifier import (
         SEVERITY_MODERATE,
@@ -1374,6 +1177,8 @@ def author_event(life_id: str, description: str) -> dict[str, Any]:
     # path stays the only one exercised when no key is set.
     llm = get_client(world)
     classified = classify_action(description, world, llm=llm)
+    if classified.confidence < 0.4 or classified.ambiguity_hint is not None:
+        raise ValueError("Ambiguous prose was not committed; choose a structured plan.")
     classified.apply_mutations(world)
 
     # Update karma — clamped by the Pydantic field bounds (-100, 100).
@@ -1731,14 +1536,9 @@ def how_they_see_me(life_id: str) -> dict[str, Any]:
 
 @mcp.tool()
 def get_tombstone(life_id: str) -> dict[str, Any]:
-    """Mint the signed tombstone + life dossier for a DECEASED protagonist:
-    a deterministic, tamper-evident bundle of the finished life — identity,
-    final stats, ribbons earned, best and hardest years, key moments, the
-    ancestral line, and an epitaph — with a SHA-256 content fingerprint and
-    an HMAC signature. The same life always mints the same tombstone, so a
-    shared blob can be checked with verify_tombstone to prove it's a genuine,
-    unaltered AetherWeave life rather than a screenshot anyone could fake.
-    Returns an error if the protagonist is still alive."""
+    """Export a deceased-life dossier with a SHA-256 content checksum.
+    The checksum is not a signature or proof that a life really played out.
+    """
     from aetherweave.exporters.tombstone import TombstoneError, build_tombstone
 
     world = _load_or_raise(life_id)
@@ -1750,13 +1550,9 @@ def get_tombstone(life_id: str) -> dict[str, Any]:
 
 @mcp.tool()
 def verify_tombstone(blob: dict[str, Any]) -> dict[str, Any]:
-    """Verify a tombstone blob (as returned by get_tombstone). Recomputes
-    the content fingerprint from the blob's own payload and the signature
-    from that fingerprint, returning {valid, reasons, name, lifespan_years}.
-    A blob is valid only if the payload hashes to the stated fingerprint AND
-    the fingerprint signs to the stated signature — i.e. it is genuine
-    (minted by AetherWeave) and unaltered. Editing any field of a real
-    tombstone makes it fail."""
+    """Check a tombstone format and content checksum, never authenticity.
+    Someone who edits content can recompute its checksum.
+    """
     from aetherweave.exporters.tombstone import verify_tombstone as _verify
 
     return _verify(blob)
@@ -2264,7 +2060,7 @@ def get_memoir(life_id: str) -> str:
 
 @mcp.tool()
 def eligible_children(life_id: str) -> dict[str, Any]:
-    """List living direct children who can be used with continue_as_child.
+    """Read eligible living descendants and the exact source revision.
     The protagonist must be deceased before continuation is allowed.
     """
     world = _load_or_raise(life_id)
@@ -2272,11 +2068,12 @@ def eligible_children(life_id: str) -> dict[str, Any]:
     eligible = [_character_payload(world, child.id) for child in living_children_of_protagonist(world)]
     return {
         "life_id": life_id,
+        "revision": _world_revision(world),
         "protagonist": _serialize_protagonist(world),
         "eligible_children": eligible,
         "can_continue": prot.death_year is not None and bool(eligible),
         "note": (
-            "Choose one eligible child id and call continue_as_child."
+            "After explicit confirmation choose one eligible child ID and current revision for continue_as_heir."
             if prot.death_year is not None and eligible
             else "Continuation requires a deceased protagonist with a living direct child."
         ),
@@ -2507,7 +2304,10 @@ def run_balance_audit(
         "determinism_passed": result.get("determinism_passed"),
         "degenerate_findings": result.get("degenerate_findings", []),
         "solved_findings": result.get("solved_findings", []),
-        "unobtainable_ribbons": result.get("unobtainable_ribbons", []),
+        "not_observed_ribbons": result.get("not_observed_ribbons", []),
+        "ribbon_witnesses": result.get("ribbon_witnesses", {}),
+        "ribbon_evaluated": result.get("ribbon_evaluated"),
+        "ribbon_skipped_alive": result.get("ribbon_skipped_alive"),
         "report_markdown": report[:max_report_chars],
         "report_truncated": len(report) > max_report_chars,
     }
@@ -2533,36 +2333,109 @@ def server_info() -> dict[str, Any]:
 
 @mcp.prompt()
 def inhabit_life(life_id: str = "") -> str:
-    """Boot the client into playing one life in character — first person,
-    desires before optimization, memory before improvisation."""
-    opener = (
-        f"Resume the saved life '{life_id}' (call get_canonical first to see "
-        "who you are and what is true right now)."
-        if life_id
-        else "Start a fresh life with start_new_life (pick a name; optionally "
-        "a challenge from list_challenges)."
-    )
+    """Play the committed life through explicitly confirmed plans."""
     return (
-        "You are about to LIVE a life in AetherWeave, not operate a simulator.\n\n"
-        f"{opener}\n\n"
-        "How to play:\n"
-        "* Speak in first person. You are the protagonist, not an assistant.\n"
-        "* Use play_turn as your loop: pass what you do as `choice` in plain "
-        "prose, read the stakes and choices it returns, then decide again. "
-        "Let quiet years drift; stop and feel the loud ones.\n"
-        "* Want something. Check your aspirations in the stakes block and "
-        "pursue them — or rebel against them and say why.\n"
-        "* Before big decisions, call recall_memory to reach back across "
-        "decades of YOUR real, structured past. Never invent memories: "
-        "yours are on record.\n"
-        "* Your self-image can be wrong (self_knowledge) and the room may "
-        "misread you (how_they_see_me). Play the gap.\n"
-        "* For irreversible swings — crimes, windfalls, vanishings — narrate "
-        "them through author_event and live with the ripples.\n"
-        "* When you die, read get_postmortem and reflect in character before "
-        "deciding whether to continue_as_child.\n\n"
-        "The structured state is the truth. The story is yours."
+        f"Read get_canonical for life {life_id!r}. If no life exists, ask the player "
+        "before start_new_life. Query year_plan, explain real tradeoffs, and only "
+        "commit play_planned_year for a player-confirmed exact plan ID and current "
+        "revision. Never advance time from conversation, invent memories or "
+        "pretend an event occurred. Read recall_memory and the canonical state "
+        "for recorded history. After death, read eligible_children; only continue_as_heir "
+        "for an exact confirmed heir and current revision."
     )
+
+
+def _world_revision(world: WorldState) -> str:
+    # Digest the canonical structured state (independent of file timestamps).
+    payload = json.dumps(world.model_dump(mode="json"), sort_keys=True,
+                         ensure_ascii=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+@mcp.tool()
+def year_plan(life_id: str) -> dict[str, Any]:
+    """Read eligible plans and revision; no write, no time advancement."""
+    from aetherweave.simulation import year_plan as planning
+    world = _load_or_raise(life_id)
+    result = planning.describe(world)
+    result["revision"] = _world_revision(world)
+    result["life_id"] = life_id
+    if world.schema_version == 1:
+        result["migration_notice"] = "Confirmed next turn migrates this life to schema v2."
+    return result
+
+
+@mcp.tool()
+def play_planned_year(life_id: str, revision: str, plan_id: str,
+                      confirmed: StrictBool = False) -> dict[str, Any]:
+    """Commit one exact offered plan only after explicit player confirmation.
+
+    Reject stale revisions, unknown plans and absent confirmation without writes.
+    """
+    from aetherweave.simulation import year_plan as planning
+    if confirmed is not True:
+        raise ValueError("Explicit player confirmation is required.")
+    world = _load_or_raise(life_id)
+    if _world_revision(world) != revision:
+        raise ValueError("Stale revision; read year_plan again.")
+    choices = planning.describe(world)["choices"]
+    if plan_id not in {choice["id"] for choice in choices}:
+        raise ValueError("Plan is not an exact offered choice.")
+    world.schema_version = 2
+    world.autoplay_enabled = False
+    year = world.current_year
+    result, receipt = planning.run(world, plan_id)
+    if world.current_year != year + 1:
+        raise ValueError("Plan did not advance exactly one year.")
+    _save_or_raise(world, life_id=life_id)
+    return {"life_id": life_id, "revision": _world_revision(world),
+            "world_year": world.current_year, "protagonist": _serialize_protagonist(world),
+            "narrative": result.narrative, "plan_receipt": receipt}
+
+
+@mcp.tool()
+def continue_as_heir(life_id: str, revision: str, child_id: str,
+                     confirmed: StrictBool = False) -> dict[str, Any]:
+    """Continue as an explicitly selected eligible child from an exact source revision.
+
+    Creates an independent successor using normal inheritance. Source is never
+    replaced. Repeated commands for the same source revision and child refuse.
+    """
+    if confirmed is not True:
+        raise ValueError("Explicit player confirmation is required.")
+    with try_lifelock(life_id) as holder:
+        if holder is None:
+            raise RuntimeError("Source life is locked; retry reading the current revision.")
+        world = _load_or_raise(life_id)
+        if _world_revision(world) != revision:
+            raise ValueError("Stale revision; read eligible_children again.")
+        if world.protagonist().death_year is None:
+            raise ValueError("Continuation requires a deceased protagonist.")
+        if child_id not in {child.id for child in living_children_of_protagonist(world)}:
+            raise ValueError("Child is not an eligible heir.")
+        key = json.dumps([life_id, revision, child_id], separators=(",", ":"), ensure_ascii=True)
+        successor = "heir_" + hashlib.sha256(key.encode()).hexdigest()
+        from aetherweave.persistence.store import get_data_dir
+        if (get_data_dir() / "lives" / f"{successor}.json").exists():
+            raise ValueError("This successor was already committed; resume the successor life.")
+        world.schema_version = 2
+        world.autoplay_enabled = False
+        _continue_as_child(world, child_id)
+        _save_or_raise(world, life_id=successor)
+        return {"source_life_id": life_id, "life_id": successor,
+                "revision": _world_revision(world), "year": world.current_year,
+                "protagonist": _serialize_protagonist(world)}
+
+
+# Retired normal-game tools. Their implementations remain internal for legacy
+# reproduction only, not agent-invocable or an alternate authority.
+_RETIRED_TOOLS = frozenset({
+    "author_event", "submit_action", "play_turn", "step_year", "fast_forward",
+    "set_autoplay", "pause_life", "resume_life", "get_recap", "available_actions",
+    "continue_as_child",
+})
+for _retired in _RETIRED_TOOLS:
+    mcp.remove_tool(_retired)
 
 
 # -----------------------------------------------------------------------
@@ -2581,7 +2454,7 @@ _READ_ONLY_TOOLS: frozenset[str] = frozenset({
     "self_knowledge", "how_they_see_me", "get_tombstone", "verify_tombstone",
     "get_world_history", "aspirations_status", "secrets_status", "recall_memory",
     "list_clocks", "list_qualities", "habituation_status", "identity_status",
-    "available_actions", "get_postmortem", "get_memoir", "eligible_children",
+    "year_plan", "get_postmortem", "get_memoir", "eligible_children",
     "get_diary", "god_view", "server_info",
 })
 
@@ -2595,6 +2468,12 @@ def _annotate_read_only_tools() -> None:
     for tool in mcp._tool_manager.list_tools():
         if tool.name in _READ_ONLY_TOOLS:
             tool.annotations = read_only
+        elif tool.name in {"play_planned_year", "continue_as_heir"}:
+            tool.annotations = ToolAnnotations(readOnlyHint=False, destructiveHint=True,
+                                               idempotentHint=False, openWorldHint=False)
+        elif tool.name == "start_new_life":
+            tool.annotations = ToolAnnotations(readOnlyHint=False, destructiveHint=False,
+                                               idempotentHint=False, openWorldHint=False)
 
 
 _annotate_read_only_tools()
@@ -2608,111 +2487,19 @@ _annotate_read_only_tools()
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="aetherweave-mcp",
-        description="Serve AetherWeave gameplay over MCP.",
+        description="Serve AetherWeave to a trusted local stdio MCP client only.",
     )
-    p.add_argument(
-        "--transport",
-        choices=["stdio", "sse", "streamable-http"],
-        default=os.environ.get("AETHERWEAVE_MCP_TRANSPORT", "stdio"),
-        help="MCP transport. stdio for local clients; sse / streamable-http for remote.",
-    )
-    p.add_argument(
-        "--host",
-        default=os.environ.get("AETHERWEAVE_MCP_HOST", mcp.settings.host),
-        help="Host interface for HTTP transports. Defaults to 127.0.0.1.",
-    )
-    p.add_argument(
-        "--port",
-        type=int,
-        default=int(os.environ.get("AETHERWEAVE_MCP_PORT", mcp.settings.port)),
-        help="Port for HTTP transports. Defaults to 8000.",
-    )
-    p.add_argument(
-        "--token-file",
-        default=os.environ.get("AETHERWEAVE_MCP_TOKEN_FILE"),
-        help="Path to a file containing the bearer token for remote transports.",
-    )
-    p.add_argument(
-        "--public-url",
-        default=os.environ.get("AETHERWEAVE_MCP_PUBLIC_URL"),
-        help="Public HTTPS base URL for OAuth metadata, such as an ngrok domain.",
-    )
-    p.add_argument(
-        "--allowed-host",
-        action="append",
-        default=[],
-        help="Additional trusted Host header for HTTP transports; repeat for tunnels.",
-    )
-    p.add_argument(
-        "--allowed-origin",
-        action="append",
-        default=[],
-        help="Additional trusted Origin header for HTTP transports; repeat for browser clients.",
-    )
+    p.add_argument("--transport", default=os.environ.get("AETHERWEAVE_MCP_TRANSPORT", "stdio"))
     return p
-
-
-def _read_token_file(path: str | None) -> str:
-    if not path:
-        return ""
-    try:
-        return Path(path).read_text().strip()
-    except FileNotFoundError:
-        return ""
-
-
-def _remote_token(args: argparse.Namespace) -> str:
-    return os.environ.get("AETHERWEAVE_MCP_TOKEN", "").strip() or _read_token_file(args.token_file)
-
-
-def _configure_http_runtime(args: argparse.Namespace, token: str | None = None) -> None:
-    global _active_public_url, _active_remote_token
-    mcp.settings.host = args.host
-    mcp.settings.port = int(args.port)
-    public_url = (args.public_url or f"http://{args.host}:{args.port}").rstrip("/")
-    _active_public_url = public_url
-    allowed_hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*", *args.allowed_host]
-    allowed_origins = [
-        "http://127.0.0.1:*",
-        "http://localhost:*",
-        "http://[::1]:*",
-        *args.allowed_origin,
-    ]
-    mcp.settings.transport_security = TransportSecuritySettings(
-        enable_dns_rebinding_protection=True,
-        allowed_hosts=allowed_hosts,
-        allowed_origins=allowed_origins,
-    )
-    if token:
-        _active_remote_token = token
-        mcp.settings.auth = AuthSettings(
-            issuer_url=public_url,
-            resource_server_url=public_url,
-            required_scopes=["aetherweave:play"],
-        )
-        mcp._token_verifier = StaticBearerVerifier(token)  # type: ignore[attr-defined]
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
-    if args.transport in {"sse", "streamable-http"}:
-        # Remote tools mutate persisted lives. Require an explicit token
-        # and wire it into FastMCP's bearer-token verifier before serving.
-        token = _remote_token(args)
-        if not token:
-            print(
-                "Refusing to start over a remote transport without "
-                "AETHERWEAVE_MCP_TOKEN or AETHERWEAVE_MCP_TOKEN_FILE set. "
-                "Choose a long random value, export it or write it to a "
-                "0600 token file, then pass it from clients as an "
-                "Authorization: Bearer token.",
-                file=sys.stderr,
-            )
-            return 2
-        _configure_http_runtime(args, token)
-    else:
-        _configure_http_runtime(args)
-    mcp.run(transport=args.transport)  # type: ignore[arg-type]
+    if args.transport != "stdio":
+        print("Legacy HTTP MCP/OAuth is retired. Use trusted local stdio or "
+              "owner-authenticated Sites.", file=sys.stderr)
+        return 2
+    mcp.run(transport="stdio")
     return 0
 
 

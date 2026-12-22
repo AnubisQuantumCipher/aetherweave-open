@@ -25,6 +25,9 @@ class FinancesAgent(AgentBase):
     def tick(self, world: WorldState, year: int, rng_factory: RngFactory) -> list[Event]:
         prot = world.protagonist()
         ctx = getattr(world, "_life_context", None)
+        if world.schema_version >= 2:
+            from aetherweave.simulation.life_context import derive_life_context
+            ctx = derive_life_context(world)
         age = year - prot.birth_year
         fin = prot.finances.model_copy()
         fin.education_years = float(min(25, max(0, prot.education_record.years_attended)))

@@ -336,8 +336,11 @@ def _recap_kind(event: Event) -> str | None:
     if direct is not None:
         return direct
     tags = set(event.tags)
-    if event.origin == "rule:engine" and event.title.startswith("Death by ") and event.impacts.get("vitality") == -100:
-        return "death"  # older engine records lacked a death tag
+    if event.origin == "rule:engine" and event.title.startswith("Death by "):
+        if {"death", "terminal_year"} <= tags:
+            return "death"  # v2 uses the actual applied vitality delta.
+        if event.impacts.get("vitality") == -100:
+            return "death"  # v1 lacked an explicit terminal tag.
     if event.origin == "agent:family":
         for tag in ("death", "birth", "marriage", "inheritance"):
             if tag in tags:
@@ -381,6 +384,10 @@ def _recap_identity(world: WorldState, event: Event, kind: str) -> tuple[list[st
             participants.append(actor)
         return participants, actor
     if event.origin == "rule:engine" and kind == "death":
+        if "terminal_year" in event.tags:
+            # v2 explicitly records the deceased participant. Death is not
+            # a deed; do not fabricate an actor from a subject identity.
+            return participants, None
         # Other same-year deaths have individual family-agent records.
         # Exclude only identities evidenced by those records.
         others = {i for e in world.event_log if e.year == event.year

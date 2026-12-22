@@ -46,18 +46,15 @@ def _enable_autoplay_and_backdate(
     return world.current_year
 
 
-def test_get_state_applies_catchup_when_autoplay_enabled(sandbox: Path) -> None:
+def test_get_state_does_not_apply_catchup_even_when_legacy_autoplay_enabled(sandbox: Path) -> None:
     minted = mcp_server.start_new_life(seed=201, name="Catchup Reader")
     life_id = minted["life_id"]
     starting_year = _enable_autoplay_and_backdate(life_id, ticks_ago=3)
 
     snap = mcp_server.get_state(life_id=life_id)
-    # WHY: 3 ticks of backdated wall-clock time should turn into >=1
-    # pending year (death may halt the run earlier on stochastic rolls).
-    assert snap["catchup_years"] >= 1
-    assert snap["catchup_years"] <= 3
-    assert snap["world_year"] == starting_year + snap["catchup_years"]
-    assert snap["catchup_event_count"] >= 0
+    assert snap["catchup_years"] == 0
+    assert snap["world_year"] == starting_year
+    assert snap["catchup_event_count"] == 0
 
 
 def test_get_state_no_catchup_when_autoplay_disabled(sandbox: Path) -> None:
@@ -93,7 +90,7 @@ def test_step_year_applies_catchup_then_manual_tick(sandbox: Path) -> None:
     assert again["world_year"] == expected_after
 
 
-def test_catchup_updates_last_autoplay_at(sandbox: Path) -> None:
+def test_read_preserves_last_autoplay_at(sandbox: Path) -> None:
     minted = mcp_server.start_new_life(seed=204, name="Stamp Witness")
     life_id = minted["life_id"]
     _enable_autoplay_and_backdate(life_id, ticks_ago=4)
@@ -106,10 +103,10 @@ def test_catchup_updates_last_autoplay_at(sandbox: Path) -> None:
     # WHY: apply_pending stamps world.last_autoplay_at to now when any
     # year advances, so the stored value must move forward.
     assert world_after.last_autoplay_at is not None
-    assert world_after.last_autoplay_at > stamp_before
+    assert world_after.last_autoplay_at == stamp_before
 
 
-def test_get_state_stamps_last_viewed_at(sandbox: Path) -> None:
+def test_get_state_does_not_stamp_last_viewed_at(sandbox: Path) -> None:
     minted = mcp_server.start_new_life(seed=205, name="Viewer")
     life_id = minted["life_id"]
     before = load_world(life_id)
@@ -117,5 +114,4 @@ def test_get_state_stamps_last_viewed_at(sandbox: Path) -> None:
 
     mcp_server.get_state(life_id=life_id)
     after = load_world(life_id)
-    assert after.last_viewed_at is not None
-    assert after.last_viewed_at <= int(time.time()) + 1
+    assert after.last_viewed_at is None

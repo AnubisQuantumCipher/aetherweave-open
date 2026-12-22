@@ -1,7 +1,7 @@
-# AetherWeave v0.10.0 — Dot-Native Living World
+# AetherWeave v0.10.1 — Integrity & Authority
 
-Voice-friendly actual eligible plans, exact-year relationship inspection, opt-in cursor-bound briefings and a portable fictional life journal. All new projections are read-only; only an explicitly selected, revision-checked game decision can commit. Browser players can review and download individual journal pages. Existing portable saves remain separate.
+Corrective interoperability playtest following independently reproduced v0.10.0 defects. Revised future rules fix terminal chronology, independent health randomness, restricted transitions, truthful pay/status and family records. Local storage is snapshot-indexed with stable OS locks, atomic writes and exact-content CAS. Supported local MCP now uses trusted stdio with revision-bound confirmed plans and heir selection; defective legacy remote authentication, autonomous catch-up and public authenticity claims are retired.
 
-Local qualification: 1,616 regressions passed, all sixteen prior native checkpoint hashes matched, and actual native restart/restore plus the 21-tool local MCP lifecycle passed. See [qualification evidence](../reports/dot_native_qualification_v0.10.0.md).
+Existing v1 saves are read/imported unchanged. New worlds and explicit subsequent annual decisions use v2; historical v1 engine replay remains an explicitly selected compatibility operation. Existing histories are not rewritten. Paused checkpoints remain byte-identical on active-year decisions.
 
-See [Dot platform research](../reports/dot_native_research_v0.10.0.md) and [native setup](../integrations/sites/native/README.md). This remains an interoperability playtest; actual second-account installation, physical-device voice usability and adoption are not qualified. No automatic aging, webhook delivery, or access-policy changes.
+See [qualification and limitations](../reports/integrity_authority_v0.10.1.md). This is an interoperability playtest, not whole-system formal verification or calibrated life prediction. Physical-device voice, second-account installation and adoption remain unqualified.

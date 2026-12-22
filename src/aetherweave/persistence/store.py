@@ -1,21 +1,20 @@
-"""Phase 1 minimal persistence (atomic-ish JSON manifests + per-life state).
+"""Local single-owner persistence: atomic per-life JSON snapshots, OS locks.
 
-Later: full SQLite index, atomic temp+rename, hierarchical memory, schema migrations.
-
-Lock semantics
---------------
-A per-life ``<life_id>.lock`` file lives next to the life JSON. The lock
-encodes ``{"pid": ..., "host": ..., "acquired_at": ...}`` so a stale
-lock left over from a crashed process can be detected (PID no longer
-alive on the same host) and silently reclaimed by the next caller.
-Locks are cooperative — direct ``save_world`` callers still write — but
-``load_world(..., acquire=True)`` and the ``LifeLock`` context manager
-let the ``play`` surfaces refuse a second concurrent session.
+The authoritative index is the directory of snapshots, not the obsolete
+manifest.json cache. A crash cannot commit a snapshot but lose its listing.
+POSIX flock serializes cooperating processes on a persistent guard inode;
+legacy lock markers are checked conservatively. Shared/network filesystems
+and concurrent writers using old versions are not supported.
 """
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
+import re
+import tempfile
+import threading
+import uuid
 import os
 import socket
 import time
@@ -69,8 +68,33 @@ def _lives_dir() -> Path:
     return d
 
 
+def _valid_id(life_id: str) -> str:
+    if type(life_id) is not str or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", life_id):
+        raise ValueError("Invalid local life ID")
+    return life_id
+
+
 def _lock_path(life_id: str) -> Path:
-    return _lives_dir() / f"{life_id}.lock"
+    return _lives_dir() / f"{_valid_id(life_id)}.lock"
+
+
+# OS descriptors, not PID files, are the lock authority. The persistent
+# guard must never be unlinked while a process could hold its inode.
+_held: dict[str, tuple[int, dict[str, Any], int]] = {}
+_registry = threading.RLock()
+
+
+def _after_fork() -> None:
+    global _registry
+    for fd, _, _ in _held.values():
+        os.close(fd)
+    _held.clear()
+    _registry = threading.RLock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork)
+
 
 
 def _read_lock(path: Path) -> dict[str, Any] | None:
@@ -115,79 +139,85 @@ def _holder_is_alive(holder: dict[str, Any]) -> bool:
 
 
 def acquire_lock(life_id: str) -> dict[str, Any]:
-    """Atomically claim the lock for ``life_id``.
-
-    Raises ``LifeLockedError`` when a live holder already owns the lock.
-    A stale lock (PID not alive on this host) is silently reclaimed.
-
-    Returns the holder dict that was written so the caller can later
-    pass it (unmodified) to ``release_lock`` and refuse to release a
-    lock that was rotated out from under it.
-    """
+    """Claim a local life without a stale-PID check/overwrite race."""
+    import fcntl
     path = _lock_path(life_id)
-    holder = {
-        "pid": os.getpid(),
-        "host": socket.gethostname(),
-        "acquired_at": int(time.time()),
-    }
-    payload = json.dumps(holder).encode("utf-8")
-    # Fast path: O_EXCL create. If that wins, we own the lock.
-    try:
-        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
-    except FileExistsError:
-        existing = _read_lock(path)
-        if existing is not None and _holder_is_alive(existing):
-            raise LifeLockedError(life_id, existing) from None
-        # Stale or unreadable — reclaim by overwriting in place. We avoid
-        # ``unlink`` so concurrent racers don't both succeed.
+    key = str(path.resolve())
+    guard = path.with_suffix(".guard")
+    with _registry:
+        if key in _held:
+            raise LifeLockedError(life_id, _held[key][1])
+        fd = os.open(guard, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
         try:
-            with open(path, "wb") as fh:
-                fh.write(payload)
-        except (PermissionError, OSError) as e:
-            # If we can't write the lock, treat the existing holder as
-            # authoritative rather than silently proceeding unlocked.
-            raise LifeLockedError(life_id, existing or {"pid": -1, "host": "?"}) from e
-        return holder
-    else:
-        try:
-            with os.fdopen(fd, "wb") as fh:
-                fh.write(payload)
-        except (PermissionError, OSError) as e:
-            # Roll back the empty lock we just created so the next caller
-            # isn't stuck behind an unreadable holder we created.
             try:
-                path.unlink()
-            except OSError:
-                pass
-            raise LifeLockedError(life_id, {"pid": -1, "host": "?"}) from e
-        return holder
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise LifeLockedError(life_id, _read_lock(path) or {}) from exc
+            existing = _read_lock(path)
+            if existing is not None and _holder_is_alive(existing):
+                # An old-process marker does not participate in flock. Refuse
+                # instead of silently conflicting with an older writer.
+                if "nonce" not in existing or existing.get("host") != socket.gethostname():
+                    raise LifeLockedError(life_id, existing)
+            holder = {"pid": os.getpid(), "host": socket.gethostname(),
+                      "acquired_at": time.time_ns(), "nonce": uuid.uuid4().hex}
+            _atomic_write(path, json.dumps(holder).encode())
+            _held[key] = (fd, holder.copy(), threading.get_ident())
+            return holder
+        except BaseException:
+            os.close(fd)
+            raise
 
 
 def release_lock(life_id: str, holder: dict[str, Any] | None = None) -> bool:
-    """Release the lock for ``life_id``.
-
-    If ``holder`` is provided, the lock is only released when it still
-    matches that holder (defends against a stale-reclaim race where
-    process B took the lock from a crashed A and A briefly comes back).
-    Returns True iff a lock file was removed.
-    """
+    """Only this process's matching acquisition may release a guard."""
     path = _lock_path(life_id)
-    if holder is not None:
-        current = _read_lock(path)
-        if current is None:
+    key = str(path.resolve())
+    with _registry:
+        entry = _held.get(key)
+        if entry is None:
             return False
-        if current.get("pid") != holder.get("pid") or current.get(
-            "host"
-        ) != holder.get("host"):
-            # Not ours anymore; leave it for the real owner.
+        fd, current, owner_thread = entry
+        if owner_thread != threading.get_ident() or (holder is not None and holder != current):
             return False
+        try:
+            path.unlink(missing_ok=True)
+        finally:
+            del _held[key]
+            os.close(fd)
+        return True
+
+
+@contextlib.contextmanager
+def _write_lock(life_id: str) -> Iterator[None]:
+    with _registry:
+        existing = _held.get(str(_lock_path(life_id).resolve()))
+        mine = existing is not None and existing[2] == threading.get_ident()
+    if mine:
+        yield
+    else:
+        with LifeLock(life_id):
+            yield
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    # Unique temp and fsync before atomic commit on the same filesystem.
+    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     try:
-        path.unlink()
-    except FileNotFoundError:
-        return False
-    except OSError:
-        return False
-    return True
+        with os.fdopen(fd, "wb") as out:
+            out.write(data)
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(temporary, path)
+        # A directory fsync failure leaves an uncertain durability result:
+        # report it rather than claim a confirmed persisted checkpoint.
+        directory = os.open(path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
 
 
 class LifeLock:
@@ -250,78 +280,63 @@ def try_lifelock(life_id: str) -> Iterator[Optional[dict]]:
 
 
 def save_world(world: WorldState, life_id: str | None = None) -> Path:
-    """Write a life snapshot. Returns the path.
+    """Commit one validated snapshot using a content CAS under its OS lock.
 
-    Raises ``SaveError`` when the snapshot cannot be written (permission
-    denied, disk full, manifest unwritable, etc.). Callers that
-    previously swallowed errors must now decide explicitly whether to
-    surface, retry, or log — the silent-loss path is gone.
+    A new life receives a collision-resistant identifier. Existing lives can
+    only be replaced by a world loaded from their exact current snapshot.
     """
-    d = _lives_dir()
-    lid = life_id or f"life_{world.seed}_{int(time.time())}"
-    path = d / f"{lid}.json"
-    # atomic-ish: write temp then rename
-    tmp = path.with_suffix(".tmp")
+    lid = _valid_id(life_id or f"life_{world.seed}_{uuid.uuid4().hex}")
+    path = get_data_dir() / "lives" / f"{lid}.json"
     try:
-        tmp.write_text(world.model_dump_json(indent=2))
-        os.replace(tmp, path)
-    except (PermissionError, OSError) as e:
-        # Best-effort cleanup of the temp file so we don't leave a
-        # partial write behind that confuses a future load.
-        try:
-            if tmp.exists():
-                tmp.unlink()
-        except OSError:
-            pass
-        raise SaveError(lid, path, e) from e
-
-    # manifest — losing the entry means the life vanishes from
-    # ``aetherweave list``, which is exactly the silent-loss bug we're
-    # closing. Surface as SaveError too.
-    manifest = get_data_dir() / "manifest.json"
-    data: list[dict[str, Any]] = []
-    if manifest.exists():
-        try:
-            data = json.loads(manifest.read_text())
-        except Exception:
-            data = []
-    entry = {
-        "id": lid,
-        "seed": world.seed,
-        "current_year": world.current_year,
-        "protagonist": world.protagonist().name,
-        "updated": int(time.time()),
-    }
-    # upsert
-    data = [e for e in data if e.get("id") != lid] + [entry]
-    try:
-        manifest.write_text(json.dumps(data, indent=2))
-    except (PermissionError, OSError) as e:
-        raise SaveError(lid, manifest, e) from e
+        _lives_dir()
+        with _write_lock(lid):
+            token = world._local_save_token
+            if path.exists():
+                old_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+                if token != (str(path.resolve()), old_hash):
+                    raise ValueError("Stale or unrelated local snapshot; reload before saving")
+            elif token is not None and token[0] == str(path.resolve()):
+                raise ValueError("Prior local snapshot disappeared; restore explicitly")
+            payload = world.model_dump_json(indent=2).encode()
+            WorldState.model_validate_json(payload)
+            _atomic_write(path, payload)
+            world._local_save_token = (str(path.resolve()), hashlib.sha256(payload).hexdigest())
+    except (OSError, ValueError, LifeLockedError) as exc:
+        raise SaveError(lid, path, exc) from exc
     return path
 
 
 def load_world(life_id: str, *, acquire: bool = False) -> WorldState:
-    """Load a life snapshot from disk.
-
-    When ``acquire`` is True, also claim the per-life lock so a second
-    process cannot ``play <same id>`` concurrently. The caller is then
-    responsible for releasing the lock (see ``release_lock`` /
-    ``LifeLock``). The default is False to preserve the read-only call
-    sites (``aetherweave export``, ``god``, ``continue``) that never
-    intended exclusive access.
-    """
-    path = get_data_dir() / "lives" / f"{life_id}.json"
-    raw = json.loads(path.read_text())
-    world = WorldState.model_validate(raw)
-    if acquire:
-        # Raises LifeLockedError on contention — caller surfaces it.
-        acquire_lock(life_id)
-    return world
+    """Read exact bytes. When requested, lock before reading, not afterward."""
+    path = get_data_dir() / "lives" / f"{_valid_id(life_id)}.json"
+    holder = acquire_lock(life_id) if acquire else None
+    try:
+        payload = path.read_bytes()
+        world = WorldState.model_validate_json(payload)
+        world._local_save_token = (str(path.resolve()), hashlib.sha256(payload).hexdigest())
+        return world
+    except BaseException:
+        if holder is not None:
+            release_lock(life_id, holder)
+        raise
 
 
 def list_lives() -> list[dict[str, Any]]:
-    m = get_data_dir() / "manifest.json"
-    if not m.exists():
-        return []
-    return json.loads(m.read_text())
+    """Derive the index from authoritative atomic snapshots, never a cache.
+
+    Report a corrupt snapshot rather than silently hide it or overwrite its
+    entry. Legacy manifest files can remain for historical recovery.
+    """
+    result = []
+    for path in sorted(_lives_dir().glob("*.json")):
+        try:
+            _valid_id(path.stem)
+            with path.open("rb") as fh:
+                payload = fh.read()
+                updated = int(os.fstat(fh.fileno()).st_mtime)
+            world = WorldState.model_validate_json(payload)
+            result.append({"id": path.stem, "seed": world.seed, "current_year": world.current_year,
+                           "protagonist": world.protagonist().name, "updated": updated})
+        except (OSError, ValueError, KeyError) as exc:
+            raise SaveError(path.stem, path, exc) from exc
+    return result

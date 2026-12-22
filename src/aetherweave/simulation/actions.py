@@ -25,6 +25,16 @@ def derive_options(world: WorldState, age: int) -> list[ActionIntent]:
     it into a text-input surface rather than running it directly).
     """
     prot = world.protagonist()
+    if world.schema_version >= 2:
+        from aetherweave.simulation.life_context import derive_life_context
+        status = derive_life_context(world).status
+        if status == "deceased":
+            return []
+        if status in {"incarcerated", "hospitalized"}:
+            return [
+                ActionIntent(category="health", description="Tend to health", intensity=1.0),
+                ActionIntent(category="family", description="Maintain family ties", intensity=1.0),
+            ]
     options: list[ActionIntent] = []
 
     # Career: only meaningful once schooling-age ish. Pre-teens shouldn't get

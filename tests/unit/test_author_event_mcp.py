@@ -28,7 +28,7 @@ def sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def test_author_event_records_crime_and_tanks_karma(sandbox: Path) -> None:
     minted = mcp_server.start_new_life(seed=101, name="Bad Karma")
     life_id = minted["life_id"]
-    res = mcp_server.author_event(
+    res = mcp_server.author_event(sandbox_confirmed=True,
         life_id=life_id,
         description="murder a man behind the gas station",
     )
@@ -54,7 +54,7 @@ def test_author_event_charity_grows_positive_karma(sandbox: Path) -> None:
     world.protagonist().finances.liquid_savings = 50_000.0
     save_world(world, life_id=life_id)
 
-    res = mcp_server.author_event(
+    res = mcp_server.author_event(sandbox_confirmed=True,
         life_id=life_id,
         description="donate to charity for the homeless shelter",
     )
@@ -65,7 +65,7 @@ def test_author_event_charity_grows_positive_karma(sandbox: Path) -> None:
 def test_author_event_self_death_short_circuits(sandbox: Path) -> None:
     minted = mcp_server.start_new_life(seed=103, name="Departing")
     life_id = minted["life_id"]
-    res = mcp_server.author_event(
+    res = mcp_server.author_event(sandbox_confirmed=True,
         life_id=life_id,
         description="I die in a car crash",
     )
@@ -77,34 +77,28 @@ def test_author_event_self_death_short_circuits(sandbox: Path) -> None:
 def test_author_event_after_death_is_noop(sandbox: Path) -> None:
     minted = mcp_server.start_new_life(seed=104, name="Already Gone")
     life_id = minted["life_id"]
-    mcp_server.author_event(life_id=life_id, description="I die peacefully")
+    mcp_server.author_event(sandbox_confirmed=True, life_id=life_id, description="I die peacefully")
     # Second call must surface a polite note, not crash.
-    res2 = mcp_server.author_event(life_id=life_id, description="rob a bank")
+    res2 = mcp_server.author_event(sandbox_confirmed=True, life_id=life_id, description="rob a bank")
     assert "note" in res2
     assert res2["protagonist"]["alive"] is False
 
 
-def test_author_event_freeform_text_still_lands(sandbox: Path) -> None:
-    """Long-tail text the classifier doesn't recognize must still
-    produce a year-advance + a decision event + small karma drift."""
+def test_author_event_unmatched_prose_is_refused(sandbox: Path):
     minted = mcp_server.start_new_life(seed=105, name="Drift")
     life_id = minted["life_id"]
-    before_karma = minted["protagonist"]["karma"]
-    res = mcp_server.author_event(
-        life_id=life_id,
-        description="spend the year arranging my collection of bottle caps",
-    )
-    # Should not crash; should advance one year.
-    assert res["year"] == minted["year"]
-    # Karma should have drifted slightly (the catch-all is -0.5).
-    assert res["karma"] != before_karma
+    path = sandbox / "lives" / f"{life_id}.json"
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match="Ambiguous"):
+        mcp_server.author_event(sandbox_confirmed=True, life_id=life_id, description="The clouds are unusually purple today")
+    assert path.read_bytes() == before
 
 
 def test_karma_decays_toward_zero_over_time(sandbox: Path) -> None:
     """A run of clean years drains accumulated karma back toward neutral."""
     minted = mcp_server.start_new_life(seed=106, name="Decay")
     life_id = minted["life_id"]
-    mcp_server.author_event(life_id=life_id, description="murder a man")
+    mcp_server.author_event(sandbox_confirmed=True, life_id=life_id, description="murder a man")
     high_neg = mcp_server.get_state(life_id=life_id)["protagonist"]["karma"]
 
     # Step many neutral years.
@@ -135,3 +129,14 @@ def test_mortality_increases_with_negative_karma() -> None:
     p_good = mortality_probability(50, health, karma=+60.0)
     p_bad = mortality_probability(50, health, karma=-60.0)
     assert p_bad > p_good
+
+
+
+def test_author_api_requires_explicit_sandbox_opt_in(sandbox: Path):
+    minted = mcp_server.start_new_life(seed=105)
+    life_id = minted["life_id"]
+    path = sandbox / "lives" / f"{life_id}.json"
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match="sandbox opt-in"):
+        mcp_server.author_event(life_id=life_id, description="I got married")
+    assert path.read_bytes() == before

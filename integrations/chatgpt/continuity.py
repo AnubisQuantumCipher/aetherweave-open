@@ -102,11 +102,16 @@ class SessionStore:
                 for key, life in state.paused.items():
                     if key != life.revision or key >= state.revision or life.world is None:
                         raise ValueError("Invalid paused life.")
+            before, before_archive = state.payloads() if write else (None, None)
             yield state
             if write:
                 payload, archive = state.payloads()
-                db.execute("INSERT OR REPLACE INTO aetherweave_alpha_v1 VALUES (1,?)", (payload,))
-                if state.paused and (not saved or saved[0] != archive):
+                # Preserve exact stored bytes when a read/initialization or
+                # an unrelated write leaves that model unchanged, even for
+                # historical JSON that omits newer defaulted fields.
+                if row is None or payload != before:
+                    db.execute("INSERT OR REPLACE INTO aetherweave_alpha_v1 VALUES (1,?)", (payload,))
+                if state.paused and (not saved or archive != before_archive):
                     db.execute("INSERT OR REPLACE INTO aetherweave_paused_v1 VALUES (1,?)", (archive,))
             db.commit()
         except BaseException:

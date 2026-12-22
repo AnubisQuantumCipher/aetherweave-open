@@ -1,6 +1,8 @@
 """TraitVector and related personality/identity models."""
 from __future__ import annotations
 
+import random
+
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -46,11 +48,9 @@ class TraitVector(BaseModel):
                 d.neuroticism = max(-2.0, min(2.0, d.neuroticism + abs(val) * 0.8))
         return d
 
-    def heritability_blend(self, other: TraitVector, mutation: float = 0.12) -> TraitVector:
-        """Blend for offspring (genetics + environment). Mutation adds small noise."""
-        import random
-
-        rng = random.Random()  # caller should pass seeded RNG in real use
+    def heritability_blend(self, other: TraitVector, mutation: float = 0.12, *,
+                           rng: random.Random) -> TraitVector:
+        """Blend traits using the caller-supplied deterministic random stream."""
         blended: dict[str, float] = {}
         for field_name in type(self).model_fields:
             a = getattr(self, field_name)

@@ -15,10 +15,11 @@ then projects six balance checks:
   3. Death-cause balance — % accident vs chronic vs old_age. Flagged when
                            accident-rate exceeds 60% (mortality model is
                            too punishing on the young).
-  4. Ribbon distribution — every catalog ribbon should be earned by at least
-                           one life in the sweep; unobtainable ribbons are
-                           flagged (data drift between ribbon criteria and
-                           reachable engine state).
+  4. Ribbon distribution — count observed awards and retain a concrete
+                           seed/strategy witness for each observed ribbon.
+                           Missing awards in a finite cohort are not proof
+                           of unreachable criteria; evaluation errors fail
+                           the audit.
   5. Determinism re-check — re-runs the cohort with the same seed-base and
                            confirms every metric matches the first pass.
   6. Honest null         — when none of the above fires, the report says so
@@ -164,37 +165,45 @@ def _detect_solved_strategy(
 def _evaluate_ribbon_distribution(
     lives_with_world: list[tuple[dict[str, Any], WorldState, float]],
     catalog: tuple[Ribbon, ...],
-) -> tuple[dict[str, int], list[Ribbon]]:
-    """For each catalog ribbon, count how many lives earned it. Return both
-    the per-ribbon counts and the list of ribbons no life earned (the
-    unobtainable set — these are either too-tight criteria or data drift)."""
+) -> tuple[dict[str, int], list[Ribbon], dict[str, dict[str, Any]], int, int]:
+    """Observed awards, one reproducible witness per award, and coverage counts.
+
+    A failed evaluator is not evidence of an unearned ribbon. Abort rather
+    than generating an apparently successful distribution report.
+    """
     agent = LegacyAgent()
-    # Re-bind the catalog so we evaluate against the actual ribbons we want
-    # to audit — the agent's default catalog is the file we already read, so
-    # this is a passthrough today but stays correct if the auditor ever
-    # accepts a custom catalog path.
+    if agent.catalog != catalog:
+        raise ValueError("Ribbon audit catalog differs from evaluator catalog")
     earned_counts: Counter[str] = Counter()
-    for _metrics, world, peak_vitality in lives_with_world:
+    witnesses: dict[str, dict[str, Any]] = {}
+    evaluated = skipped = 0
+    for metrics, world, peak_vitality in lives_with_world:
         # Only evaluate at end-of-life — that's what the postmortem screen
         # does, and that's the contract the ribbon criteria were designed
         # against. Lives still alive at the horizon are skipped because the
         # final_age_min / death_year criteria don't apply.
         prot = world.protagonist()
         if prot.death_year is None:
+            skipped += 1
             continue
         try:
             earned = agent.evaluate(world, peak_vitality=peak_vitality)
-        except Exception:
-            # A ribbon evaluator that throws is itself a balance bug. We
-            # don't want one broken ribbon to silently zero out the whole
-            # distribution check, so we record the failure as "earned 0
-            # times" by skipping. The unobtainable check below still flags it.
-            continue
+        except Exception as exc:
+            raise RuntimeError(
+                f"Ribbon evaluation failed for strategy={metrics['strategy']}, "
+                f"seed={metrics['seed']}, life_idx={metrics['life_idx']}; "
+                "distribution is not qualified"
+            ) from exc
+        evaluated += 1
         for ribbon in earned:
             earned_counts[ribbon.id] += 1
+            witnesses.setdefault(ribbon.id, {
+                "strategy": metrics["strategy"], "seed": metrics["seed"],
+                "life_idx": metrics["life_idx"], "death_year": prot.death_year,
+            })
     counts = {ribbon.id: earned_counts.get(ribbon.id, 0) for ribbon in catalog}
-    unobtainable = [ribbon for ribbon in catalog if counts[ribbon.id] == 0]
-    return counts, unobtainable
+    not_observed = [ribbon for ribbon in catalog if counts[ribbon.id] == 0]
+    return counts, not_observed, witnesses, evaluated, skipped
 
 
 def _determinism_recheck(
@@ -216,7 +225,7 @@ def _determinism_recheck(
     # processes (PYTHONHASHSEED) and was the reason audit reports differed
     # run-to-run on the same --seed-base.
     second_pass: list[dict[str, Any]] = []
-    for strat_name in sorted(STRATEGIES.keys()):
+    for strat_name in sorted({row["strategy"] for row in first_pass}):
         fn = STRATEGIES[strat_name]
         for life_idx in range(lives_per):
             seed = base_seed + life_idx + stable_hash32(strat_name) % 100000
@@ -302,12 +311,11 @@ def _suggest_tweaks(
             "`data/event_catalog.yaml` for the matching category, or widen the "
             "per-year RNG salt in the strategy bot so two lives diverge."
         )
-    for ribbon in unobtainable:
+    if unobtainable:
         tips.append(
-            f"ribbon `{ribbon.id}` ({ribbon.title}) earned by zero lives — "
-            "either tighten the criteria in `data/legacy_ribbons.yaml` to match "
-            "engine reality, or add the missing engine pathway (event tag, "
-            "career milestone) so the ribbon becomes reachable."
+            f"{len(unobtainable)} ribbons were not observed. Test targeted "
+            "qualifying and near-miss scenarios or larger representative cohorts "
+            "before changing criteria; this sample does not prove unreachability."
         )
     return tips
 
@@ -324,6 +332,9 @@ def _render_report(
     cause_buckets: dict[str, int],
     ribbon_counts: dict[str, int],
     unobtainable: list[Ribbon],
+    ribbon_witnesses: dict[str, dict[str, Any]],
+    ribbon_evaluated: int,
+    ribbon_skipped: int,
     determinism_passed: bool,
     determinism_mismatches: list[dict[str, Any]],
     catalog: tuple[Ribbon, ...],
@@ -334,8 +345,14 @@ def _render_report(
     lines.append(f"# AetherWeave Internal Audit — seed_base {seed_base}")
     lines.append("")
     lines.append(
-        f"Cohort: {len(STRATEGIES)} strategies x {lives_per} lives x "
+        f"Cohort: {len(per_strategy_means)} strategies x {lives_per} lives x "
         f"{years}-year horizon = {len(rows)} total lives."
+    )
+    lines.append("")
+    lines.append(
+        "Descriptive fictional simulation sample only. Strategy runs use different "
+        "seed streams; these are not matched-seed causal comparisons, a "
+        "calibration against human populations, or a proof of realism."
     )
     lines.append("")
     lines.append("## Per-strategy means")
@@ -350,6 +367,16 @@ def _render_report(
             f"{m['career_events_count']:.1f} | {m['relationship_count']:.1f} | "
             f"{m['final_human_capital']:.1f} | {m['event_count']:.1f} |"
         )
+    lines.append("")
+    lines.append("Surviving lives are right-censored at the horizon; lifespan column is observed age, not a survival estimate.")
+    lines.append("")
+    lines.append("| strategy | deaths | alive at horizon | observed age range |")
+    lines.append("|---|---:|---:|---:|")
+    for strat in sorted(per_strategy_means):
+        sample = [r for r in rows if r["strategy"] == strat]
+        survivors = sum(r["cause_of_death"] == "alive_at_horizon" for r in sample)
+        ages = [r["lifespan"] for r in sample]
+        lines.append(f"| {strat} | {len(sample)-survivors} | {survivors} | {min(ages)}–{max(ages)} |")
     lines.append("")
 
     lines.append("## 1. Degenerate loops (>=3 identical event sequences)")
@@ -400,21 +427,22 @@ def _render_report(
         if accident_pct > _ACCIDENT_RATE_CEIL:
             lines.append(
                 f"**FLAG**: accident rate ({accident_pct:.0%}) exceeds the {_ACCIDENT_RATE_CEIL:.0%} ceiling. "
-                "Mortality model is too punishing on the young."
+                "This exceeds the project's heuristic threshold; investigate ages and causes."
             )
         else:
-            lines.append("Distribution is within balance (accident <= 60% of deaths).")
+            lines.append("Accident-share heuristic not flagged (accident <= 60% of deaths). This does not establish mortality balance or realism.")
     lines.append("")
 
     lines.append("## 4. Ribbon distribution")
     lines.append("")
-    lines.append(f"Catalog size: {len(catalog)} ribbons; lives evaluated: {sum(1 for r in rows if r['cause_of_death'] != 'alive_at_horizon')}.")
+    lines.append(f"Catalog size: {len(catalog)} ribbons; lives evaluated: {ribbon_evaluated}; skipped alive at horizon: {ribbon_skipped}; evaluation failures: 0 (otherwise the audit stops).")
+    lines.append("A zero count means not observed in this finite cohort, not impossible.")
     lines.append("")
     earned_n = sum(1 for ribbon in catalog if ribbon_counts.get(ribbon.id, 0) > 0)
     lines.append(f"Earned at least once: {earned_n} / {len(catalog)}.")
     lines.append("")
     if unobtainable:
-        lines.append("Unobtainable in this cohort (earned by zero lives):")
+        lines.append("Not observed in this cohort (earned by zero evaluated lives):")
         for ribbon in unobtainable:
             lines.append(f"- `{ribbon.id}` — {ribbon.title}")
     else:
@@ -427,7 +455,8 @@ def _render_report(
     )
     if earned_items:
         for rid, n in earned_items:
-            lines.append(f"- {rid}: {n}")
+            witness = ribbon_witnesses[rid]
+            lines.append(f"- {rid}: {n}; observed witness: strategy={witness['strategy']}, seed={witness['seed']}, life_idx={witness['life_idx']}, death_year={witness['death_year']}")
     else:
         lines.append("- (none)")
     lines.append("")
@@ -451,7 +480,7 @@ def _render_report(
         for tip in tips:
             lines.append(f"- {tip}")
     else:
-        lines.append("None — all balance checks passed. No tweaks suggested.")
+        lines.append("No sampled heuristic flags or unobserved ribbons. This is not evidence of overall balance.")
     lines.append("")
     lines.append("---")
     lines.append("")
@@ -476,8 +505,12 @@ def run_audit(
     test uses a single-strategy slice with ``lives_per=1`` to keep the
     fast-suite budget tight.
     """
+    if type(lives_per) is not int or lives_per < 1 or type(years) is not int or years < 1:
+        raise ValueError("Audit requires a positive integer cohort size and horizon")
     if strategy_names is None:
         strategy_names = sorted(available_strategies())
+    if not strategy_names or len(set(strategy_names)) != len(strategy_names):
+        raise ValueError("Audit requires a nonempty, unique strategy selection")
     unknown = [s for s in strategy_names if s not in STRATEGIES]
     if unknown:
         raise ValueError(f"unknown strategies: {unknown}. Available: {sorted(STRATEGIES.keys())}")
@@ -522,27 +555,14 @@ def run_audit(
     solved = _detect_solved_strategy(per_strategy_means)
     cause_buckets = _bucketize_causes(rows)
     catalog = LegacyAgent().catalog
-    ribbon_counts, unobtainable = _evaluate_ribbon_distribution(lives_with_world, catalog)
-    # Skip determinism re-check for tiny cohorts (lives_per <= 0). For
-    # everything else, including the single-strategy single-life integration
-    # smoke, we still run it — it adds ~2x runtime but it's the cheapest way
-    # to catch a regression that introduces nondeterminism.
+    ribbon_counts, unobtainable, ribbon_witnesses, ribbon_evaluated, ribbon_skipped = _evaluate_ribbon_distribution(lives_with_world, catalog)
+    # Re-run exactly the selected cohort and compare the eight descriptive fields.
     determinism_passed, determinism_mismatches = _determinism_recheck(
         base_seed=seed_base,
         lives_per=lives_per,
         years=years,
         first_pass=rows,
     )
-    # NOTE: _determinism_recheck always re-runs every strategy in
-    # STRATEGIES so the strategy-name slice passed to run_audit doesn't
-    # affect what gets checked. Filter to the slice so the comparison is
-    # apples-to-apples; lives outside the slice are simply absent from
-    # ``rows`` and would show as "missing_in_first_pass" otherwise.
-    if strategy_names != sorted(STRATEGIES.keys()):
-        determinism_mismatches = [
-            mm for mm in determinism_mismatches if mm.get("strategy") in strategy_names
-        ]
-        determinism_passed = not determinism_mismatches
 
     report_text = _render_report(
         seed_base=seed_base,
@@ -555,6 +575,9 @@ def run_audit(
         cause_buckets=cause_buckets,
         ribbon_counts=ribbon_counts,
         unobtainable=unobtainable,
+        ribbon_witnesses=ribbon_witnesses,
+        ribbon_evaluated=ribbon_evaluated,
+        ribbon_skipped=ribbon_skipped,
         determinism_passed=determinism_passed,
         determinism_mismatches=determinism_mismatches,
         catalog=catalog,
@@ -571,7 +594,13 @@ def run_audit(
         "solved_findings": solved,
         "cause_buckets": cause_buckets,
         "ribbon_counts": ribbon_counts,
+        "not_observed_ribbons": [r.id for r in unobtainable],
+        # Compatibility alias for older local callers. It is sample absence,
+        # not a claim of impossibility; use not_observed_ribbons in new code.
         "unobtainable_ribbons": [r.id for r in unobtainable],
+        "ribbon_witnesses": ribbon_witnesses,
+        "ribbon_evaluated": ribbon_evaluated,
+        "ribbon_skipped_alive": ribbon_skipped,
         "determinism_passed": determinism_passed,
         "determinism_mismatches": determinism_mismatches,
     }
@@ -606,7 +635,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  determinism: {'PASS' if result['determinism_passed'] else 'FAIL'}")
     print(f"  degenerate findings: {len(result['degenerate_findings'])}")
     print(f"  solved findings: {len(result['solved_findings'])}")
-    print(f"  unobtainable ribbons: {len(result['unobtainable_ribbons'])}")
+    print(f"  ribbons not observed in cohort: {len(result['not_observed_ribbons'])}")
     return 0
 
 

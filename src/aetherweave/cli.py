@@ -285,15 +285,12 @@ def main(argv: list[str] | None = None) -> int:
                 f"(since {holder.get('acquired_at')})."
             )
             print(
-                "  If you're sure no other session is running, delete "
-                f"<data_dir>/lives/{args.life_id}.lock and retry."
+                "  Close the other local session and retry. Never delete a guard file."
             )
             return 2
-        except Exception:
-            print(f"Could not load exact life '{args.life_id}', launching fresh demo TUI instead.")
-            from aetherweave.ui import run_tui
-            run_tui(seed=hash(args.life_id) % 100000)
-            return 0
+        except Exception as exc:
+            print(f"FAILED to load exact life '{args.life_id}': {exc}. No replacement started.")
+            return 2
 
         print(f"Loaded {args.life_id} — launching TUI with live engine...")
         from aetherweave.ui import AetherWeaveApp
@@ -341,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         print(f"Running {args.lives} headless simulation(s): {args.years} years, base seed {args.seed}")
-        print("(34-agent Director + pure rules — deterministic; template narrative unless an LLM is wired)")
+        print("(44-specialist Director + pure rules — deterministic; template narrative unless an LLM is wired)")
         for i in range(args.lives):
             s = args.seed + i
             results = run_years(args.years, seed=s)
@@ -372,7 +369,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  determinism: {'PASS' if result['determinism_passed'] else 'FAIL'}")
         print(f"  degenerate findings: {len(result['degenerate_findings'])}")
         print(f"  solved findings: {len(result['solved_findings'])}")
-        print(f"  unobtainable ribbons: {len(result['unobtainable_ribbons'])}")
+        print(f"  ribbons not observed in cohort: {len(result['not_observed_ribbons'])}")
         return 0
 
     if args.command == "continue":
@@ -498,7 +495,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
 
-    # default: no subcommand — launch the live TUI with the full 34-agent fleet
+    # default: no subcommand — launch the live TUI with the full 44-specialist registry
     print(f"AetherWeave {__version__}")
     chosen_challenge = _prompt_challenge_if_interactive()
     print("Launching TUI demo (real engine + pure rules, live stepping)...")

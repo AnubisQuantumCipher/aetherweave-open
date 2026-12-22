@@ -185,7 +185,7 @@ class AetherWeaveApp(App):
         except SaveError as e:
             self._last_save_error = (
                 f"[save:{context}] FAILED — {e.cause} at {e.path}. "
-                f"Progress NOT persisted. Check permissions / disk space."
+                f"Progress NOT persisted or durability uncertain. Reload before retrying an uncertain save."
             )
             self._log("\n" + self._last_save_error)
             return
@@ -381,10 +381,22 @@ class AetherWeaveApp(App):
         )
         self.refresh_dashboard()
 
+    def _run_confirmed_year(self, intent: ActionIntent | None = None) -> YearResult:
+        # Existing v1 snapshots stay byte-identical on read. The next
+        # explicit manual advance stages the revised future rules.
+        if self.world.schema_version == 1:
+            staged = self.world.model_copy(deep=True)
+            staged.schema_version = 2
+            candidate = default_director(staged)
+            result = candidate.run_year(intent)
+            self.world, self.director = staged, candidate
+            return result
+        return self.director.run_year(intent)
+
     def action_step(self) -> None:
         if self._postmortem_shown:
             return
-        res = self.director.run_year()
+        res = self._run_confirmed_year()
         self._append_log(f"{res.year}: {_log_preview(res.narrative, 110)}")
         self._handle_year_result(res)
         self.refresh_dashboard()
@@ -395,7 +407,7 @@ class AetherWeaveApp(App):
         if self._postmortem_shown:
             return
         for _ in range(5):
-            res = self.director.run_year()
+            res = self._run_confirmed_year()
             self._handle_year_result(res)
             if res.death_occurred:
                 break
@@ -413,7 +425,7 @@ class AetherWeaveApp(App):
             # Dismissed without picking → no year advance, no penalty.
             if intent is None:
                 return
-            res = self.director.run_year(intent)
+            res = self._run_confirmed_year(intent)
             self._append_log(f"[Custom] {_log_preview(res.narrative, 110)}")
             self._handle_year_result(res)
             self.refresh_dashboard()

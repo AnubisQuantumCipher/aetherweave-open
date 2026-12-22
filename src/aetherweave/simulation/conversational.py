@@ -89,7 +89,11 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
                            for i, c in enumerate(spoken, start=1))
     else:
         summary = "There is no available annual plan. Review the current life card first."
+    if p["ruleset_version"] == 1:
+        summary = p["ruleset_notice"] + " " + summary
     return {"revision": revision, "year": p["year"], "name": _clip(p["name"], 160),
+            "ruleset_version": p["ruleset_version"], "next_year_ruleset": p["next_year_ruleset"],
+            "ruleset_notice": p["ruleset_notice"],
             "read_only": True, "spoken_summary": summary, "status": p["status"],
             "choices": spoken, "total_choices": len(choices), "selected": selected,
             "contact_context": context,

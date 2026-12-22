@@ -24,7 +24,10 @@ def apply(job):
         if job['action'] in {'play_one_year','play_planned_year'} and card['year']!=before['year']+1: raise ValueError('year mismatch')
         if job['action']=='relationship_interact' and card['year']!=before['year']: raise ValueError('relationship action advanced time')
         current=api.current.get(); a,p=current.payloads()
-        if not current.paused:p=old['paused'] if old else None
+        # Ordinary active-world decisions must not rewrite paused bytes (including
+        # older fields normalized by Pydantic on read). Only switching changes archive.
+        if old is not None and job['action'] not in {'new_life','resume_life'}:p=old['paused']
+        elif not current.paused:p=None
         return {'card':card,'checkpoint':json.dumps({'active':a,'paused':p},ensure_ascii=False,separators=(',',':'))}
     finally: api.current.reset(token)
 # Portable saves are player-owned fictional state, not signed evidence of gameplay.
@@ -72,7 +75,7 @@ def validate_portable(checkpoint, revision):
     if state.revision!=revision or state.world is None or not all(1<=k==v.revision<revision and v.world is not None for k,v in state.paused.items()):
         raise ValueError('invalid saved lives')
     def world_check(world):
-        if world.schema_version!=1 or not 0<=world.seed<=999999 or not 1800<=world.current_year<=5000:
+        if world.schema_version not in (1,2) or not 0<=world.seed<=999999 or not 1800<=world.current_year<=5000:
             raise ValueError('unsupported fictional world')
         if world.protagonist_id not in world.characters:
             raise ValueError('missing protagonist')

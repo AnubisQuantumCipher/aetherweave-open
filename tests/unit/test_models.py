@@ -1,6 +1,8 @@
 """Phase 1 model smoke + basic behavior tests."""
 from __future__ import annotations
 
+import random
+
 from aetherweave.models import (
     Character,
     HealthState,
@@ -15,7 +17,7 @@ def test_trait_vector_drift_and_heritability():
     drifted = t.drift_from_experience([{"valence": 0.8, "tags": ["achievement", "career"]}], intensity=2.0)
     assert drifted.conscientiousness > t.conscientiousness
 
-    child = t.heritability_blend(TraitVector(openness=0.1, conscientiousness=0.2), mutation=0.05)
+    child = t.heritability_blend(TraitVector(openness=0.1, conscientiousness=0.2), mutation=0.05, rng=random.Random(42))
     assert -2.0 <= child.openness <= 2.0
 
 

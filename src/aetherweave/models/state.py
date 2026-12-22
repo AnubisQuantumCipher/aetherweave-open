@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
 
 from .aspirations import Aspiration
 from .career import CareerState
@@ -221,7 +221,10 @@ class WorldState(BaseModel):
     active_ripples: list[dict[str, Any]] = Field(default_factory=list)
     macro_events: list[dict[str, Any]] = Field(default_factory=list)
     storyteller_bias: dict[str, Any] = Field(default_factory=dict)
-    schema_version: int = 1
+    # Version 1 is historical replay; version 2 is the corrected simulation law.
+    schema_version: Literal[1, 2] = 1
+    # Local-only optimistic save token; never part of a JSON checkpoint.
+    _local_save_token: tuple[str, str] | None = PrivateAttr(default=None)
     locations: dict[str, Location] = Field(default_factory=dict)
     news_feed: list[NewsItem] = Field(default_factory=list)
     pandemic_state: Optional[dict[str, Any]] = None
@@ -253,6 +256,13 @@ class WorldState(BaseModel):
     # the world (and across continue_as_child — the lineage persists).
     # Optional so legacy saves without a prehistory load cleanly.
     world_history: Optional["WorldHistory"] = None
+
+    @field_validator("schema_version", mode="before")
+    @classmethod
+    def _check_ruleset(cls, value):
+        if type(value) is not int or value not in (1, 2):
+            raise ValueError("Unsupported simulation ruleset version")
+        return value
 
     def protagonist(self) -> Character:
         return self.characters[self.protagonist_id]

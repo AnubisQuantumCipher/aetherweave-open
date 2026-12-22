@@ -41,7 +41,7 @@ from aetherweave.models import (
 from aetherweave.procedural import random_name, random_surname
 from aetherweave.simulation.event_stream import EventStream
 from aetherweave.simulation.events import EventCurator, apply_event_impacts
-from aetherweave.simulation.life_context import derive_life_context
+from aetherweave.simulation.life_context import derive_life_context, specialist_event_allowed
 from aetherweave.simulation.rules import (
     apply_aging_and_lifestyle,
     compute_performance_and_outcome,
@@ -93,6 +93,7 @@ def core_rules_tick(
     curator: EventCurator,
     rng_factory: RngFactory,
     skip_slices: set[str] | None = None,
+    *, defer_mortality: bool = False,
 ) -> tuple[list[Event], bool, str | None]:
     """Default per-year tick: pure rules for health, career, world econ,
     social decay, and a single curator-picked event. Returns
@@ -133,7 +134,7 @@ def core_rules_tick(
         _ = rng_health
 
     # 2. Basic career tick — skipped if CareerAgent is registered.
-    if "career" not in skip:
+    if "career" not in skip and not (ws.schema_version >= 2 and derive_life_context(ws).status in {"incarcerated", "hospitalized", "retired"}):
         if prot.career.current_occupation:
             skill_match = 0.6 + (prot.traits.conscientiousness * 0.1)
             disc = 0.5 + (prot.traits.conscientiousness * 0.12)
@@ -263,7 +264,8 @@ def core_rules_tick(
             before = prot.health.stress_load
             prot.health.stress_load = min(1.0, before + 0.015 * action.intensity)
             effects.append(f"Budget focus: reduce discretionary spending; additional stress {(prot.health.stress_load-before)*100:+.1f} points.")
-        if "risk" in category or "bold" in description:
+        if ("risk" in category or "bold" in description) and (
+                ws.schema_version < 2 or derive_life_context(ws).status not in {"incarcerated", "hospitalized"}):
             if rng_event.random() > 0.6:
                 before = prot.career.human_capital
                 prot.career.human_capital = min(120.0, before + 4.0)
@@ -289,31 +291,35 @@ def core_rules_tick(
                         tags=["annual_contact", f"event_index:{idx}"], salience=1.5, involved=[prot.id,target],
                     ))
 
-    # 6. Death check — Gompertz hazard with health + SES modifiers,
-    #    plus karma bias (bad karma raises HR a touch), plus a hard
-    #    cap at age 105 (no one outlives the rules forever).
+    # Historical v1 replays retain mortality before specialist execution.
+    # V2 resolves mortality after the lived year's specialists, from the
+    # final observed health and independent mortality stream.
+    if ws.schema_version >= 2 and defer_mortality:
+        return events, False, None
+    death, cause, death_event = _mortality_event(ws, year, rng_factory("mortality") if ws.schema_version >= 2 else rng_health)
+    if death_event is not None:
+        events.append(death_event)
+        ws.event_log.append(death_event)
+    return events, death, cause
+
+
+def _mortality_event(ws: WorldState, year: int, rng: random.Random) -> tuple[bool, str | None, Event | None]:
+    prot = ws.protagonist()
+    age = year - prot.birth_year
     p_death = mortality_probability(
-        age,
-        prot.health,
+        age, prot.health,
         wealth_proxy=0.5 if age < 18 else max(0.0, min(1.0, 0.5 + prot.finances.net_worth / 200_000.0)),
         karma=getattr(prot, "karma", 0.0),
     )
-    death = rng_health.random() < p_death
-    cause: str | None = None
-    if death or age > 105:
-        death = True
-        cause = resolve_cause(prot.health, age)
-        death_event = Event(
-            year=year,
-            category="health",
-            title=f"Death by {cause}",
-            description=f"Cause: {cause}.", involved=[prot.id],
-            impacts={"vitality": -100}, origin="rule:engine",
-        )
-        events.append(death_event)
-        ws.event_log.append(death_event)
+    if rng.random() >= p_death and age <= 105:
+        return False, None, None
+    cause = resolve_cause(prot.health, age)
+    event = Event(year=year, category="health", title=f"Death by {cause}",
+                  description=f"Cause: {cause}.", involved=[prot.id],
+                  impacts={"vitality": -prot.health.vitality if ws.schema_version >= 2 else -100}, origin="rule:engine",
+                  **({"tags": ["death", "terminal_year"]} if ws.schema_version >= 2 else {}))
+    return True, cause, event
 
-    return events, death, cause
 
 
 class TurnAbortedError(ValueError):
@@ -458,6 +464,10 @@ class Director:
         # Derive LifeContext FIRST — every downstream agent gates on this.
         # Transient (rebuilt each tick); not persisted in the model schema.
         ws._life_context = derive_life_context(ws)
+        corrected = ws.schema_version >= 2
+        if corrected and action is not None and ws._life_context.status in {"incarcerated", "hospitalized"}:
+            if action.category.strip().lower() not in {"health", "family", "recovery"}:
+                raise TurnAbortedError("This life is currently restricted to health, recovery, or family time.")
         # Transient intent is valid for this one tick only. Durable enrollment
         # and measured decisions live in the canonical model/event history.
         ws._annual_focus = action.category.strip().lower() if action is not None else ""
@@ -493,13 +503,22 @@ class Director:
         #    listed in skip_slices; the rest of the chunks (events,
         #    social, world econ, mortality) still run inline.
         events, death, cause = core_rules_tick(
-            ws, year, action, self.curator, rng_factory, skip_slices=skip_slices
+            ws, year, action, self.curator, rng_factory, skip_slices=skip_slices, defer_mortality=corrected
         )
         # 2. Registered agents contribute additional events in registration
         #    order. Impacts are applied uniformly via apply_event_impacts so
         #    agent-emitted events feed the same health/career delta path as
         #    curator events. Events are also appended to the world log.
+        deferred_memory = []
         for agent in self.agents:
+            if corrected:
+                # Re-evaluate actual status after prior specialists mutate the
+                # world. Memory is a terminal-year archival phase, not a
+                # living-world action, so it runs after mortality.
+                ws._life_context = derive_life_context(ws)
+                if agent.name == "memory":
+                    deferred_memory.append(agent)
+                    continue
             # LifeContext suppression gate — incarcerated/deceased lives
             # silence the agents that would otherwise narrate as if the
             # protagonist were free (career promos, weddings, travel, ...).
@@ -521,16 +540,45 @@ class Director:
             # itself is exempt because it's the source of the prison
             # narration.
             ctx = getattr(ws, "_life_context", None)
+            # V2 specialist capabilities gate before mutation and preserve
+            # context-specific earned/reflective evidence. Unexpected
+            # forbidden events abort the whole candidate, never discard the
+            # event while retaining the specialist's private mutation.
             if ctx is not None and agent.name != "coherence":
-                allowed = ctx.allowed_event_categories
-                if allowed:  # empty set means "every category suppressed"
-                    extra = [ev for ev in extra if ev.category in allowed]
+                if corrected:
+                    if any(not specialist_event_allowed(ctx, agent.name, ev) for ev in extra):
+                        raise TurnAbortedError(
+                            f"Agent {agent.name} emitted an unavailable event in {ctx.status}; no changes committed."
+                        )
                 else:
-                    extra = []
+                    allowed = ctx.allowed_event_categories
+                    extra = [ev for ev in extra if ev.category in allowed] if allowed else []
             for ev in extra:
                 apply_event_impacts(ws, ev)
                 events.append(ev)
                 ws.event_log.append(ev)
+
+        if corrected:
+            death, cause, terminal = _mortality_event(ws, year, rng_factory("mortality"))
+            if terminal is not None:
+                prot.death_year = year
+                prot.health.vitality = 0.0
+                prot.career.current_occupation = None
+                prot.finances.annual_income = 0.0
+                events.append(terminal)
+                ws.event_log.append(terminal)
+            final_ctx = derive_life_context(ws)
+            if final_ctx.income_must_be_zero:
+                prot.finances.annual_income = 0.0
+            if final_ctx.status == "incarcerated":
+                prot.career.current_occupation = None
+            ws._life_context = final_ctx
+            # Memory stores recorded facts even for terminal years. No
+            # ordinary specialist is invoked after the death record.
+            for agent in deferred_memory:
+                archival = agent.tick(ws, year, rng_factory)
+                if archival != []:
+                    raise TurnAbortedError("A memory archival agent emitted unexpected living events.")
 
         # 3. Narrative — weaver if available, else Phase 1 f-string fallback
         #    for callers that build a bare Director without a weaver.
@@ -556,6 +604,9 @@ class Director:
                 narrative += events[0].description + " "
             if action:
                 narrative += f"You chose: {action.description[:60]}."
+
+        if corrected and death:
+            narrative = narrative.strip() + f" At the end of {year}, {prot.name}'s life ended at age {age} ({cause})."
 
         # 4. Advance year
         ws.current_year = year + 1
@@ -730,7 +781,7 @@ def _seed_initial_social_circle(ws: WorldState, rng: random.Random) -> None:
         add(friend)
 
 
-def create_initial_world(seed: int, name: str | None = None) -> WorldState:
+def create_initial_world(seed: int, name: str | None = None, *, ruleset_version: int = 2) -> WorldState:
     """Bootstrap a brand new life with protagonist + seeded social circle,
     on top of a pre-simulated world history (named figures, civilizational
     events, three-generation ancestry). The grandparents' traits blend
@@ -743,6 +794,8 @@ def create_initial_world(seed: int, name: str | None = None) -> WorldState:
         generate_prehistory,
     )
 
+    if type(ruleset_version) is not int or ruleset_version not in (1, 2):
+        raise ValueError("Unsupported simulation ruleset version.")
     rng = random.Random(seed)
     prot_id = f"prot_{seed}"
     name = name or "Alex Rivera"
@@ -778,6 +831,7 @@ def create_initial_world(seed: int, name: str | None = None) -> WorldState:
         protagonist_id=prot_id,
         characters={prot_id: prot},
         world_history=history,
+        schema_version=ruleset_version,
     )
     # Dedicated social-seed RNG: keeps the protagonist trait roll bit-stable
     # if we later change family generation logic.

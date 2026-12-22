@@ -96,7 +96,7 @@ function draw() {
       const signed=(n,scale=1)=>Number.isFinite(n)?(n>=0?"+":"")+(n*scale).toFixed(1):"not measured";
       let evidence=latest?("\n\nLast recorded year "+latest.year+": "+latest.title+". Observed education "+signed(latest.observed?.education_years)+" yr; career "+signed(latest.observed?.career_capital)+"; stress "+signed(latest.observed?.stress,100)+" points; savings $"+signed(latest.observed?.cash)+". Evidence #"+latest.event_index+"."):"\n\nNo measured year for this life yet.";
       if(ancestor)evidence+="\nAncestor "+ancestor.name+", "+ancestor.year+": "+ancestor.title+" (evidence #"+ancestor.event_index+").";
-      byId("story").textContent=(guide?.note??panel.warning??"Choose one offered yearly plan.")+(history?evidence+" Observed changes are not guaranteed causal effects.":"");
+      byId("story").textContent=(guide?.note??panel.warning??"Choose one offered yearly plan.")+(history?evidence+" Observed changes are not guaranteed causal effects.":"")+(panel.ruleset_version===1?"\n\n"+panel.ruleset_notice:"");
       const choices=panel.choices??[], ids=new Set(guide?.recommended_choice_ids??[]);
       const filtered=choices.filter(c=>ids.has(c.id));
       const shown=guide&&!expandedPlans&&filtered.length?filtered:choices;
@@ -128,7 +128,7 @@ function draw() {
   }
   byId("title").textContent=current.name || "One life. A world that goes on.";
   byId("when").textContent=current.name ? `${current.year} · Age ${current.age}` : "";
-  byId("story").textContent=current.story || "Start as a fictional character. Every year is a choice.";
+  byId("story").textContent=(current.story || "Start as a fictional character. Every year is a choice.")+(current.ruleset_version===1?"\n\n"+current.ruleset_notice:"");
   byId("legacy").textContent="";
   if (current.stage==="legacy" && current.legacy) {
     const legacy=current.legacy;

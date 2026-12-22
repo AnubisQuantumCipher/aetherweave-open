@@ -60,7 +60,7 @@ jobs:
         run: >-
           uv run python -c "from aetherweave import mcp_server;
           names = mcp_server._tool_names();
-          assert 'play_turn' in names and 'get_canonical' in names, names;
+          assert 'play_planned_year' in names and 'get_canonical' in names and 'author_event' not in names, names;
           print(f'{len(names)} MCP tools registered')"
 
   sites-bridge:

@@ -1,16 +1,11 @@
-"""macOS LaunchAgent installer for the AetherWeave MCP server."""
+"""Legacy remote MCP launchd recovery commands. New installations are retired."""
 from __future__ import annotations
 
 import argparse
 import os
-import plistlib
-import secrets
-import shutil
-import stat
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
 
 DEFAULT_LABEL = "com.aetherweave.mcp"
 DEFAULT_TRANSPORT = "streamable-http"
@@ -26,71 +21,8 @@ def _launch_agents_dir() -> Path:
     return Path.home() / "Library" / "LaunchAgents"
 
 
-def _log_dir() -> Path:
-    return Path.home() / "Library" / "Logs" / "AetherWeave"
-
-
-def build_plist(
-    *,
-    command: str,
-    token_file: Path,
-    transport: str,
-    host: str,
-    port: int,
-    public_url: str | None = None,
-    allowed_hosts: list[str] | None = None,
-    allowed_origins: list[str] | None = None,
-    label: str = DEFAULT_LABEL,
-    log_dir: Path | None = None,
-) -> dict[str, Any]:
-    """Return a LaunchAgent plist that restarts the MCP HTTP server."""
-    logs = log_dir or _log_dir()
-    token_file = token_file.expanduser()
-    program_arguments = [
-        command,
-        "--transport", transport,
-        "--host", host,
-        "--port", str(port),
-        "--token-file", str(token_file),
-    ]
-    if public_url:
-        program_arguments.extend(["--public-url", public_url])
-    for allowed_host in allowed_hosts or []:
-        program_arguments.extend(["--allowed-host", allowed_host])
-    for allowed_origin in allowed_origins or []:
-        program_arguments.extend(["--allowed-origin", allowed_origin])
-    return {
-        "Label": label,
-        "ProgramArguments": program_arguments,
-        "EnvironmentVariables": {
-            "AETHERWEAVE_MCP_TOKEN_FILE": str(token_file),
-        },
-        "RunAtLoad": True,
-        "KeepAlive": True,
-        "ProcessType": "Background",
-        "ThrottleInterval": 10,
-        "StandardOutPath": str(logs / "aetherweave-mcp.out.log"),
-        "StandardErrorPath": str(logs / "aetherweave-mcp.err.log"),
-    }
-
-
-def _write_token_file(token_file: Path, token: str | None) -> str:
-    token_file = token_file.expanduser()
-    token_file.parent.mkdir(parents=True, exist_ok=True)
-    existing = token_file.read_text().strip() if token_file.exists() else ""
-    value = token or existing or secrets.token_hex(32)
-    token_file.write_text(f"{value}\n")
-    token_file.chmod(stat.S_IRUSR | stat.S_IWUSR)
-    return value
-
-
-def _resolve_command(command: str | None) -> str:
-    if command:
-        return command
-    resolved = shutil.which("aetherweave-mcp")
-    if not resolved:
-        raise RuntimeError("could not find aetherweave-mcp on PATH; pass --command explicitly")
-    return resolved
+def build_plist(*args, **kwargs):
+    raise RuntimeError("Legacy LaunchAgent installation is retired.")
 
 
 def _domain_target(label: str) -> str:
@@ -111,37 +43,8 @@ def _run_launchctl(*args: str, check: bool = True) -> subprocess.CompletedProces
 
 
 def _install(args: argparse.Namespace) -> int:
-    command = _resolve_command(args.command)
-    token_file = Path(args.token_file).expanduser() if args.token_file else _support_dir() / "mcp_token"
-    _write_token_file(token_file, args.token)
-
-    launch_dir = _launch_agents_dir()
-    launch_dir.mkdir(parents=True, exist_ok=True)
-    logs = _log_dir()
-    logs.mkdir(parents=True, exist_ok=True)
-    plist_path = launch_dir / f"{args.label}.plist"
-    plist = build_plist(
-        command=command,
-        token_file=token_file,
-        transport=args.transport,
-        host=args.host,
-        port=args.port,
-        public_url=args.public_url,
-        allowed_hosts=args.allowed_host,
-        allowed_origins=args.allowed_origin,
-        label=args.label,
-        log_dir=logs,
-    )
-    plist_path.write_bytes(plistlib.dumps(plist, sort_keys=False))
-
-    if not args.no_load:
-        _run_launchctl("bootout", _bootstrap_target(), str(plist_path), check=False)
-        _run_launchctl("bootstrap", _bootstrap_target(), str(plist_path))
-        _run_launchctl("kickstart", "-k", _domain_target(args.label), check=False)
-
-    print(f"Installed {args.label} at {plist_path}")
-    print(f"Token file: {token_file}")
-    return 0
+    print('Remote MCP launchd installation is retired. Use local stdio or owner-authenticated Sites.', file=sys.stderr)
+    return 2
 
 
 def _uninstall(args: argparse.Namespace) -> int:
@@ -165,11 +68,11 @@ def _status(args: argparse.Namespace) -> int:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="aetherweave-mcp-launchd",
-        description="Install or inspect the macOS LaunchAgent for aetherweave-mcp.",
+        description="Inspect or uninstall the retired legacy MCP LaunchAgent.",
     )
     sub = parser.add_subparsers(dest="command_name", required=True)
 
-    install = sub.add_parser("install", help="Write and load the LaunchAgent.")
+    install = sub.add_parser("install", help="Retired; refuses to create a new LaunchAgent.")
     install.add_argument("--label", default=DEFAULT_LABEL)
     install.add_argument("--transport", choices=["sse", "streamable-http"], default=DEFAULT_TRANSPORT)
     install.add_argument("--host", default=DEFAULT_HOST)

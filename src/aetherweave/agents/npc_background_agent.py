@@ -86,6 +86,7 @@ import random
 from typing import Iterable, Optional
 
 from aetherweave.agents.base import AgentBase, RngFactory
+from aetherweave.agents.family import known_union_partners
 from aetherweave.models.family import FamilyTree
 from aetherweave.models import (
     Character,
@@ -198,10 +199,13 @@ class NpcBackgroundAgent(AgentBase):
             age = year - npc.birth_year
             npc_rng = make_rng(world.seed, year, "npc", extra_salt=npc.id)
             salience = _salience_of(world, npc.id)
+            # Known romantic/marital edges have a real partner. Never create
+            # a second anonymous spouse or untracked co-parent for that NPC.
+            known_union = world.schema_version >= 2 and bool(known_union_partners(world, npc.id))
 
             # 1) Marriage — adult, unmarried, in the marriage age window.
             if (
-                not _is_married(npc)
+                not known_union and not _is_married(npc)
                 and _NPC_MARRIAGE_AGE_MIN <= age <= _NPC_MARRIAGE_AGE_MAX
                 and npc_rng.random() < _NPC_MARRIAGE_ANNUAL_PROB
             ):
@@ -211,7 +215,7 @@ class NpcBackgroundAgent(AgentBase):
 
             # 2) Childbirth — married, fertile-window age.
             if (
-                _is_married(npc)
+                not known_union and _is_married(npc)
                 and _NPC_CHILD_AGE_MIN <= age <= _NPC_CHILD_AGE_MAX
             ):
                 child = self._maybe_npc_child(world, npc, year, npc_rng)
@@ -266,6 +270,9 @@ class NpcBackgroundAgent(AgentBase):
             return None
 
         child_idx = len(existing_kids)
+        if world.schema_version >= 2:
+            child_idx = len(FamilyTree.from_graph(world.graph, character_ids=world.characters)
+                            .children_of(npc.id))
         blend_rng = random.Random(
             (world.seed ^ (year << 12) ^ (child_idx + 1) ^ stable_str_seed(npc.id)) & 0xFFFFFFFF
         )

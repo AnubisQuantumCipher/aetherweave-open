@@ -92,3 +92,17 @@ def test_older_same_year_name_collision_never_credits_current_heir():
     assert death["actor_basis"] == "legacy_evidence"
     assert death["recorded_participant_ids"] == []
     assert death["scope"] == "world_history"
+
+
+def test_terminal_v2_recap_uses_recorded_subject_not_exact_vitality_delta():
+    world=create_initial_world(42)
+    person=world.protagonist()
+    person.death_year=world.current_year
+    world.event_log.append(Event(year=world.current_year, category="health",
+                                 title="Death by old age", description="Recorded terminal year",
+                                 impacts={"vitality":-37.5}, involved=[person.id],
+                                 tags=["death","terminal_year"], origin="rule:engine"))
+    recap=world_updates(world)["events"][0]
+    assert recap["kind"]=="death"
+    assert recap["subject_id"]==person.id and recap["actor_id"] is None
+    assert recap["recorded_participant_ids"]==[person.id]

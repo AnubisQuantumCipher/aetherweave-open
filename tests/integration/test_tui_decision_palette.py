@@ -211,3 +211,27 @@ async def test_palette_provider_does_not_replace_system_commands():
     assert get_system_commands_provider in AetherWeaveApp.COMMANDS
     # The base App ships exactly one provider; we should have one more.
     assert len(AetherWeaveApp.COMMANDS) == len(TextualApp.COMMANDS) + 1
+
+
+async def test_ambiguous_custom_prose_never_commits_but_exact_offered_label_does():
+    app = AetherWeaveApp(seed=42)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        year = app.world.current_year
+        await pilot.press("c", "0")
+        for _ in range(3):
+            await pilot.pause()
+        screen=app.screen_stack[-1]
+        assert isinstance(screen,DecisionScreen)
+        field=screen.query_one("#decision-input",Input)
+        field.value="The clouds are unusually purple."
+        await pilot.pause()
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.world.current_year==year
+        assert app.screen_stack[-1] is screen
+        field.value="family"
+        await pilot.pause()
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.world.current_year==year+1

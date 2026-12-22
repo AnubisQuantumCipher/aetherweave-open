@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal, Optional
 
-from aetherweave.models import CrimeRecord, WorldState
+from aetherweave.models import CrimeRecord, Event, WorldState
 
 LifeStatus = Literal[
     "free",
@@ -142,7 +142,7 @@ def derive_life_context(world: WorldState) -> LifeContext:
                     "hobbies",
                     "children_growth",
                     "career_catalog",
-                }
+                } | ({"skill_ladder", "mentor", "funeral"} if world.schema_version >= 2 else set())
             ),
             income_must_be_zero=True,
             investment_growth_factor=0.0,  # asset freeze during incarceration
@@ -178,7 +178,7 @@ def derive_life_context(world: WorldState) -> LifeContext:
                     "travel",
                     "hobbies",
                     "cultural",
-                }
+                } | ({"career", "career_catalog", "skill_ladder", "mentor", "funeral", "volunteer", "wedding"} if world.schema_version >= 2 else set())
             ),
             income_must_be_zero=False,  # disability / sick pay still flow
             investment_growth_factor=1.0,
@@ -253,9 +253,40 @@ def derive_life_context(world: WorldState) -> LifeContext:
     )
 
 
+def specialist_event_allowed(ctx: LifeContext, agent_name: str, event: Event) -> bool:
+    """V2: preserve legitimate evidence outside curator eligibility.
+
+    A confined protagonist can receive a previously earned credential, grieve,
+    or notice a deadline. A retired protagonist can reach a skill milestone.
+    These facts are not new career or travel opportunities. Other category
+    conflicts abort the *entire* candidate turn rather than erasing evidence
+    after the emitting specialist has already changed state.
+    """
+    if event.category in ctx.allowed_event_categories:
+        return True
+    if ctx.status == "deceased":
+        return False
+    if agent_name == "education" and event.category == "career":
+        return "graduation" in event.tags
+    if agent_name == "grief" and event.category == "family":
+        return "grief" in event.tags
+    if agent_name == "clock" and event.category == "decision":
+        return "clock" in event.tags
+    if agent_name == "inner_voice" and event.category == "decision":
+        return "inner_reckoning" in event.tags
+    if agent_name == "skill_ladder" and event.category == "career" and ctx.status == "retired":
+        return True
+    if agent_name == "pets" and event.category == "family":
+        return "loss" in event.tags and "pet" in event.tags
+    if agent_name == "children_growth" and event.category == "family":
+        return True
+    return False
+
+
 __all__ = [
     "HOSPITALIZED_SEVERITY_THRESHOLD",
     "LifeContext",
     "LifeStatus",
     "derive_life_context",
+    "specialist_event_allowed",
 ]

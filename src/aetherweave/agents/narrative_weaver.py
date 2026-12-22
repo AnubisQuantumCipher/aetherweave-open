@@ -33,6 +33,7 @@ from aetherweave.llm import NULL_STUB, LLMClient, NullLLM
 from aetherweave.llm.prompts import get_narrator_system_prompt
 from aetherweave.models import ActionIntent, Event, Memory, WorldState
 from aetherweave.simulation.life_context import LifeContext, derive_life_context
+from aetherweave.utils.rng import stable_hash16
 
 # Psychological coping traits surfaced in canonical prose's "Carrying:"
 # clause. Duplicated here (house style) so the weaver stays decoupled
@@ -340,7 +341,7 @@ class NarrativeWeaver:
         """
         prot = world.protagonist()
         ctx = derive_life_context(world)
-        age = world.current_year - prot.birth_year
+        age = (prot.death_year if prot.death_year is not None else world.current_year) - prot.birth_year
 
         # Status verb is the narrative anchor — life_context already
         # collapses death/sentence/age/occupation into one enum, so the
@@ -356,6 +357,8 @@ class NarrativeWeaver:
                 f"{ctx.sentence_year_of_term} of {ctx.sentence_total_years} "
                 f"for {ctx.driving_cause or 'an unspecified offense'}"
             )
+        elif ctx.status == "hospitalized":
+            status_clause = f"{prot.name} is hospitalized due to {ctx.driving_cause or 'a recorded condition'}"
         elif ctx.status == "retired":
             status_clause = f"{prot.name} is retired"
         elif ctx.status == "unemployed":
@@ -403,7 +406,7 @@ class NarrativeWeaver:
         # served" — technically self-contradictory and easy to call out.
         caught_records = [c for c in prot.criminal_history if c.caught]
         convictions = len(caught_records)
-        served = sum(1 for c in caught_records if c.sentence_years > 0)
+        served = sum(1 for c in caught_records if c.sentence_years > 0 and world.current_year >= c.year + c.sentence_years)
         unsolved = len(prot.criminal_history) - convictions
         if unsolved > 0:
             crime_clause = (
@@ -736,7 +739,7 @@ class NarrativeWeaver:
         (InnerVoiceAgent, fog=0) is unaffected.
         """
         from aetherweave.agents.fog_of_self import compute_self_fog
-        from aetherweave.agents.inner_voice import rotate_line, summon_council
+        from aetherweave.agents.inner_voice import _VOICE_LINES, rotate_line, summon_council
 
         council = summon_council(
             world, year, fog=compute_self_fog(world.protagonist())
@@ -748,8 +751,16 @@ class NarrativeWeaver:
             return None
         # Rotate past any line this voice used in the recent window so a
         # long-dominant (or fog-concentrated) voice doesn't echo itself.
-        line = rotate_line(world, year, top.voice_id, set(self._recent_voice_lines))
-        self._recent_voice_lines.append(line.lower())
+        if world.schema_version >= 2:
+            # Seeded calendar rotation does not depend on presentation calls,
+            # process lifetime, interrupted playback or another life's view.
+            # A continuously dominant voice cycles the real finite line pool.
+            pool = _VOICE_LINES[top.voice_id][2]
+            offset = stable_hash16(f"{world.seed}:{world.protagonist_id}:{top.voice_id}")
+            line = pool[(year + offset) % len(pool)]
+        else:
+            line = rotate_line(world, year, top.voice_id, set(self._recent_voice_lines))
+            self._recent_voice_lines.append(line.lower())
         # The line first, then the attribution — ends on a clean terminal
         # (the line's own punctuation sits inside the quotes).
         return f"“{line}” — {top.name}, from somewhere underneath."
@@ -788,6 +799,27 @@ class NarrativeWeaver:
         def _key(memory: Memory) -> str:
             return _short_recall(memory).lower()
 
+        if world.schema_version >= 2:
+            # Rotate ranked actual memories by the saved game year, not a
+            # transient deque. Keep distinct text and a bounded candidate set.
+            distinct = []
+            seen = set()
+            for memory in prior:
+                key = _key(memory)
+                if key not in seen:
+                    seen.add(key)
+                    distinct.append(memory)
+            offset = (year + stable_hash16(f"{world.seed}:{world.protagonist_id}:recall")) % len(distinct)
+            picks = (distinct[offset:] + distinct[:offset])[:2]
+            # The "earlier still" template requires chronological ordering.
+            picks.sort(key=lambda m: m.year, reverse=True)
+            if len(picks) == 1:
+                return f"The shadow of {year - picks[0].year} year(s) ago still moved them — {_short_recall(picks[0])}."
+            connector = "and earlier still" if picks[1].year < picks[0].year else "and also"
+            return (
+                f"Older threads kept tugging: {_short_recall(picks[0])}, "
+                f"{connector}, {_short_recall(picks[1])}."
+            )
         fresh = [m for m in prior if _key(m) not in self._recent_recalls]
         # If everything was recently recalled, fall back to the freshest
         # by year so we still produce some narrative — but only one

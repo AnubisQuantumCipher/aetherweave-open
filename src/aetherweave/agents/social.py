@@ -106,16 +106,21 @@ class SocialAgent(AgentBase):
         prot = world.protagonist()
         age = year - prot.birth_year
 
+        restricted = False
+        if world.schema_version >= 2:
+            from aetherweave.simulation.life_context import derive_life_context
+            restricted = derive_life_context(world).status in {"incarcerated", "hospitalized", "deceased"}
+
         # 2. New-tie formation. Only when reasonable (age >= 5 — toddlers
         # don't roll the friendship dice on their own).
-        if age >= 5:
+        if age >= 5 and not restricted:
             events.extend(self._maybe_form_new_ties(world, year, rng))
 
         # 3. Gossip propagation on high-salience events from THIS tick.
         events.extend(self._propagate_gossip(world, year, rng))
 
         # 4. Romantic seed (low-prob bootstrap before FamilyAgent).
-        if _ROMANCE_AGE_MIN <= age <= _ROMANCE_AGE_MAX:
+        if _ROMANCE_AGE_MIN <= age <= _ROMANCE_AGE_MAX and not restricted:
             romance = self._maybe_seed_romance(world, year, rng)
             if romance is not None:
                 events.append(romance)
@@ -376,6 +381,11 @@ class SocialAgent(AgentBase):
         without a later romantic_end. Tolerant of missing history.
         """
         pid = world.protagonist_id
+        if world.schema_version >= 2:
+            from aetherweave.agents.family import known_union_partners
+            if ("marriage_year" in world.protagonist().values_alignment
+                    or known_union_partners(world, pid)):
+                return True
         tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
         for (a, b), rel in world.graph.edges.items():
             if a != pid or excludes_romance(world.graph, tree, a, b):

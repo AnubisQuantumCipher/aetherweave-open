@@ -2,11 +2,23 @@
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
-The underlying Python simulation has 44 specialist agents, a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices; it cannot invent events, overwrite state or decide that time passed independently of a committed turn.
+The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
+
+## v0.10.1 — Integrity & Authority (playtest)
+
+This corrective release prioritizes consistent ordinary lives and player-owned state, not more simulation domains.
+
+- New worlds use corrected ruleset 2: terminal mortality closes the lived year, health and mortality use separate deterministic random streams, restricted activities are checked before mutation, and canonical age/status/pay are derived from recorded state.
+- Family corrections prevent conflicting spouse records and birthdays for deceased children. A parent's death does not fabricate an inheritance; the separately modeled succession flow remains available.
+- Local single-owner JSON storage uses process-safe locks, exact checkpoint compare-and-swap, unique atomic writes and a snapshot-derived index. Stale writers and corrupt snapshots are reported rather than silently replacing or hiding lives.
+- The old remote bearer/OAuth configuration and autonomous ticker are retired. Supported local MCP uses trusted stdio, explicit revision-bound offered choices and heir selection. Experimental author prose is not an ordinary play tool. Tombstone verification checks content integrity, **not** a genuine-life attestation.
+- Historical ruleset 1 remains available for explicitly versioned library replays. Reads and imports preserve exact existing save bytes. A confirmed next year stages revised rules for the future; prior historical facts and paused lives are preserved. Actual future outcomes can change compared to the earlier rules.
+
+[Integrity qualification and limitations](reports/integrity_authority_v0.10.1.md)
 
 ## v0.10.0 — Dot-Native Living World
 
-Ask for your next three meaningful choices through the read-only `voice_plan` tool. Discuss an exact plan's costs and the current recorded state of a relevant relationship. A discussion, question, recap, or memory search never commits a decision. Only an expressly selected offered plan with its current revision advances one fictional year; read the committed result before describing what happened.
+Ask for your next three meaningful choices through the read-only `voice_plan` tool. Discuss an exact plan's costs and the current recorded state of a relevant relationship. A discussion, question, recap, or memory search never commits a decision. In this guided playtest interface, only an expressly selected offered plan with its current revision advances one fictional year; read the committed result before describing what happened.
 
 - `inspect_contact` provides directional attitudes, recorded beliefs, promises and evidence-backed memories, including an exact-year search. Fictional beliefs and template replies are not new events or proof of private motives.
 - `life_recap` is an opt-in, cursor-bound read of meaningful committed events; open promises are listed separately from events that actually happened. No schedules or webhooks are enabled by default.
@@ -96,6 +108,8 @@ Every fresh installation starts empty. No personal saves, account-specific deplo
 
 ## Tested verification (fresh clone)
 
+The v0.10.0 qualification recorded **1,616 local pytest cases passed**; see the [dated qualification report](reports/dot_native_qualification_v0.10.0.md) for exact transport evidence and unqualified surfaces. These are tested behaviors, not a proof of whole-system correctness or calibrated human-life realism. The current release must pass its own gates; do not treat historical counts below as current results.
+
 The v0.7.0 combined Debian regression run passed **1,536 tests**, no skips or failures, with one dependency deprecation warning. The real 79-year MCP lifecycle and heir continuation, 16 exact native reference checkpoints, portable restore and erase refusal controls, concurrent pilot admission, contextual plans and browser/dashboard bridge tests passed. These are local qualification results; public plugin directory approval and second-account onboarding are not claimed.
 
 The v0.6.2 local Debian regression run passed all **1,526 tests**, with one dependency deprecation warning and no skipped tests. Native Worker replay, browser/MCP isolation, relationship causality, family tree and dashboard host-bridge checks also passed. See the [design and evidence report](reports/living_relationships.md).
@@ -146,7 +160,7 @@ uv run aetherweave export <id> --viz       # writes life curves, timeline, famil
 
 > "Good" and "bad" emerge from your reflection and the ripples — not developer labels. Bold plays can win spectacularly or fail catastrophically. Consistent investment compounds realistically (family, skills, health, reputation). The world and NPCs live autonomously.
 
-Inspired by the best of BitLife (addictive "one more year"), Crusader Kings 3 + Dwarf Fortress (systemic emergence), Stanford generative-agents memory research, and the Tamagotchi / Animal Crossing offline-progress school — all wrapped in a sovereign, high-assurance package.
+Inspired by the best of BitLife (addictive "one more year"), Crusader Kings 3 + Dwarf Fortress (systemic emergence), Stanford generative-agents memory research, and the Tamagotchi / Animal Crossing offline-progress school — with a player-owned simulation and explicit verification goals. No whole-system formal verification is claimed.
 
 ---
 
@@ -160,7 +174,7 @@ This means:
 - Every `Event` carries an `origin=` provenance string (`agent:coherence`, `authored`, `rule:engine`, etc.) — invariant 7 enforces zero `legacy` origins in 66 property cases.
 - Achievement ribbons are idempotent on the persisted `earned_ribbons` set.
 - Finance physics is explicit: 5%/yr passive growth above the $100K floor, 30% asset forfeiture on caught crimes (robbery, fraud, embezzlement, drug_kingpin, cartel, human_trafficking).
-- The MCP server gates concurrent Grok + Claude + autoplay access on a non-blocking lifelock.
+- Supported local writers coordinate with POSIX flock and an exact snapshot hash comparison; native hosted writers use revisioned commits. Neither is a guarantee for unsupported clients or old-version writers.
 
 The 11 invariants under `tests/property/test_coherence_invariants.py`:
 1. Incarcerated status silences freedom-coded agents
@@ -179,27 +193,11 @@ Invariants 9–11 are regression-derived: each pins a bug class observed in live
 
 ---
 
-## Author mode — type what happens, the world manifests it
+## Historical author-mode experiments (not a supported play authority)
 
-The `author_event` MCP tool (or "Custom..." in the TUI) takes free prose and produces a load-bearing world mutation:
+The repository retains experimental rule-based author classifiers and an optional model fallback for compatibility and research. They contain 282 pattern matchers, and the optional model fallback has its own bounded output rules; those bounds are not a universal guarantee for every regex classification. Some experimental events are descriptive rather than full structured state transitions.
 
-1. **Rule-based classifier** runs first — 282 patterns (27 built-in + 255 across 10 BitLife-grade domains):
-   - `dark_crime` (heist, fraud, arson, blackmail, drug trade, racketeering)
-   - `career_path` (founded a startup, made partner, won a Nobel, got fired)
-   - `civic_politics` (ran for office, won the senate, scandal, impeached)
-   - `mafia_organised` (made man, capo, underboss, RICO indictment, witness protection)
-   - `cult_religious` (founded a cult, mass apostasy, excommunication, ordination)
-   - `relationships_adult` (affair, polycule, divorce, custody battle, second marriage)
-   - `identity_body` (gender transition, plastic surgery, name change, body mods)
-   - `paranormal_mythic` (cursed, possessed, exorcism, voodoo doll, contact with the dead)
-   - `mental_chronic_health` (psychotic break, MS diagnosis, chronic fatigue, addiction recovery)
-   - `lifestyle_extreme` (became a hermit, joined a circus, went to space, summited Everest)
-2. **Magnitude parser** reads dollar amounts (`$2M`, `one billion`), durations (`ten years`, `a decade`, `life sentence` → 99 years), and prose overrides (`caught`, `sentenced`, `got away`).
-3. **Karma + severity hard-clamped** (`karma ∈ [-30, +20]`, `severity ≤ MAJOR`).
-4. **LLM fallback** (`AETHERWEAVE_LLM=...`) for prose with no pattern match — server-side reconciliation, never client-side.
-5. **Mutations land in structured state** — crime records, finances, location, identity, mafia rank, cult followers, paranormal marks, lifestyle path. Caught crimes trigger asset forfeiture + sentencing + the `coherence` agent narrating "Year N of M behind bars" every tick until release.
-
-Karma physics: good karma compounds (passive growth holds, opportunities ripen); bad karma forfeits assets, locks income, and seeds long-horizon consequences in the ripple system. **There is no "win" — only stories and vectors.**
+The unsafe old `author_event` endpoint is no longer registered as a normal MCP tool; the terminal's custom-input screen selects an exact offered label or category rather than interpreting arbitrary prose as a committed life event. Use `year_plan` and `play_planned_year` for canonical conversational play. Ordinary queries never advance years.
 
 ---
 
@@ -209,13 +207,14 @@ Karma physics: good karma compounds (passive growth holds, opportunities ripen);
 - Pydantic v2 strict models (`Character`, `WorldState`, `HealthState`, `CareerState`, `RelationshipGraph`, `ReputationVector`, `FamilyTree`, `TraitVector`, `LifeContext`).
 - Seeded, category-isolated RNG — same seed + same action sequence → bit-identical core `WorldState` (LLM prose excluded from equality).
 - Pure rules under `simulation/rules/*` — career, health, mortality, finance growth, finance forfeiture, skills.
-- Gompertz–Makeham mortality with multiplicative modifiers from vitality, stress, chronic conditions, wealth proxy, and lifestyle hazard ratios.
-- 66 data-driven event templates + 282 author-mode pattern matchers (27 built-in + 255 across 10 domains) + cultural-event catalog.
+- Gompertz–Makeham-inspired mortality with multiplicative modifiers from vitality, stress, chronic conditions, a bounded net-worth proxy for adults, and lifestyle hazard ratios. This is fictional game calibration, not a validated actuarial model.
+- Annual earnings come from the eligible occupation’s recorded wage, with explicit legacy-unit handling and bounded hospital/study adjustments; a Mincer-style helper does not independently conjure a second annual salary. Essential and discretionary costs, debt and savings use simplified fictional rules, not a validated economic model.
+- 68 data-driven event templates + 282 author-mode pattern matchers (27 built-in + 255 across 10 domains) + cultural-event catalog.
 - Consequence + ripple system with short / medium / long trackers and reputation vectors that bias future rolls.
 
 **44 specialist agents (Director-orchestrated)**
 
-Core: `biology`, `career`, `social`, `family`, `world`, `legacy`, `event_curator`, `narrative_weaver`, `memory`, `consequence`, `coherence`, `achievement_notifier`.
+Core: `world`, `biology`, `career`, `social`, `family`, `event_curator`, `memory`, `consequence`, `coherence`, `achievement_notifier`. The separate narrator and legacy evaluator are not annual registered specialists.
 
 Life-stage + skill: `education`, `skill_ladder`, `aspirations`, `mentor`, `children_growth`.
 
@@ -223,15 +222,15 @@ Health + mental: `stress`, `therapy`, `grief`, `funeral`, `health_screening`, `s
 
 Social + relationships: `dating`, `wedding`, `religion`, `cultural_event`, `pets`, `volunteer`.
 
-Career + finance: `finances`, `crime`, `travel`, `hobby`.
+Career + finance: `finances`, `crime`, `travel`, `hobbies`, `career_catalog`, `fame`.
 
-World shocks: `pandemic`.
+World shocks: `pandemic`, `news`.
 
-Depth systems: `npc_background` (the world ages/marries/dies around you), `emotion` (7-axis Plutchik mood), `stress`+`coping_cascade` (break → addiction/withdrawal/workaholism → real costs → recovery), `secrets` (CK3 kompromat: uncaught crimes resurface), `habituation` (deeds ledger — what you DID, never decays), `inner_voice` (the council in your head — traits/mood/bloodline/ghosts argue in the prose), `clock` (visible ticking countdowns).
+Depth systems: `npc_background` (the world ages/marries/dies around you), `emotion` (7-axis Plutchik mood), `coping_cascade` (break → addiction/withdrawal/workaholism → real costs → recovery), `secrets` (CK3 kompromat: uncaught crimes resurface), `habituation` (deeds ledger — what you DID, never decays), `inner_voice` (the council in your head — traits/mood/bloodline/ghosts argue in the prose), `clock` (visible ticking countdowns), `fog_of_self` (subjective self-image), and `npc_cognition` (NPC perceptions).
 
 The Director derives `LifeContext` at the top of every tick, attaches it to the world transient, and filters each agent's output through `allowed_event_categories`. Suppressed agents skip entirely. `coherence` always runs.
 
-**Beyond the agents** — a Quality-Based Narrative storylet engine (Fallen London: events gate + grant named qualities, unlocking multi-year arcs), pre-simulated world history (named historical figures + three-generation ancestry whose traits blend into you), a signed, tamper-evident tombstone, aspiration milestone trees, and Total Recall (the LLM-player reaches back across decades into a Stanford-ranked memory store — real, consistent memories, never a hallucinated past).
+**Beyond the agents** — a Quality-Based Narrative storylet engine (Fallen London: events gate + grant named qualities, unlocking multi-year arcs), pre-simulated world history (named historical figures + three-generation ancestry whose traits blend into you), a checksummed tombstone (integrity diagnostic, not cryptographic proof of authenticity), aspiration milestone trees, and Total Recall (the LLM-player reaches back across decades into a memory store inspired by the recency, importance and relevance retrieval approach of Stanford generative-agent research. Reflections and subjective recall are separate from canonical event evidence; optional model-generated summaries are not verified facts).
 
 **SSOT contract**
 - `LifeContext` 6-tier priority: deceased > incarcerated (dominant conviction = longest-remaining caught crime) > hospitalized (chronic condition with severity ≥ 0.5) > retired (age ≥ 67) > unemployed > free.
@@ -242,7 +241,7 @@ The Director derives `LifeContext` at the top of every tick, attaches it to the 
 **Family + legacy + god-view**
 - Multi-generation parentage, marriage, children (`models/family.py`).
 - `continue` CLI continues as a child; prior event_log, macro_events, characters, graph preserved.
-- 65 data-driven legacy ribbons in `data/legacy_ribbons.yaml`. Unknown criteria fail closed.
+- 70 data-driven legacy ribbons in `data/legacy_ribbons.yaml`. Unknown criteria fail closed.
 - God-view lineage tree + per-character memoir affection bands.
 
 **LLM (optional, sovereign, defensive)**
@@ -265,33 +264,27 @@ The Director derives `LifeContext` at the top of every tick, attaches it to the 
 - 7 starts in `data/challenges.yaml` (different trait baselines, era weights, career sectors).
 
 **Auditor (internal balance subagent)**
-- `aetherweave audit --seed N` runs the 20-life 4×5 strategy sweep and writes `reports/audit_<seed>.md` with six checks: degenerate loops, solved strategy, death-cause balance, ribbon distribution, determinism re-check, honest-null fallback.
+- `aetherweave audit --seed N` runs the 20-life 4×5 strategy sweep and writes `reports/audit_<seed>.md` with descriptive cohort flags, explicit ribbon evaluation coverage and reproducible award witnesses. Missing awards are not proof of unreachability; an evaluator failure aborts the report. Older 20-ribbon audit files are historical snapshots, not today’s 70-ribbon coverage or population calibration.
 
-**Autoplay (background life progression)**
-- `set_autoplay(life_id, tick_minutes)` enables ticking-while-you're-away.
-- `pause_life` / `resume_life` for explicit control.
-- `get_recap(life_id, since_year=...)` — "what has she been up to?" summary.
-- macOS LaunchAgent `com.aetherweave.autoplay` keeps it running across reboots.
-- Non-blocking lifelock prevents Grok / Claude / autoplay from stomping each other.
-
-**MCP server (42 tools, OAuth 2.1 + PKCE)**
-- Claude Desktop / Claude iOS / Grok mobile / Claude Code / any MCP client.
-- `play_turn` — the one-call play loop: act in prose, live forward to the next meaningful decision point, get situation + stakes + choices back.
-- Same life resumable from any client — server is stateless across tool calls.
-- 4-digest attestation on tool invocations; full provenance via `Event.origin` + `Event.cause_id`.
+**Local authority surface**
+- The 34 registered full local MCP tools are stdio-only. Canonical reads do not write; a selected, current offered plan commits one year with explicit confirmation. A separate revision-bound, confirmed heir continuation preserves the deceased source world and refuses duplicate continuation. Internal compatibility helpers are not registered public authority.
+- HTTP/OAuth and remote launchd installation are disabled; the legacy automatic ticker does not progress a world.
+- A deliberate human selection in the terminal may use the separate five-year fast-forward control. It is not the Dot-native single-year contract.
+- The full local MCP, private SQLite playtest and authenticated native Sites are separate storage/transport surfaces.
+- Tombstone v2 and legacy v1 verification check content integrity only. There is no authenticated signature claim.
 
 **Testing discipline**
 - Tests across unit, integration, property (hypothesis), sim harness, UI snapshot, MCP, autoplay, SSOT invariants.
 - 5 strategy bots (family_first, career_climber, risk_taker, hedonist, balanced).
-- Determinism is enforced by the audit, not a one-off script.
-- Concurrency-aware tests for the autoplay lifelock.
+- The balance audit compares eight descriptive fields on a repeated sample; exact-state regressions provide separate continuity evidence.
+- Concurrency and fail-closed transaction tests for supported local and hosted paths.
 
 ---
 
 ## Architecture (high level)
 
 ```
-Player (menu + free text + author_event) <-> Textual UI / MCP tools / Claude iOS / Grok mobile
+Player (explicit offered action) <-> terminal / local MCP / hosted browser and compatible ChatGPT tools
           |
           v
 Director (orchestrator, LifeContext gate, coherence, LLM budget)
@@ -308,10 +301,10 @@ Core Simulation (seeded RNG, health/aging, career, graph, ripples, family, world
 Optional LLM (lazy OpenAI-compat: Ollama primary, xAI/Grok, Null fallback)
           |
           v
-Persistence (atomic per-life JSON / JSONL + manifest.json + non-blocking lifelock)
+Persistence: local POSIX lock + snapshot compare/atomic replace; private SQLite or hosted revisioned database
 ```
 
-Pure rules are always sufficient and deterministic. Agents enhance with proposals, autonomous evolution, and prose. LLM is strictly optional seasoning. The SSOT is the contract that keeps every layer honest.
+The default rule-driven path is deterministic for the tested inputs and ruleset. Agents enhance with proposals, autonomous evolution, and prose. Optional model-backed narration, classification, importance and reflection require separate qualification and can be nondeterministic. The SSOT is the contract that keeps every layer honest.
 
 ---
 
@@ -327,20 +320,41 @@ uv run pytest -q
 uv run aetherweave audit --seed 500
 ```
 
-**Roadmap from here** (post-0.5.0):
-- More author-mode domains (sports, science, military, exploration).
+**Historical exploratory roadmap (post-0.5.0, not current commitments):**
+- Historical exploratory ideas are not commitments; prioritize core-world coherence.
 - Plugin loader for event packs + ribbons.
 - Historical eras (medieval, industrial, near-future) as data-only swaps.
 - Optional vector-cosine semantic memory.
-- iOS-native viewer that subscribes to live SSE from the MCP server.
+- Native client experiments would require a qualified transport; legacy SSE hosting is retired.
 
-**Testing mindset**: Property tests over scenario tests, full-life harness with strategy bots, determinism + concurrency, no fabrication (every claim backed by run output + seed + choices).
+**Testing mindset**: Test directed counterexamples and reachability alongside property tests, full-life harness with strategy bots, determinism + concurrency, no fabrication (every claim backed by run output + seed + choices).
 
 ---
 
+## Ruleset and persistence compatibility
+
+New lives use ruleset schema version 2. Explicit historical reproduction can
+use `create_initial_world(..., ruleset_version=1)`; do not silently reinterpret
+historical outputs. Hosted/private MCP upgrades only the staged copy on a
+player-authorized next-year commit. Earlier committed records and paused lives
+remain unchanged. The terminal likewise upgrades on a deliberately selected
+offered plan or explicit step, not when inspecting a saved world; typed menu
+input must match an offered category or label rather than free prose.
+A separately selected five-year terminal fast-forward is a human control, not
+a supported Dot action.
+
+Local JSON persistence uses a stable POSIX advisory flock guard and exact
+snapshot hash comparison before writing, a unique temporary file, fsync and
+atomic replace. Authoritative world discovery reads the world directory rather
+than trusting an older manifest index. Corrupt snapshots are reported, not
+silently treated as absent. Never delete a lock guard to resolve contention.
+Network filesystem semantics, Windows behavior and concurrent writers from
+older application versions are not qualified. Hosted/private SQLite paths have
+their separate ownership and revision gates.
+
 ## Data & privacy
 
-All state lives in your control (`~/Library/Application Support/AetherWeave/` on macOS or platformdirs equivalent). No telemetry. Witness-like ephemeral LLM context is not persisted beyond the turn. Exports are plain files you own. The MCP server's bearer token + OAuth client registry live in `0600` files alongside the per-life JSON store.
+Local CLI/TUI saves live under the platformdirs data directory (for example `~/Library/Application Support/AetherWeave/` on macOS); the private local MCP playtest uses a separately configured SQLite database. Native Sites store player-owned fictional records and request/admission counters in the hosted database, under platform access and retention policies. Portable exports are plaintext files, with checksums for accidental corruption rather than authenticity or encryption. The default local rules engine needs no remote LLM. Optional model/embedding providers may receive fictional context when explicitly configured. No dedicated analytics or tracking service is intentionally integrated into the simulation; this does not promise that ChatGPT, hosting, network, or external model services retain no operational logs, account data, messages, or memory. Erasing a game does not erase copies held elsewhere. See the [Sites guide](integrations/sites/native/README.md) and [Dot platform research](reports/dot_native_research_v0.10.0.md) for platform boundaries.
 
 ---
 
@@ -375,143 +389,35 @@ Note: `textual serve` is single-player and server-side — one browser session p
 
 ---
 
-## Play from your phone or laptop (MCP server)
+## Conversational and local MCP
 
-AetherWeave ships an MCP server (`aetherweave-mcp`) that exposes the game as tools any [MCP](https://modelcontextprotocol.io)-aware client can call — Claude Desktop, Claude iOS, Claude Code, Grok mobile MCP connector, custom clients. You play by chat: "start a new life", "step a year", "I want to start a cult", "show my postmortem", "I just pulled off a $2M armored car heist", "set autoplay to a tick every 5 minutes".
+For phone or regular ChatGPT play, see the [Native Sites deployment guide](integrations/sites/native/README.md).
+Its browser and compatible installed plugin use the same hosted save.
+The [private local MCP playtest](integrations/chatgpt/README.md) uses its own SQLite save and the guided one-year interface.
+These are different storage surfaces; transfer state using supported portable saves, rather than assuming that local TUI and hosted worlds are shared.
 
-### Install
+### Local rules-engine clients (stdio only)
+
+Install the optional MCP dependencies:
 
 ```bash
-uv sync --extra mcp                    # with uv
-pip install 'aetherweave[mcp]'         # from a published wheel
+uv sync --extra mcp
+# or: pip install 'aetherweave[mcp]' from a published wheel
 ```
 
-### Tool surface (42 tools)
+Configure a local MCP-compatible client to launch `aetherweave-mcp` over stdio:
 
-```text
-Lifecycle:           start_new_life       list_lives          continue_as_child
-                     eligible_children    pause_life          resume_life
-Play:                play_turn            step_year           fast_forward
-                     submit_action        author_event        available_actions
-Read:                get_state            get_canonical       get_recap
-                     get_diary            get_memoir          get_postmortem
-                     get_tombstone        verify_tombstone    get_world_history
-                     recall_memory        god_view            list_challenges
-                     server_info
-Status surfaces:     political_status     mafia_status        cult_status
-                     identity_status      aspirations_status  secrets_status
-                     inner_voices         self_knowledge      how_they_see_me
-                     list_clocks          list_qualities      habituation_status
-Autoplay:            set_autoplay
-Internals:           run_balance_audit    run_headless_sim    run_strategy_harness
-                     export_visuals
-```
-
-`play_turn` is the one-call play loop built for LLM players: pass what you do
-as free prose (or nothing, to drift) and it advances time until the next
-*meaningful decision point* — death, arrest or release, a clock going
-critical, an aspiration milestone, a new ribbon, fresh blackmail leverage, an
-exposed secret, or a high-signal event — then returns the stop reason, the
-turn's headline events, the current stakes (clocks, warnings, aspirations,
-leverage), and the choice menu for the next call. One tool call per dramatic
-beat instead of a step_year / get_state / available_actions round-trip.
-
-The server also ships an MCP **prompt** (`inhabit_life`) that boots any
-client into first-person play: want things, recall real memories before big
-decisions, play the gap between self-image and truth.
-
-Every tool returns structured JSON; the wire format includes `Event.origin` + `Event.cause_id` provenance.
-
-### Local clients (stdio)
-
-For Claude Desktop / Claude Code / any local MCP client, configure with the stdio transport (default):
-
-```jsonc
-// ~/Library/Application Support/Claude/claude_desktop_config.json
+```json
 {
   "mcpServers": {
-    "aetherweave": {
-      "command": "aetherweave-mcp"
-    }
+    "aetherweave": { "command": "aetherweave-mcp" }
   }
 }
 ```
 
-Restart the client. The 42-tool surface appears in the tool picker.
+This is a single-player local authority boundary, not a public multi-user service. Do not expose it by reverse proxy, remote HTTP, or a tunnel. Inspect the registered tool list and use canonical reads, the offered year plan and its explicit commit operation; do not use author-mode or autonomous background ticking as a conversational shortcut. The legacy implementation may contain internal compatibility helpers which are not part of the supported MCP authority surface.
 
-### Remote clients (Claude iOS, Grok mobile, web)
-
-Claude iOS and Grok mobile speak OAuth 2.1 + PKCE to remote MCP servers. The server ships a built-in authorization server (PKCE-required, client_secret_post, dynamic client registration disabled by default with `grok` + `claude` pre-registered):
-
-```bash
-# 1. Set a long bearer token. Remote transports refuse to start without one.
-export AETHERWEAVE_MCP_TOKEN="$(openssl rand -hex 32)"
-
-# 2. Run the server.
-aetherweave-mcp --transport streamable-http --host 127.0.0.1 --port 8000
-#   streamable-http endpoint:   http://127.0.0.1:8000/mcp
-#   OAuth authorization server: http://127.0.0.1:8000/.well-known/oauth-authorization-server
-
-# 3. Expose it via a tunnel (a named tunnel keeps the URL stable):
-cloudflared tunnel --url http://127.0.0.1:8000
-# or:
-ngrok http 8000
-```
-
-In Claude iOS / Claude Desktop "Custom Connector" or Grok's MCP connector:
-- URL: your tunnel's `/mcp` endpoint
-- Auth: OAuth (the client redirects through the server's `/oauth/authorize` flow)
-- Pre-registered client IDs: `claude`, `grok`
-
-The server is stateless across tool calls — every tool loads from disk, mutates, and saves atomically — so the same life is resumable from any MCP client. Persistence lives in the same `~/Library/Application Support/AetherWeave/lives/` directory as the CLI; `aetherweave list` / `aetherweave play <life_id>` will see what you played from your phone.
-
-### Keep it running on macOS
-
-For a durable local server, install the LaunchAgent. It writes a `0600` bearer-token file, starts the streamable-http server at login, and `launchd` restarts it after crashes or wake-from-sleep:
-
-```bash
-uv sync --extra mcp
-aetherweave-mcp-launchd install --transport streamable-http --host 127.0.0.1 --port 8000
-aetherweave-mcp-launchd status
-
-# Use this token in remote clients as Authorization: Bearer <token> (or via OAuth flow)
-cat "$HOME/Library/Application Support/AetherWeave/mcp_token"
-```
-
-The local endpoint is `http://127.0.0.1:8000/mcp`. For mobile, put a stable tunnel in front of it. A quick `cloudflared tunnel --url ...` is fine for testing, but its public URL is temporary. For a connector you expect to keep using, use a named Cloudflare Tunnel / ngrok reserved domain / your own reverse proxy so the public URL remains stable.
-
-For ngrok, allow the exact public host so FastMCP's DNS-rebinding protection accepts tunneled requests:
-
-```bash
-aetherweave-mcp-launchd install \
-  --transport streamable-http \
-  --host 127.0.0.1 \
-  --port 8000 \
-  --allowed-host your-domain.ngrok-free.dev \
-  --allowed-origin https://your-domain.ngrok-free.dev
-
-ngrok http 8000
-```
-
-For autoplay on the same machine, install the autoplay LaunchAgent too:
-
-```bash
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.aetherweave.autoplay.plist
-launchctl list | grep aetherweave
-# com.aetherweave.mcp      — MCP server (Grok + Claude entry point)
-# com.aetherweave.autoplay — background per-life ticking
-# com.aetherweave.ngrok    — tunnel
-```
-
-Important laptop boundary: a sleeping Mac cannot serve network requests. The LaunchAgent restores the MCP server when the Mac wakes or you log back in; it does not keep the hardware awake. If you need phone access while the lid is closed, keep the Mac awake on power or run the MCP server on an always-on host.
-
-Useful maintenance commands:
-
-```bash
-aetherweave-mcp-launchd status
-aetherweave-mcp-launchd uninstall
-tail -f "$HOME/Library/Logs/AetherWeave/aetherweave-mcp.err.log"
-```
+The installed entrypoint is exercised with its self-test and regression suite; actual mobile or remote clients are qualified separately. See the [private and hosted playtest guides](integrations/chatgpt/README.md) for the voice-friendly tools.
 
 ---
 
@@ -524,7 +430,7 @@ If it disconnects:
 2. Do the same under **Screen Recording**.
 3. Restart your client.
 
-AetherWeave's MCP server (`aetherweave-mcp` above) is independent — you don't need `computer-use` to play from Grok mobile or any other remote client. The whole game runs through tool calls, not pixel control.
+AetherWeave uses structured tool calls, not pixel control. The local stdio server is distinct from the hosted playtest; general remote client compatibility is not claimed.
 
 ---
 

@@ -1,23 +1,11 @@
-"""macOS LaunchAgent installer for the per-minute autoplay ticker.
-
-Mirrors the ``mcp_launchd`` install/status/uninstall flow but installs
-a second plist (``com.aetherweave.autoplay``) that runs the
-``aetherweave-autoplay`` binary every 60 seconds via ``StartInterval``.
-The autoplay job is short-lived — it exits as soon as it has walked
-the manifest — so ``KeepAlive`` would burn battery. ``StartInterval``
-gives us the "tick while the Mac is awake, sleep through suspend"
-behavior we want.
-"""
+"""Legacy autoplay launchd recovery commands. New installations are retired."""
 from __future__ import annotations
 
 import argparse
 import os
-import plistlib
-import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
 
 DEFAULT_LABEL = "com.aetherweave.autoplay"
 DEFAULT_INTERVAL_SECONDS = 60
@@ -27,45 +15,8 @@ def _launch_agents_dir() -> Path:
     return Path.home() / "Library" / "LaunchAgents"
 
 
-def _log_dir() -> Path:
-    return Path.home() / "Library" / "Logs" / "AetherWeave"
-
-
-def build_plist(
-    *,
-    command: str,
-    interval_seconds: int = DEFAULT_INTERVAL_SECONDS,
-    label: str = DEFAULT_LABEL,
-    log_dir: Path | None = None,
-) -> dict[str, Any]:
-    """Return a LaunchAgent plist that re-invokes the autoplay ticker.
-
-    ``StartInterval`` is what makes this a "tick" daemon rather than a
-    long-running one — launchd respawns the binary every
-    ``interval_seconds`` while the host is awake.
-    """
-    logs = log_dir or _log_dir()
-    return {
-        "Label": label,
-        "ProgramArguments": [command],
-        "RunAtLoad": True,
-        "StartInterval": int(interval_seconds),
-        "ProcessType": "Background",
-        "ThrottleInterval": 10,
-        "StandardOutPath": str(logs / "autoplay.out.log"),
-        "StandardErrorPath": str(logs / "autoplay.err.log"),
-    }
-
-
-def _resolve_command(command: str | None) -> str:
-    if command:
-        return command
-    resolved = shutil.which("aetherweave-autoplay")
-    if not resolved:
-        raise RuntimeError(
-            "could not find aetherweave-autoplay on PATH; pass --command explicitly"
-        )
-    return resolved
+def build_plist(*args, **kwargs):
+    raise RuntimeError("Legacy LaunchAgent installation is retired.")
 
 
 def _domain_target(label: str) -> str:
@@ -86,28 +37,8 @@ def _run_launchctl(*args: str, check: bool = True) -> subprocess.CompletedProces
 
 
 def _install(args: argparse.Namespace) -> int:
-    command = _resolve_command(args.command)
-    launch_dir = _launch_agents_dir()
-    launch_dir.mkdir(parents=True, exist_ok=True)
-    logs = _log_dir()
-    logs.mkdir(parents=True, exist_ok=True)
-    plist_path = launch_dir / f"{args.label}.plist"
-    plist = build_plist(
-        command=command,
-        interval_seconds=args.interval,
-        label=args.label,
-        log_dir=logs,
-    )
-    plist_path.write_bytes(plistlib.dumps(plist, sort_keys=False))
-
-    if not args.no_load:
-        _run_launchctl("bootout", _bootstrap_target(), str(plist_path), check=False)
-        _run_launchctl("bootstrap", _bootstrap_target(), str(plist_path))
-        _run_launchctl("kickstart", "-k", _domain_target(args.label), check=False)
-
-    print(f"Installed {args.label} at {plist_path}")
-    print(f"Ticks every {args.interval}s while the Mac is awake")
-    return 0
+    print('Background autoplay is retired. Only explicit player-selected plans advance time.', file=sys.stderr)
+    return 2
 
 
 def _uninstall(args: argparse.Namespace) -> int:
@@ -131,11 +62,11 @@ def _status(args: argparse.Namespace) -> int:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="aetherweave-autoplay-launchd",
-        description="Install or inspect the macOS LaunchAgent for aetherweave-autoplay.",
+        description="Inspect or uninstall the retired autoplay LaunchAgent.",
     )
     sub = parser.add_subparsers(dest="command_name", required=True)
 
-    install = sub.add_parser("install", help="Write and load the LaunchAgent.")
+    install = sub.add_parser("install", help="Retired; refuses to create a new LaunchAgent.")
     install.add_argument("--label", default=DEFAULT_LABEL)
     install.add_argument(
         "--interval",

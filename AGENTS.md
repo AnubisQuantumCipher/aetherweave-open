@@ -2,7 +2,7 @@
 
 This guide lets an agent (or human contributor) set up, extend, test, and balance AetherWeave safely and repeatably. The architecture is anchored by the **SSOT contract** (structured state is the single source of truth) — every extension must respect it.
 
-**Core ethos**: Sovereign, local-first, high-assurance, fail-closed where appropriate, correctness over convenience, no fabrication, grounding (every claim backed by actual run output or model), emergent storytelling that feels alive without scripts. Apple Silicon native. Reproducible seeds for core sim. "Good" and "bad" emerge from player reflection.
+**Core ethos**: Player-owned portable state, local and hosted paths, assurance-oriented engineering, fail-closed where appropriate, correctness over convenience, no fabrication, grounding (every claim backed by actual run output or model), emergent storytelling that feels alive without scripts. Cross-platform Python rules and tested hosted runtime. Reproducible seeds for tested rulesets; no whole-system proof. "Good" and "bad" emerge from player reflection.
 
 **Permanent invariants that apply here**:
 - Every work-class timeout is 3600 seconds (harness runs, long exports, sim batches). Exempt: short polls, heartbeats, signal escalation.
@@ -12,7 +12,7 @@ This guide lets an agent (or human contributor) set up, extend, test, and balanc
 
 ---
 
-## 0) Project Structure (v0.5.0)
+## 0) Project structure (core and playtest paths)
 
 ```
 src/aetherweave/
@@ -64,7 +64,7 @@ src/aetherweave/
     achievement_notifier_agent.py
                            Idempotent on persisted earned_ribbons set
     narrative_weaver.py    Templates + canonical_summary(world) for SSOT
-    44 registered specialists (Director.default_agents()):
+    44 registered specialists (simulation.engine.default_agents()):
                            biology, career, social, family, world,
                            event_curator, memory, consequence, coherence,
                            achievement_notifier, education, skill_ladder,
@@ -97,8 +97,8 @@ src/aetherweave/
     clock                  visible ticking countdowns (Citizen Sleeper) — a dread
                            layer; biology still owns the consequence
     pre-simulated history  named historical figures + 3-gen ancestry shaping you
-    signed tombstone       deterministic, tamper-evident death artifact
-    Total Recall           recall_memory MCP tool over the Stanford-ranked memory
+    checksummed tombstone  integrity diagnostic, not authenticated death proof
+    Total Recall           recall_memory MCP tool over the Stanford-inspired ranked memory
                            store — the LLM-player reaches back across decades
     fog_of_self            self-image diverges from the truth ledgers under denial
                            — skipped therapy, rosy recall, muted alarm voices
@@ -110,8 +110,9 @@ src/aetherweave/
                            Ollama / LM Studio / xAI Grok
     intent.py              NL → strict ActionIntent Pydantic
   persistence/
-    store.py               Atomic per-life JSON / JSONL + manifest.json +
-                           try_acquire_lock (non-blocking lifelock)
+    store.py               Per-life snapshot directory, stable POSIX flock, exact
+                           snapshot hash comparison, unique temporary file,
+                           fsync and atomic replacement; corrupt reads fail
   ui/                      Textual TUI
     app.py                 Reads earned_ribbons from persisted state
     screens/{decision,postmortem,godview}.py
@@ -119,13 +120,11 @@ src/aetherweave/
     memoir.py              Markdown
     viz.py                 matplotlib (gated on `viz` extra)
   procedural/              Names + procedural generators
-  mcp_server.py            FastMCP + OAuth 2.1 + PKCE + 42 tools
-                           play_turn one-call play loop (decision-point
-                           detection over structured deltas), inhabit_life
-                           persona prompt, _serialize_event includes
-                           origin + cause_id
+  mcp_server.py            Local stdio MCP (34 registered tools), inspect list;
+                           canonical reads, offered year plans, explicit
+                           commit and structured event provenance
 data/
-  event_catalog.yaml       66 events
+  event_catalog.yaml       68 events
   legacy_ribbons.yaml      70 ribbons
   challenges.yaml          7 starts
   skills_catalog.yaml      Catalog-driven skill seeding
@@ -133,7 +132,7 @@ data/
 tests/
   property/test_coherence_invariants.py
                            11 invariants × 6 seeds = 66 cases
-  unit/, integration/, sim/, mcp/, autoplay/ — 1506 tests total
+  unit/, integration/, sim/, mcp/, autoplay/ — see dated qualification report for test totals
 scripts/
   sim_harness.py           5 strategy bots (family_first, career_climber,
                            risk_taker, hedonist, balanced)
@@ -211,9 +210,9 @@ uv run aetherweave list
 uv run aetherweave play <id>
 
 # Full verification (run before claiming any feature done)
-uv run pytest -q                                       # 1506 tests
-uv run pytest tests/property/test_coherence_invariants.py -v   # 48 SSOT cases
-uv run python -m scripts.sim_harness --lives 10 --seed 123 --strategies family,balanced,risky
+uv run pytest -q                                       # current regression suite
+uv run pytest tests/property/test_coherence_invariants.py -v   # 66 SSOT cases
+uv run python -m scripts.sim_harness --lives 10 --seed 123 --strategies family,balanced,risk
 
 # Determinism check (core rules)
 # Same seed + same ActionIntent sequence → bit-identical core WorldState
@@ -222,15 +221,8 @@ uv run python -m scripts.sim_harness --lives 10 --seed 123 --strategies family,b
 # MCP smoke
 uv run aetherweave-mcp --transport stdio --self-test
 
-# Live SSOT smoke
-python -c "
-from aetherweave.mcp_server import start_new_life, fast_forward, author_event, step_year, get_canonical
-sl = start_new_life(seed=42, name='Smoke')
-fast_forward(life_id=sl['life_id'], years=35)
-author_event(life_id=sl['life_id'], description='Pulled off a \$2M armored car heist')
-for _ in range(3): step_year(life_id=sl['life_id'])
-print(get_canonical(life_id=sl['life_id'])['invariants_ok'])
-"
+# Run dedicated MCP tests against disposable fixtures, not live saves.
+uv run pytest tests/mcp/ -q
 ```
 
 **Phase gates**:
@@ -248,7 +240,7 @@ print(get_canonical(life_id=sl['life_id'])['invariants_ok'])
 2. Inherit `AgentBase` (from `agents/base.py`).
 3. Implement `tick(world, year, rng_factory) -> list[Event]`. Every returned Event must carry `origin="agent:<name>"`.
 4. Read `getattr(world, "_life_context", None)` and honor `allowed_event_categories` + `suppressed_agents`.
-5. Register in `Director.default_specialists()` in `simulation/engine.py`.
+5. Register in module-level `default_agents()` in `simulation/engine.py`.
 6. Add unit tests + at least one integration test exercising the agent across a 30-year run.
 7. If the agent emits events whose category should be allowed during incarceration, document it in `life_context.py::derive_life_context`.
 
@@ -291,7 +283,7 @@ print(get_canonical(life_id=sl['life_id'])['invariants_ok'])
 2. Use `_load_or_raise(life_id)` to load + validate.
 3. Mutate the world, then `_save_or_raise(world, life_id=life_id)`.
 4. Return a dict (FastMCP wraps it). If you return events, serialize through `_serialize_event` so `origin` + `cause_id` flow through.
-5. If the tool can run long, use `with try_lifelock(life_id): ...` to avoid stomping autoplay.
+5. Use the supported transactional local writer; compare exact source snapshot under the stable lock and report stale or corrupt data. Never delete the lock guard.
 6. Add to the README tool surface section.
 
 ### UI Extension
@@ -326,7 +318,7 @@ print(get_canonical(life_id=sl['life_id'])['invariants_ok'])
 - Budget + timeout + fallbacks (per-life call cap, clear "LLM unavailable, using rules" banner).
 - Structured output via Pydantic models (ActionIntent, ClassifiedAction) + robust parsing fallback.
 - Context: Director + MemoryAgent supply compressed relevant history (never dump entire life).
-- LLM **must never** affect core stat truth except via the author-mode classifier path, which has hard clamps (`karma ∈ [-30, +20]`, `severity ≤ MAJOR`) + server-side reconciliation.
+- LLM output is not canonical event truth; optional importance/reflection text and legacy classifier behavior require explicit scope and separate assurance. The legacy author-mode classifier path has hard clamps (`karma ∈ [-30, +20]`, `severity ≤ MAJOR`) + server-side reconciliation.
 
 **Apple Silicon**: User runs Ollama with MLX backend if desired. Document external tuning but do not auto-apply.
 
@@ -353,11 +345,11 @@ print(get_canonical(life_id=sl['life_id'])['invariants_ok'])
   a new bug class surfaces in a live session, it becomes invariant N+1 —
   the contract grows from evidence, not design intent.
 - **Harness** (`scripts/sim_harness.py`): 5 strategy bots, CSV + outliers + balance report.
-- **Determinism**: same seed + same ActionIntent → bit-identical core WorldState.
+- **Determinism**: same ruleset, seed and action sequence under the deterministic rules path; verify exact state, not optional model-generated prose or untested configurations.
 - **UI**: Textual pilot / snapshot where stable.
 - **MCP**: `tests/mcp/` exercises every tool through the FastMCP harness.
-- **Autoplay**: `tests/autoplay/` covers compute_pending_years, lifelock contention, recap generation.
-- **Auditor**: After every major feature, run `aetherweave audit --seed N` and inspect the balance report.
+- **Legacy autoplay**: retain compatibility and refusal regressions; the installed automatic ticker must not advance the world.
+- **Auditor**: After every major feature, run `aetherweave audit --seed N` and inspect the descriptive balance report. A ribbon evaluation failure aborts; absence from a finite cohort is not impossibility. Use reachable witnesses and targeted near-miss fixtures. Do not equate an accident-share threshold or eight-field comparison with realism or a proof.
 - **Grounding**: No "this life was surprisingly poignant because..." in reports unless the exact year logs, deltas, and choices are attached or reproducible.
 
 **Slow tests** are marked and deselectable.
@@ -366,13 +358,27 @@ print(get_canonical(life_id=sl['life_id'])['invariants_ok'])
 
 ## 8) Persistence & Memory
 
-- Atomic per-life JSON / JSONL on disk; a `manifest.json` indexes the lives directory.
-- Per-life: atomic writes (temp file + rename). `try_acquire_lock(life_id)` returns `None` on contention — never block. The `try_lifelock` context manager wraps it.
+New worlds use schema/ruleset version 2. Explicit historical replay selects
+`create_initial_world(..., ruleset_version=1)`. The supported hosted/private
+MCP next-year commit upgrades only its staged copy, preserving prior and
+paused records. Local terminal explicit steps/offered choices upgrade on
+commit; its separate human-selected five-year control is not Dot authority.
+Free prose must not substitute for an offered action.
+Local persistence uses stable POSIX flock and exact snapshot compare, unique
+temporary file, fsync and atomic replace. Never unlink the guard; a lock
+protects known writers only, so no claims for network filesystems, Windows or
+concurrent old-version writers. Authoritative save listing reads the world
+directory; legacy manifest does not decide which worlds exist. Corrupt
+snapshots raise an explicit error.
+
+
+- Atomic per-life snapshots are authoritative. A legacy manifest is compatibility data, not a reliable index.
+- Contention or changed source snapshots must produce explicit refusal rather than overwrite.
 - Hierarchical memory: short (prompt-sized context), episodic (full log), semantic (tags + recency).
 - MemoryAgent reflection synthesis filters out the `"reflection"` tag to avoid recursive blowup.
 - Schema version + migration (simple).
 - Exports: plain `.md` (memoir with chapters from weaver), `.json` (full state), optional PNGs (matplotlib).
-- Never persist raw LLM "witness" context beyond the turn.
+- Do not persist raw model request context unnecessarily. Optional generated reflection text and rated salience can be stored in the memory stream; distinguish these from canonical evidence and never claim providers or hosts retain nothing.
 
 User data dir: `~/Library/Application Support/AetherWeave/` (macOS) or platformdirs equivalent.
 
@@ -392,22 +398,12 @@ User data dir: `~/Library/Application Support/AetherWeave/` (macOS) or platformd
 
 ## 10) MCP server
 
-- 42 tools across lifecycle / play / read / status / autoplay / internals.
-- `play_turn(life_id, choice=None, max_years=3)` is the LLM-player loop:
-  parses ``choice`` through the same intent parser as submit_action, then
-  advances up to ``max_years`` (clamped 1-10), stopping early at the first
-  meaningful decision point — death, LifeContext status change, clock
-  going critical, aspiration milestone/achievement, new ribbon, new hook
-  against the protagonist, exposed secret, or a high-signal event. Returns
-  stop_reason + narratives + headline events + stakes + the choice menu.
-- The ``inhabit_life`` MCP prompt boots a client into first-person play.
-- OAuth 2.1 + PKCE built-in (FastMCP + custom OAuth server). Pre-registered clients: `claude`, `grok`. Dynamic client registration disabled by default.
-- `_serialize_event` includes `origin` + `cause_id` so clients see provenance.
-- Server is stateless across tool calls — every tool loads from disk, mutates, saves atomically. Same life resumable from any client.
-- `get_canonical(life_id)` is the canonical read — returns `status`, `life_context`, `prose`, `invariants_ok`, `invariant_violations`, `state`.
-- `author_event(life_id, description)` is load-bearing — it mutates structured state.
-- `set_autoplay(life_id, tick_minutes)` + `pause_life` / `resume_life` for background ticking.
-- LaunchAgents: `com.aetherweave.mcp`, `com.aetherweave.autoplay`, `com.aetherweave.ngrok`.
+- Distinguish the full local stdio MCP, private SQLite MCP playtest and hosted Native Sites plugin. Read each actual registration list; don't use obsolete remote or multi-user assumptions.
+- Canonical reads are read-only and should not tick the simulation. Offer exact current plans, require explicit player authorization and current revision, and commit only the selected plan once. For succession use the confirmed current-revision offered heir tool; preserve the deceased source and refuse duplicate continuation.
+- Do not invoke free-prose mutation, fast-forward or autoplay as a substitute for explicit user-approved play.
+- Every reported fact derives from a committed save. Relationship interpretations and optional model-generated reflections are not canonical event facts.
+- The private playtest and native plugin guides document the voice-first, recap and journal surfaces. Portable save checksums detect accidental corruption, not authenticity. No live owner's save belongs in a release or test fixture.
+- Do not expose unsupported legacy HTTP, OAuth or automatic launchd routes. Use the supported owner-authenticated hosted path for remote play.
 
 ---
 
@@ -440,7 +436,7 @@ User data dir: `~/Library/Application Support/AetherWeave/` (macOS) or platformd
 - Silent fallbacks that hide problems.
 - Non-atomic writes or global mutable state.
 - Holding `try_lifelock` across an LLM call.
-- Forgetting that autonomous family/world ticks still happen during "pause" or FF.
+- Changing a world on a read, paused save, or unapproved advancement.
 - Over-scripting events instead of letting graph + ripples + character traits generate them.
 - Claiming "surprising story" without the seed + choices + logs to reproduce it.
 
@@ -449,16 +445,14 @@ User data dir: `~/Library/Application Support/AetherWeave/` (macOS) or platformd
 ## 14) Quick "Everything" Bootstrap for a New Clone
 
 ```bash
-git clone https://github.com/AnubisQuantumCipher/aetherweave.git
-cd aetherweave
+git clone https://github.com/AnubisQuantumCipher/aetherweave-open.git
+cd aetherweave-open
 uv sync --extra mcp --extra viz --extra web
-uv run pytest -q                                            # 1506 tests
+uv run pytest -q                                            # current regression suite
 uv run aetherweave new --seed 42 --name "First Life"
 uv run aetherweave play <id>                                 # play TUI
-# In another terminal, for mobile MCP access:
-export AETHERWEAVE_MCP_TOKEN="$(openssl rand -hex 32)"
-aetherweave-mcp-launchd install --transport streamable-http --host 127.0.0.1 --port 8000
-ngrok http 8000                                              # tunnel for Claude iOS / Grok
+# Run a local stdio self-test (not HTTP or a tunnel):
+uv run aetherweave-mcp --transport stdio --self-test
 ```
 
 ---

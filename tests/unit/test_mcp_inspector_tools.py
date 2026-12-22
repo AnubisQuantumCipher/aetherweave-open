@@ -40,7 +40,7 @@ def _call(tool, **kwargs):
 def test_political_status_surfaces_office_after_authored_election(sandbox: Path) -> None:
     minted = _call(mcp_server.start_new_life, seed=201, name="Office Holder")
     life_id = minted["life_id"]
-    _call(mcp_server.author_event,
+    _call(mcp_server.author_event, sandbox_confirmed=True,
           life_id=life_id,
           description="become president")
 
@@ -59,11 +59,11 @@ def test_mafia_status_reports_rank_and_crime_counts(sandbox: Path) -> None:
     minted = _call(mcp_server.start_new_life, seed=202, name="Family Soldier")
     life_id = minted["life_id"]
     # One authored action that sets the rank …
-    _call(mcp_server.author_event,
+    _call(mcp_server.author_event, sandbox_confirmed=True,
           life_id=life_id,
           description="become a made man")
     # … and a second that lays down a caught crime.
-    _call(mcp_server.author_event,
+    _call(mcp_server.author_event, sandbox_confirmed=True,
           life_id=life_id,
           description="rob a bank")
 
@@ -93,12 +93,12 @@ def test_mafia_status_reports_rank_and_crime_counts(sandbox: Path) -> None:
 def test_cult_status_reports_followers_and_religion(sandbox: Path) -> None:
     minted = _call(mcp_server.start_new_life, seed=203, name="Cult Founder")
     life_id = minted["life_id"]
-    _call(mcp_server.author_event,
+    _call(mcp_server.author_event, sandbox_confirmed=True,
           life_id=life_id,
           description="start a cult")
     # A second action that adds paranormal marks too, so the list type
     # gets exercised with a non-empty value.
-    _call(mcp_server.author_event,
+    _call(mcp_server.author_event, sandbox_confirmed=True,
           life_id=life_id,
           description="declare myself the messiah")
 
@@ -122,11 +122,11 @@ def test_cult_status_reports_followers_and_religion(sandbox: Path) -> None:
 def test_identity_status_reports_gender_and_body_surface(sandbox: Path) -> None:
     minted = _call(mcp_server.start_new_life, seed=204, name="Self Author")
     life_id = minted["life_id"]
-    _call(mcp_server.author_event,
+    _call(mcp_server.author_event, sandbox_confirmed=True,
           life_id=life_id,
           description="come out as nonbinary")
     # Add a body mod so the list type gets a real entry.
-    _call(mcp_server.author_event,
+    _call(mcp_server.author_event, sandbox_confirmed=True,
           life_id=life_id,
           description="get a full sleeve tattoo")
 

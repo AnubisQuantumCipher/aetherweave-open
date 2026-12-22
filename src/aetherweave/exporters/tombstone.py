@@ -1,27 +1,9 @@
-"""Signed tombstone + life dossier — a verifiable death artifact.
+"""A deterministic deceased-life dossier with a content checksum.
 
-BitLife's most-screenshotted moment is the tombstone-with-ribbons; the
-problem is a screenshot proves nothing. This builds the same artifact as
-structured, deterministic, tamper-evident data: a dossier of the finished
-life (identity, final stats, ribbons, the best and hardest years, the key
-moments, the ancestral line, an epitaph) plus a content fingerprint and a
-signature, so a shared tombstone can be cryptographically verified to be a
-genuine, unaltered AetherWeave life rather than a fabrication.
-
-Integrity model (stdlib only — keeps the game dependency-free + offline)
-  - fingerprint = SHA-256 over a CANONICAL JSON serialization of the
-    load-bearing payload. Any change to any payload field changes the
-    fingerprint. Anyone can recompute it from the blob → content integrity.
-  - signature   = HMAC-SHA-256(fingerprint, authority_key). The authority
-    key is a module constant, so the signature proves the blob was minted
-    by AetherWeave code (provenance) and, combined with the fingerprint,
-    that it hasn't been edited. This is tamper-evidence + provenance, not
-    PKI — appropriate for a local-first sovereign game. Swapping HMAC for
-    ed25519 later is a drop-in if real third-party verifiability is wanted.
-
-Determinism: ``build_tombstone`` is a pure function of world state, so the
-same finished life yields a byte-identical tombstone (and signature) every
-time — which is exactly what makes verification meaningful.
+SHA-256 detects accidental corruption against the supplied fingerprint.
+It cannot authenticate a fictional life or prove provenance: anyone who
+modifies a dossier can recompute a checksum. V1 HMAC used a public key
+constant and is interpreted only as a legacy checksum format.
 """
 from __future__ import annotations
 
@@ -34,12 +16,7 @@ from aetherweave.models import WorldState
 
 # Tombstone format version — bumped if the payload shape changes so an old
 # blob never silently mis-verifies against new canonicalization.
-TOMBSTONE_VERSION = 1
-
-# Provenance key for the HMAC signature. A constant by design (see module
-# docstring): the goal is "minted by AetherWeave + unaltered", not secret
-# custody. Versioned so a future rotation is explicit.
-_AUTHORITY_KEY = b"aetherweave.tombstone.authority.v1"
+TOMBSTONE_VERSION = 2
 
 # Tags that mark a positive vs hard year when scoring best/hardest.
 _POSITIVE_TAGS = frozenset({
@@ -65,15 +42,11 @@ class TombstoneError(ValueError):
 def _canonical_json(payload: dict[str, Any]) -> str:
     """Deterministic JSON: sorted keys, compact separators, no NaN. The
     exact string both the minter and the verifier hash."""
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
 
 
 def _fingerprint(payload: dict[str, Any]) -> str:
     return hashlib.sha256(_canonical_json(payload).encode("utf-8")).hexdigest()
-
-
-def _sign(fingerprint: str) -> str:
-    return hmac.new(_AUTHORITY_KEY, fingerprint.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def _best_and_hardest_year(world: WorldState) -> tuple[int | None, int | None]:
@@ -192,7 +165,7 @@ def _epitaph(prot, ribbons: list[str]) -> str:
 
 
 def build_tombstone(world: WorldState, life_id: str = "") -> dict[str, Any]:
-    """Produce the signed tombstone dossier for a DECEASED protagonist.
+    """Produce the checksummed tombstone dossier for a DECEASED protagonist.
 
     Raises ``TombstoneError`` if the protagonist is still alive.
     """
@@ -242,54 +215,51 @@ def build_tombstone(world: WorldState, life_id: str = "") -> dict[str, Any]:
     }
 
     fingerprint = _fingerprint(payload)
-    signature = _sign(fingerprint)
     return {
         "payload": payload,
         "fingerprint": fingerprint,
-        "signature": signature,
-        "algorithm": "sha256+hmac-sha256",
+        "algorithm": "sha256",
     }
 
 
 def verify_tombstone(blob: dict[str, Any]) -> dict[str, Any]:
-    """Validate a tombstone blob. Returns {valid: bool, reasons: [...]}.
-
-    Recomputes the fingerprint from the blob's own payload and the
-    signature from that fingerprint, comparing both against the values in
-    the blob with constant-time comparison. A blob is valid iff the
-    payload hashes to the stated fingerprint AND the fingerprint signs to
-    the stated signature — i.e. it is genuine (minted by AetherWeave) and
-    unaltered.
-    """
-    reasons: list[str] = []
+    """Validate dossier format and content checksum, not authorship."""
+    result: dict[str, Any] = {"valid": False, "authenticity_verified": False}
     if not isinstance(blob, dict):
-        return {"valid": False, "reasons": ["blob is not an object"]}
+        return {**result, "reasons": ["blob is not an object"]}
     payload = blob.get("payload")
-    stated_fp = blob.get("fingerprint")
-    stated_sig = blob.get("signature")
-    if not isinstance(payload, dict):
-        reasons.append("missing or malformed payload")
-    if not isinstance(stated_fp, str):
-        reasons.append("missing fingerprint")
-    if not isinstance(stated_sig, str):
-        reasons.append("missing signature")
-    if reasons:
-        return {"valid": False, "reasons": reasons}
-
-    recomputed_fp = _fingerprint(payload)
-    if not hmac.compare_digest(recomputed_fp, stated_fp):
-        reasons.append("fingerprint mismatch — payload was altered")
-    # Sign the STATED fingerprint check separately so a forged signature on
-    # a tampered fingerprint also fails.
-    recomputed_sig = _sign(stated_fp)
-    if not hmac.compare_digest(recomputed_sig, stated_sig):
-        reasons.append("signature mismatch — not minted by this authority")
-    valid = not reasons
+    fingerprint = blob.get("fingerprint")
+    if not isinstance(payload, dict) or not isinstance(fingerprint, str):
+        return {**result, "reasons": ["missing or malformed payload/fingerprint"]}
+    try:
+        recomputed = _fingerprint(payload)
+    except (ValueError, TypeError, OverflowError):
+        return {**result, "reasons": ["malformed payload"]}
+    if len(fingerprint) != 64 or any(c not in "0123456789abcdef" for c in fingerprint):
+        return {**result, "reasons": ["malformed fingerprint"]}
+    if not hmac.compare_digest(recomputed, fingerprint):
+        return {**result, "reasons": ["fingerprint mismatch — payload differs"]}
+    version = payload.get("version")
+    algorithm = blob.get("algorithm")
+    if type(version) is not int or not isinstance(algorithm, str) or (version, algorithm) not in {
+        (1, "sha256+hmac-sha256"), (2, "sha256"),
+    }:
+        return {**result, "reasons": ["unsupported checksum format"]}
+    required = {
+        "version", "life_id", "seed", "name", "birth_year", "death_year",
+        "lifespan_years", "cause", "final_stats", "ribbons", "habituation",
+        "psyche", "aspirations_achieved", "best_year", "hardest_year",
+        "key_moments", "lineage", "epitaph", "event_count",
+    }
+    if not required.issubset(payload):
+        return {**result, "reasons": ["incomplete dossier"]}
+    birth, death, years = (payload[k] for k in ("birth_year", "death_year", "lifespan_years"))
+    if any(type(v) is not int for v in (birth, death, years)) or death < birth or years != death - birth:
+        return {**result, "reasons": ["inconsistent lifespan"]}
     return {
-        "valid": valid,
-        "reasons": reasons if reasons else ["genuine + unaltered"],
-        "name": payload.get("name"),
-        "lifespan_years": payload.get("lifespan_years"),
+        **result, "valid": True, "reasons": ["content checksum matches; authenticity not verified"],
+        "name": payload["name"], "lifespan_years": years,
+        "legacy_public_hmac_ignored": version == 1,
     }
 
 

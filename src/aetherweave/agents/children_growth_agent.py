@@ -37,7 +37,8 @@ class ChildrenGrowthAgent(AgentBase):
         events: list[Event] = []
         for child_id in tree.children_of(prot_id):
             child = world.characters.get(child_id)
-            if child is None:
+            if child is None or (world.schema_version >= 2 and child.death_year is not None
+                                 and child.death_year <= year):
                 continue
             age = world.current_year - child.birth_year
             if age not in _MILESTONE_AGES:

@@ -116,6 +116,12 @@ class CrimeAgent(AgentBase):
 
         events.extend(self._tick_prison(prot, year))
 
+        if world.schema_version >= 2:
+            from aetherweave.simulation.life_context import derive_life_context
+            # Conviction windows are authoritative even for old records
+            # lacking the auxiliary in_prison coping trait.
+            if derive_life_context(world).status in {"incarcerated", "hospitalized", "deceased"}:
+                return events
         if self._currently_imprisoned(prot):
             return events
 

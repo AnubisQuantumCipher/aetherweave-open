@@ -175,7 +175,7 @@ def test_author_event_payload_surfaces_confidence_and_hint(
     """The MCP tool must include confidence + ambiguity_hint in its action."""
     minted = mcp_server.start_new_life(seed=7001, name="Confidence")
     life_id = minted["life_id"]
-    res = mcp_server.author_event(
+    res = mcp_server.author_event(sandbox_confirmed=True,
         life_id=life_id,
         description="murder a man behind the gas station",
     )
@@ -187,32 +187,22 @@ def test_author_event_payload_surfaces_confidence_and_hint(
     assert action["ambiguity_hint"] is None
 
 
-def test_low_confidence_event_carries_audit_tag(sandbox: Path) -> None:
-    """A catchall-only authored event must carry the audit tag."""
+def test_low_confidence_event_does_not_commit(sandbox: Path):
     minted = mcp_server.start_new_life(seed=7002, name="Drifter")
     life_id = minted["life_id"]
-    res = mcp_server.author_event(
-        life_id=life_id,
-        description="I spent the year arranging my collection of bottle caps",
-    )
-    # Confidence in payload is the catchall's 0.2.
-    assert res["action"]["confidence"] <= 0.3
-    # The authored event in the events list carries the audit tag.
-    authored = [
-        e for e in res["events"]
-        if "authored" in e["tags"] and "freeform" in e["tags"]
-    ]
-    assert authored, "expected the catchall authored event to surface"
-    assert any(
-        "low_confidence_classification" in ev["tags"] for ev in authored
-    ), "expected the low_confidence_classification tag on a catchall event"
+    path = sandbox / "lives" / f"{life_id}.json"
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match="Ambiguous"):
+        mcp_server.author_event(sandbox_confirmed=True, life_id=life_id,
+            description="I spent the year arranging my collection of bottle caps")
+    assert path.read_bytes() == before
 
 
 def test_high_confidence_regex_event_omits_audit_tag(sandbox: Path) -> None:
     """A high-confidence regex match must NOT carry the audit tag."""
     minted = mcp_server.start_new_life(seed=7003, name="Decisive")
     life_id = minted["life_id"]
-    res = mcp_server.author_event(
+    res = mcp_server.author_event(sandbox_confirmed=True,
         life_id=life_id,
         description="murder a man behind the gas station",
     )

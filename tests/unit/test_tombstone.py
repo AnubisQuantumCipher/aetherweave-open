@@ -41,8 +41,8 @@ def test_tombstone_has_full_dossier() -> None:
     assert "final_stats" in p and "net_worth" in p["final_stats"]
     assert "lineage" in p and len(p["lineage"]["ancestors"]) == 8
     assert p["epitaph"]
-    assert ts["fingerprint"] and ts["signature"]
-    assert ts["algorithm"] == "sha256+hmac-sha256"
+    assert ts["fingerprint"] and "signature" not in ts
+    assert ts["algorithm"] == "sha256"
 
 
 def test_genuine_tombstone_verifies() -> None:
@@ -50,6 +50,7 @@ def test_genuine_tombstone_verifies() -> None:
     ts = build_tombstone(w, life_id="life_x")
     v = verify_tombstone(ts)
     assert v["valid"] is True
+    assert v["authenticity_verified"] is False
     assert v["name"] == ts["payload"]["name"]
 
 
@@ -57,7 +58,6 @@ def test_tombstone_is_deterministic() -> None:
     a = build_tombstone(_dead_world(seed=777), life_id="L")
     b = build_tombstone(_dead_world(seed=777), life_id="L")
     assert a["fingerprint"] == b["fingerprint"]
-    assert a["signature"] == b["signature"]
     assert a["payload"] == b["payload"]
 
 
@@ -82,28 +82,34 @@ def test_ribbon_tamper_is_detected() -> None:
     assert verify_tombstone(tampered)["valid"] is False
 
 
-def test_forged_signature_is_rejected() -> None:
+def test_recomputed_checksum_does_not_authenticate():
+    from aetherweave.exporters.tombstone import _fingerprint
     ts = build_tombstone(_dead_world(), life_id="life_x")
-    forged = copy.deepcopy(ts)
-    forged["signature"] = "00" * 32
-    v = verify_tombstone(forged)
-    assert v["valid"] is False
-    assert any("signature" in r for r in v["reasons"])
+    ts["payload"]["name"] = "Unverified alternate name"
+    ts["fingerprint"] = _fingerprint(ts["payload"])
+    verdict = verify_tombstone(ts)
+    assert verdict["valid"] is True
+    assert verdict["authenticity_verified"] is False
 
 
-def test_fingerprint_swap_without_resign_is_rejected() -> None:
-    """Replacing the fingerprint with the hash of altered content but
-    leaving the old signature must fail the signature check."""
+def test_legacy_public_hmac_is_checksum_only():
+    from aetherweave.exporters.tombstone import _fingerprint
     ts = build_tombstone(_dead_world(), life_id="life_x")
-    import hashlib, json
-    altered_payload = copy.deepcopy(ts["payload"])
-    altered_payload["lifespan_years"] = 1
-    new_fp = hashlib.sha256(
-        json.dumps(altered_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
-    ).hexdigest()
-    forged = {"payload": altered_payload, "fingerprint": new_fp, "signature": ts["signature"]}
-    v = verify_tombstone(forged)
-    assert v["valid"] is False
+    ts["payload"]["version"] = 1
+    ts["algorithm"] = "sha256+hmac-sha256"
+    ts["signature"] = "untrusted old signature"
+    ts["fingerprint"] = _fingerprint(ts["payload"])
+    verdict = verify_tombstone(ts)
+    assert verdict["valid"] is True
+    assert verdict["legacy_public_hmac_ignored"] is True
+    assert verdict["authenticity_verified"] is False
+
+
+def test_minimal_fabricated_dossier_rejected_even_with_matching_checksum():
+    from aetherweave.exporters.tombstone import _fingerprint
+    payload = {"version": 2, "name": "Synthetic", "lifespan_years": 900}
+    assert verify_tombstone({"algorithm": "sha256", "payload": payload,
+                             "fingerprint": _fingerprint(payload)})["valid"] is False
 
 
 def test_verify_handles_malformed_blobs() -> None:

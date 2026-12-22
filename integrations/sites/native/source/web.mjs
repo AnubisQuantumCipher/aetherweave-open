@@ -41,7 +41,7 @@ function resetSection(title,story){$('choices').replaceChildren();$('name').text
 function render(result){
  current=result.card??result;
  const first=current.stage==='start',pending=Boolean(result.pending);
- resetSection(first?'Begin your story':current.name+' · age '+current.age+' · '+current.year,first?'Your account has no saved life. Start one when you are ready.':current.story??'');
+ resetSection(first?'Begin your story':current.name+' · age '+current.age+' · '+current.year,first?'Your account has no saved life. Start one when you are ready.':(current.story??'')+(current.ruleset_version===1?'\\n\\n'+current.ruleset_notice:''));
  $('navigation').hidden=first;$('contacts').hidden=first||pending;$('family').hidden=first||pending;$('plan').hidden=(!['playing','ended'].includes(current.stage))||pending;
  $('journal').hidden=first||pending;$('recap').hidden=first||pending;
  $('checkpoint').hidden=pending;$('export-save').hidden=first||pending;$('import-save').hidden=!first||pending;$('erase-save').hidden=first||pending;
@@ -87,7 +87,7 @@ function pathSummary(path){
 function renderPlan(x,showAll=false){
  if(x.pending){resetSection('A decision is pending','Read or retry the existing decision; no new action has committed.');action('Retry pending decision','retry_pending',{job_id:x.pending.job_id});return;}
  const guide=x.guide;
- resetSection(guide?.title??'Plan the year',(guide?.note??x.warning??'Review the offered goals, then choose exactly one plan to advance one year.')+(x.life_path?'\\n\\n'+pathSummary(x.life_path):''));
+ resetSection(guide?.title??'Plan the year',(guide?.note??x.warning??'Review the offered goals, then choose exactly one plan to advance one year.')+(x.life_path?'\\n\\n'+pathSummary(x.life_path):'')+(x.ruleset_version===1?'\\n\\n'+x.ruleset_notice:''));
  const choices=x.choices??[];
  const allowed=new Set(guide?.recommended_choice_ids??[]);
  const shown=showAll||!guide?choices:choices.filter(c=>allowed.has(c.id));

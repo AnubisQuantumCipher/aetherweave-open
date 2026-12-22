@@ -156,13 +156,13 @@ def test_autoplay_main_skips_locked_life_without_crashing(
     _mint_life(seed=906, life_id="locked_during_tick")
     holder = acquire_lock("locked_during_tick")
     try:
+        path = sandbox / "lives" / "locked_during_tick.json"
+        before = path.read_bytes()
         rc = autoplay_entrypoint.main()
         assert rc == 0
         captured = capsys.readouterr()
-        # The contention note must mention the life id and the word
-        # "locked" so an operator scanning stderr can spot it.
-        assert "locked_during_tick" in captured.err
-        assert "locked" in captured.err.lower()
+        assert "Background autoplay is retired" in captured.err
+        assert path.read_bytes() == before
     finally:
         release_lock("locked_during_tick", holder)
 

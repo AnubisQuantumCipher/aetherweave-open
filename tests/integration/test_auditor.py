@@ -16,6 +16,7 @@ from scripts.auditor import (
     _bucketize_causes,
     _classify_cause,
     _detect_solved_strategy,
+    _evaluate_ribbon_distribution,
     run_audit,
 )
 
@@ -54,6 +55,10 @@ def test_auditor_writes_report(tmp_path: Path) -> None:
     assert result["determinism_passed"], (
         f"auditor determinism re-check failed: {result['determinism_mismatches']}"
     )
+    assert "not impossible" in text
+    assert "not a survival estimate" in text
+    assert "realism" in text
+    assert result["ribbon_evaluated"] + result["ribbon_skipped_alive"] == 1
     assert len(result["rows"]) == 1
     assert result["rows"][0]["strategy"] == "balanced"
 
@@ -110,3 +115,75 @@ def test_solved_strategy_detector_threshold() -> None:
         "C": {"lifespan": 68.0, "career_events_count": 52.0, "relationship_count": 38.0},
     }
     assert _detect_solved_strategy(balanced) == []
+
+
+def test_ribbon_evaluation_failure_is_not_rarity(monkeypatch):
+    from types import SimpleNamespace
+    from aetherweave.agents.legacy import LegacyAgent
+    catalog = LegacyAgent().catalog
+    world = SimpleNamespace(protagonist=lambda: SimpleNamespace(death_year=2080))
+
+    def broken_evaluator(*args, **kwargs):
+        raise ValueError("synthetic evaluation failure")
+
+    monkeypatch.setattr(LegacyAgent, "evaluate", broken_evaluator)
+    row = {"strategy": "balanced", "seed": 42, "life_idx": 1}
+    with pytest.raises(RuntimeError, match="distribution is not qualified") as error:
+        _evaluate_ribbon_distribution([(row, world, 90.0)], catalog)
+    assert isinstance(error.value.__cause__, ValueError)
+    assert "seed=42" in str(error.value)
+
+
+def test_ribbon_witness_and_skipped_alive_are_distinct(monkeypatch):
+    from types import SimpleNamespace
+    from aetherweave.agents.legacy import LegacyAgent
+
+    catalog = LegacyAgent().catalog
+    award = catalog[0]
+    monkeypatch.setattr(LegacyAgent, "evaluate", lambda *a, **k: [award])
+    dead = SimpleNamespace(protagonist=lambda: SimpleNamespace(death_year=2080))
+    alive = SimpleNamespace(protagonist=lambda: SimpleNamespace(death_year=None))
+    row = {"strategy": "balanced", "seed": 42, "life_idx": 1}
+    counts, absent, witnesses, evaluated, skipped = _evaluate_ribbon_distribution(
+        [(row, dead, 90.0), (row, alive, 90.0)], catalog
+    )
+    assert (evaluated, skipped) == (1, 1)
+    assert counts[award.id] == 1
+    assert award not in absent
+    assert len(absent) == len(catalog) - 1
+    assert witnesses == {award.id: {**row, "death_year": 2080}}
+
+
+@pytest.mark.parametrize("lives_per,years", [(0, 30), (1, 0), (-1, 30)])
+def test_empty_audit_cannot_report_a_pass(tmp_path, lives_per, years):
+    with pytest.raises(ValueError, match="positive integer"):
+        run_audit(lives_per=lives_per, years=years, report_dir=tmp_path)
+
+def test_iron_constitution_predicate_witness_and_boundary():
+    """Construct a valid finished state, not a claim of simulated reachability."""
+    from aetherweave.agents.legacy import LegacyAgent
+    from aetherweave.models import Character, WorldState, TraitVector
+
+    protagonist = Character(
+        id="fixture", name="Fixture", birth_year=1900, death_year=1975,
+        traits=TraitVector(), is_protagonist=True,
+    )
+    world = WorldState(
+        seed=42, current_year=1975, protagonist_id=protagonist.id,
+        characters={protagonist.id: protagonist},
+    )
+    row = {"strategy": "directed-fixture", "seed": 42, "life_idx": 0}
+    catalog = LegacyAgent().catalog
+    counts, absent, witnesses, evaluated, skipped = _evaluate_ribbon_distribution(
+        [(row, world, 90.0)], catalog
+    )
+    assert counts["iron_constitution"] == 1
+    assert witnesses["iron_constitution"]["death_year"] == 1975
+    assert all(r.id != "iron_constitution" for r in absent)
+    assert (evaluated, skipped) == (1, 0)
+    below, absent, witnesses, _, _ = _evaluate_ribbon_distribution(
+        [(row, world, 89.99)], catalog
+    )
+    assert below["iron_constitution"] == 0
+    assert "iron_constitution" not in witnesses
+    assert any(r.id == "iron_constitution" for r in absent)

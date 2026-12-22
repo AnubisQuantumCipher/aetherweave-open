@@ -4,7 +4,7 @@ import random
 import unittest
 
 from aetherweave.agents.family import FamilyAgent
-from aetherweave.models import Event
+from aetherweave.models import Event, Relationship
 from aetherweave.simulation.engine import create_initial_world
 
 from legacy import eligible_heirs, open_legacy, resolve_legacy
@@ -19,6 +19,17 @@ class LegacyTest(unittest.TestCase):
     def fixture(self, cash=10_000.0):
         world = create_initial_world(42)
         parent = world.protagonist()
+        # A v2 test family must actually have an eligible, recorded union.
+        partner = next(c for c in world.characters.values() if c.id.startswith("friend_"))
+        world.current_year = 2025
+        for src, dst in ((parent.id, partner.id), (partner.id, parent.id)):
+            world.graph.upsert(Relationship(from_id=src, to_id=dst,
+                affection=80., trust=80., last_interact_year=2025, salience=2.5,
+                history=[{"year": 2020, "kind": "romantic_start",
+                          "delta_aff": 0., "delta_trust": 0., "summary": "fixture"}]))
+        union = FamilyAgent()._maybe_marriage(world, 2025, 30, ZeroRoll())
+        self.assertIsNotNone(union)
+        world.event_log.append(union)
         for year in (2028, 2031):
             world.current_year = year
             birth = FamilyAgent()._maybe_child(world, year, ZeroRoll())

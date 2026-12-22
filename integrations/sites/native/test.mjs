@@ -156,6 +156,15 @@ const legacyNext=ok(await call('play_one_year',{revision:legacy.revision,choice_
 assert.equal(legacyNext.revision,legacy.revision+1);
 assert.equal(legacyNext.card.year,legacy.year+1);
 assert.equal(legacyNext.card.paused.length,legacyRestored.card.paused.length);
+assert.equal(legacyRestored.card.ruleset_version,1);
+assert.equal(legacyNext.card.ruleset_version,2);
+const upgraded=await backupOk(await backup('export',{revision:legacyNext.revision},'synthetic-v070-upgrade'));
+const oldWorld=JSON.parse(JSON.parse(legacy.checkpoint).active).world;
+const newWorld=JSON.parse(JSON.parse(upgraded.checkpoint).active).world;
+// v0.7.0 predated actor_id; normalization may add null, never invent provenance.
+assert.deepEqual(newWorld.event_log.slice(0,oldWorld.event_log.length),oldWorld.event_log.map(e=>({actor_id:null,...e})));
+assert.equal(JSON.parse(upgraded.checkpoint).paused,JSON.parse(legacy.checkpoint).paused);
+console.log('PASS v1 read is exact; explicit committed year migrates future law to v2 without changing prior records or paused raw checkpoint');
 console.log('PASS exact v0.7.0 legacy import and current continuation, paused lives preserved');
 const previous=JSON.parse(fs.readFileSync('tests/legacy-v0.7.1-checkpoint.json','utf8'));
 const previousFile={format:'aetherweave-save',version:1,revision:previous.revision,checkpoint:previous.checkpoint,checkpoint_sha256:previous.checkpoint_sha256};
@@ -172,5 +181,56 @@ assert.equal(ok(await call('year_plan',{},'synthetic-v071-upgrade')).life_path.r
 assert.equal(nextReceipt.card.paused.length,previousRestore.card.paused.length);
 console.log('PASS exact v0.7.1 legacy import, no invented history, one persisted path receipt and paused lives preserved');
 
+const v0100=JSON.parse(fs.readFileSync('tests/legacy-v0.10.0-checkpoint.json','utf8'));
+const oldFile={format:'aetherweave-save',version:1,revision:v0100.revision,checkpoint:v0100.checkpoint,checkpoint_sha256:v0100.checkpoint_sha256};
+const upgradedOwner='synthetic-v0100-integrity';
+const restored0100=await backupOk(await backup('import',oldFile,upgradedOwner));
+assert.equal(restored0100.card.ruleset_version,1);
+assert.equal((await backupOk(await backup('export',{revision:v0100.revision},upgradedOwner))).checkpoint,v0100.checkpoint);
+const next=ok(await call('play_one_year',{revision:v0100.revision,choice_id:'drift'},upgradedOwner));
+assert.equal(next.card.ruleset_version,2);
+const cp2=await backupOk(await backup('export',{revision:next.revision},upgradedOwner));
+const oldActive=JSON.parse(JSON.parse(v0100.checkpoint).active).world;
+const newActive=JSON.parse(JSON.parse(cp2.checkpoint).active).world;
+assert.deepEqual(newActive.event_log.slice(0,oldActive.event_log.length),oldActive.event_log);
+assert.equal(JSON.parse(cp2.checkpoint).paused,JSON.parse(v0100.checkpoint).paused);
+assert.equal(newActive.current_year,oldActive.current_year+1);
+console.log('PASS v0.10.0 exact restore, v2 next-year upgrade, immutable historical prefix and paused bytes');
+
+// Directed terminal witness in actual hosted engine: import a deliberately
+// constructed fictional old-age fixture, not a claim of a naturally played life.
+const terminalEnvelope=JSON.parse(v0100.checkpoint);
+const terminalActive=JSON.parse(terminalEnvelope.active);
+terminalActive.world.schema_version=2;
+const terminalPerson=terminalActive.world.characters[terminalActive.world.protagonist_id];
+terminalActive.world.current_year=terminalPerson.birth_year+106;
+terminalEnvelope.active=JSON.stringify(terminalActive);
+const terminalCheckpoint=JSON.stringify(terminalEnvelope);
+const terminalFile={...oldFile,checkpoint:terminalCheckpoint,checkpoint_sha256:sha(terminalCheckpoint)};
+const terminalOwner='synthetic-terminal-integrity';
+await backupOk(await backup('import',terminalFile,terminalOwner));
+const terminalResult=ok(await call('play_one_year',{revision:v0100.revision,choice_id:'drift'},terminalOwner));
+assert.equal(terminalResult.card.stage,'ended');
+assert.equal(terminalResult.card.age,106);
+const terminalSave=await backupOk(await backup('export',{revision:terminalResult.revision},terminalOwner));
+const terminalWorld=JSON.parse(JSON.parse(terminalSave.checkpoint).active).world;
+const terminalChar=terminalWorld.characters[terminalWorld.protagonist_id];
+assert.equal(terminalChar.finances.annual_income,0);
+assert.equal(terminalChar.career.current_occupation,null);
+assert.equal(terminalChar.death_year,terminalActive.world.current_year);
+const terminalIndex=terminalWorld.event_log.findIndex(e=>e.tags.includes('terminal_year'));
+assert.ok(terminalIndex>=0);
+assert.ok(terminalWorld.event_log.slice(terminalIndex+1).every(e=>e.origin==='rule:living_relationships'&&e.tags.includes('cancelled')));
+const terminalRecap=ok(await call('world_updates',{after:terminalIndex-1},terminalOwner));
+assert.equal(terminalRecap.events[0].event_index,terminalIndex);
+assert.equal(terminalRecap.events[0].subject_id,terminalWorld.protagonist_id);
+assert.equal(terminalRecap.events[0].actor_id,null);
+denied(await call('play_one_year',{revision:terminalResult.revision,choice_id:'drift'},terminalOwner));
+assert.equal((await backupOk(await backup('export',{revision:terminalResult.revision},terminalOwner))).checkpoint,terminalSave.checkpoint);
+terminalActive.world.schema_version=true;
+terminalEnvelope.active=JSON.stringify(terminalActive);
+const badRules=JSON.stringify(terminalEnvelope);
+assert.equal((await backup('import',{...oldFile,checkpoint:badRules,checkpoint_sha256:sha(badRules)},'synthetic-invalid-ruleset')).status,400);
+console.log('PASS actual native terminal closure, zero current salary, correct age, no post-death turn, boolean version refusal');
 
 console.log('NATIVE BRIDGE PASS');}finally{await mf.dispose()}
