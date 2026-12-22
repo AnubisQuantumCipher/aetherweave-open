@@ -4,4 +4,6 @@ Corrective interoperability playtest following independently reproduced v0.10.0 
 
 Existing v1 saves are read/imported unchanged. New worlds and explicit subsequent annual decisions use v2; historical v1 engine replay remains an explicitly selected compatibility operation. Existing histories are not rewritten. Paused checkpoints remain byte-identical on active-year decisions.
 
+Historical byte replays are checked independently for Python 3.11 and 3.12. Diagnostic strategy bots obey restricted-life choices and report freshly committed metrics.
+
 See [qualification and limitations](../reports/integrity_authority_v0.10.1.md). This is an interoperability playtest, not whole-system formal verification or calibrated life prediction. Physical-device voice, second-account installation and adoption remain unqualified.

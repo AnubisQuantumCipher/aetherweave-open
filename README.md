@@ -275,7 +275,7 @@ The Director derives `LifeContext` at the top of every tick, attaches it to the 
 
 **Testing discipline**
 - Tests across unit, integration, property (hypothesis), sim harness, UI snapshot, MCP, autoplay, SSOT invariants.
-- 5 strategy bots (family_first, career_climber, risk_taker, hedonist, balanced).
+- 5 strategy bots (family_first, career_climber, risk_taker, hedonist, balanced). The harness records restricted-life recovery substitutions and measures committed state after each year.
 - The balance audit compares eight descriptive fields on a repeated sample; exact-state regressions provide separate continuity evidence.
 - Concurrency and fail-closed transaction tests for supported local and hosted paths.
 

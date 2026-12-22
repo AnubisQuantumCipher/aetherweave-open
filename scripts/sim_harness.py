@@ -30,6 +30,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from aetherweave.models import ActionIntent, WorldState, YearResult
 from aetherweave.simulation import create_initial_world, default_director
+from aetherweave.simulation.life_context import derive_life_context
 from aetherweave.utils.rng import make_rng, stable_hash32
 
 # Where the per-life CSV gets written. Stable path so the operator can diff runs.
@@ -207,6 +208,7 @@ def run_single_life_detailed(
     bot_rng = make_rng(seed, 0, "psych", extra_salt=f"bot_{strategy_name}_{life_idx}")
 
     results: List[YearResult] = []
+    restricted_substitutions = 0
     cause_of_death: Optional[str] = None
     peak_vitality = float(prot.health.vitality)
     stress_samples: List[float] = [prot.health.stress_load]
@@ -214,8 +216,19 @@ def run_single_life_detailed(
     for _ in range(years):
         age = world.current_year - prot.birth_year
         action = strategy_fn(world, age, world.current_year, bot_rng)
+        # Bots obey the same restriction as real players. Choose an explicit
+        # recovery action before requesting a turn, never catch an aborted
+        # simulation and pretend its year succeeded.
+        context = derive_life_context(world)
+        if (world.schema_version >= 2 and context.status in {"incarcerated", "hospitalized"}
+                and action is not None and action.category.strip().lower() not in {"health", "family", "recovery"}):
+            action = ActionIntent(category="health", description="Tend to health", intensity=1.0)
+            restricted_substitutions += 1
         year_result = director.run_year(action)
         results.append(year_result)
+        # A staged commit replaces nested models. The previous protagonist is
+        # only a snapshot, so all measured outcomes must read the committed one.
+        prot = world.protagonist()
         peak_vitality = max(peak_vitality, float(prot.health.vitality))
         stress_samples.append(float(prot.health.stress_load))
         if year_result.death_occurred:
@@ -239,6 +252,7 @@ def run_single_life_detailed(
         "life_idx": life_idx,
         "seed": seed,
         "years_run": len(results),
+        "restricted_substitutions": restricted_substitutions,
         "lifespan": lifespan,
         "cause_of_death": cause_of_death or "alive_at_horizon",
         "peak_vitality": round(peak_vitality, 2),
@@ -296,6 +310,7 @@ def _aggregate(lives: List[Dict[str, Any]]) -> Dict[str, Any]:
         "final_human_capital": round(mean(l["final_human_capital"] for l in lives), 2),
         "event_count": round(mean(l["event_count"] for l in lives), 2),
         "relationship_count": round(mean(l["relationship_count"] for l in lives), 2),
+        "restricted_substitutions": round(mean(l["restricted_substitutions"] for l in lives), 2),
     }
 
     def _top_bottom(key: str, n: int = 2, reverse: bool = True) -> List[Dict[str, Any]]:
@@ -326,6 +341,7 @@ _CSV_FIELDS = [
     "life_idx",
     "seed",
     "years_run",
+    "restricted_substitutions",
     "lifespan",
     "cause_of_death",
     "peak_vitality",

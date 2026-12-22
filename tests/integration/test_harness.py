@@ -65,3 +65,68 @@ def test_strategy_registry_complete() -> None:
     assert expected.issubset(set(available_strategies()))
     for name in expected:
         assert callable(STRATEGIES[name])
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("status", ["hospitalized", "incarcerated"])
+def test_harness_restricted_turn_uses_recovery_and_committed_metrics(monkeypatch, status):
+    from aetherweave.models import ActionIntent, CrimeRecord
+    from aetherweave.models.health import Condition
+    from aetherweave.simulation import engine
+    from aetherweave.simulation.life_context import derive_life_context
+    from scripts import sim_harness
+
+    world = engine.create_initial_world(42)
+    prot = world.protagonist()
+    prot.birth_year = world.current_year - 22
+    if status == "hospitalized":
+        prot.health.chronic_conditions = [Condition(name="fixture", severity=.95, onset_year=world.current_year)]
+    else:
+        prot.criminal_history = [CrimeRecord(year=world.current_year, kind="fixture", caught=True, sentence_years=4)]
+    assert derive_life_context(world).status == status
+    monkeypatch.setattr(sim_harness, "create_initial_world", lambda seed: world)
+    monkeypatch.setattr(engine, "mortality_probability", lambda *args, **kwargs: 0.0)
+    selected = []
+    original = engine.Director.run_year
+
+    def inspect(director, action):
+        selected.append(action.category)
+        return original(director, action)
+
+    monkeypatch.setattr(engine.Director, "run_year", inspect)
+    metrics, final, _, _ = sim_harness.run_single_life_detailed(
+        "fixture", lambda *args: ActionIntent(category="career", description="Career", intensity=1.0),
+        years=1, seed=42, life_idx=0,
+    )
+    assert selected == ["health"]
+    assert metrics["years_run"] == 1 and metrics["restricted_substitutions"] == 1
+    current = final.protagonist()
+    assert current is not prot
+    assert metrics["final_human_capital"] == round(float(current.career.human_capital), 2)
+    assert metrics["mean_stress"] == round((prot.health.stress_load + current.health.stress_load) / 2, 4)
+
+
+@pytest.mark.integration
+def test_harness_uses_committed_career_and_health_metrics():
+    from scripts import sim_harness
+
+    metrics, world, _, _ = sim_harness.run_single_life_detailed(
+        "career_climber", STRATEGIES["career_climber"], years=30, seed=42, life_idx=0,
+    )
+    current = world.protagonist()
+    assert metrics["final_human_capital"] == round(float(current.career.human_capital), 2)
+    assert metrics["career_events_count"] == len(current.career.history)
+    assert metrics["peak_vitality"] >= round(float(current.health.vitality), 2)
+    assert current.career.human_capital != 35
+
+
+@pytest.mark.integration
+def test_harness_does_not_swallow_unrelated_turn_failure(monkeypatch):
+    from aetherweave.simulation import engine
+    from scripts import sim_harness
+
+    def fail(*args):
+        raise engine.TurnAbortedError("fixture failure")
+    monkeypatch.setattr(engine.Director, "run_year", fail)
+    with pytest.raises(engine.TurnAbortedError, match="fixture failure"):
+        sim_harness.run_single_life_detailed("balanced", STRATEGIES["balanced"], 2, 42, 0)
