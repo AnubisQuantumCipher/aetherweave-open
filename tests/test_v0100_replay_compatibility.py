@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,11 @@ from aetherweave.models import WorldState
 from aetherweave.simulation.actions import derive_options
 from aetherweave.simulation.engine import create_initial_world, default_director
 
-BASELINE = json.loads((Path(__file__).parent / "fixtures" / "v0100_legacy_replay.json").read_text())
+# CPython 3.12 changed float summation; independently capture the released
+# engine under each supported interpreter rather than comparing its raw
+# JSON bytes across different arithmetic implementations.
+FIXTURE = "v0100_legacy_replay_py311.json" if sys.version_info[:2] == (3, 11) else "v0100_legacy_replay.json"
+BASELINE = json.loads((Path(__file__).parent / "fixtures" / FIXTURE).read_text())
 
 
 def digest(text: str) -> str:
@@ -35,6 +40,7 @@ def action(world, categories, index):
 def test_v1_matches_exact_published_replay(case):
     world = create_initial_world(case["seed"], ruleset_version=1)
     actual = [[digest(world.model_dump_json()), None]]
+    assert actual[0] == case["hashes"][0], (case["seed"], "genesis")
     for index in range(case["limit"]):
         if world.protagonist().death_year is not None:
             break

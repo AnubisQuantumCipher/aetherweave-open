@@ -134,3 +134,7 @@ node test-pilot-limits.mjs
 The wheel qualification in CI builds and installs the actual distribution
 outside the checkout, then calls `tests/packaging/check_installed_wheel.py`.
 Do not replace historical hashes with new expected hashes to conceal drift.
+
+## Cross-interpreter CI witness
+
+The first publication CI run exposed four v1 raw-checkpoint differences on Python 3.11 versus the original Python 3.12 fixture, while narratives matched. The exact v0.10.0 source (commit and tree recorded above) was then replayed on CPython 3.11.18 using locked dependencies independently of the candidate. All 240 world checkpoint bytes and 236 narrative hashes matched the candidate on that interpreter; each of the four CI failing checkpoint hashes matched the original 3.11 engine. The original 3.12 replay also matched its original fixture. Small floating-point differences in original trait and career values occur across Python versions; byte identity is qualified per interpreter, not claimed across interpreters. The independently captured 3.11 fixture and genesis assertion preserve the exact historical replay gate. No simulation code or hosted runtime was changed for this correction.
