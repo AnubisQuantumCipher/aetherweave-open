@@ -65,8 +65,17 @@ function renderScene(x,id){
  button('Recall memory',()=>openScene(id,input.value),true);
  for(const c of x.choices??[])action(c.label,'relationship_interact',{revision:x.revision,target_id:id,action:c.id,evidence:c.evidence});
 }
+function pathSummary(path){
+ if(!path)return '';
+ const r=path.recent?.[0];
+ const a=path.ancestral_recent?.[0];
+ const num=(v,scale=1)=>Number.isFinite(v)?((v>=0?'+':'')+(v*scale).toFixed(1)):'not measured';
+ const money=v=>Number.isFinite(v)?(v>=0?'+$':'−$')+Math.abs(Math.round(v)).toLocaleString('en-US'):'not measured';
+ const line=r?'Last recorded year '+r.year+': '+r.title+'. Observed whole-year changes: education '+num(r.observed?.education_years)+' yr; career '+num(r.observed?.career_capital)+'; stress '+num(r.observed?.stress,100)+' points; savings '+money(r.observed?.cash)+'; debt '+money(r.observed?.debt)+'. Evidence #'+r.event_index+'.':'No measured annual decision has been recorded for this life yet.';
+ return line+(a?'\\nAncestor '+a.name+', '+a.year+': '+a.title+' (evidence #'+a.event_index+').':'')+'\\nThese are observed outcomes, not proof every change was caused by one choice.';
+}
 function renderPlan(x){
- resetSection('Plan the year',x.warning??'Review the offered goals, then choose exactly one plan to advance one year.');
+ resetSection('Plan the year',(x.warning??'Review the offered goals, then choose exactly one plan to advance one year.')+(x.life_path?'\\n\\n'+pathSummary(x.life_path):''));
  for(const c of x.choices??[]){
   const section=document.createElement('article');section.className='plan-choice';$('choices').append(section);
   const summary=document.createElement('p');summary.textContent=(c.reason??'')+(c.tradeoff?' — '+c.tradeoff:'');section.append(summary);

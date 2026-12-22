@@ -53,7 +53,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "4b48a57fe011492abef638eead826d14ad443ea38712805398741f9b10a96a17"
+    "checkpoint_sha256": "b097611091e7e2743d9b2e7929feca8682217f4ae7766651fb3fdb541a72f6c5"
   },
   {
     "card": {
@@ -81,7 +81,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "03b856f671103949113078116d513eca58a44245beb5a81ffc7f136182c14308"
+    "checkpoint_sha256": "fd2823acd9ce0ac9839cf77cd3b09deb73940e7056133398072992d4b25c0241"
   },
   {
     "card": {
@@ -109,7 +109,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "4e8c9949f8c07ac9324eac7561c2fb9bd99fee916ad4aa6f988e0e6a64f6a2e9"
+    "checkpoint_sha256": "f52a834566a61bf1493b1a0dc076543663fc3e6e0622b8ece8891faa4333c389"
   },
   {
     "card": {
@@ -137,7 +137,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "aa49d5574ba4161a392debd84a6f5429a67797da6f46e79a359b1d5bd28cd44f"
+    "checkpoint_sha256": "88eb10596f6ca992ecff7a5ebcec444e3679c61900ec69002c5fd927f6292fb4"
   },
   {
     "card": {
@@ -146,7 +146,7 @@
       "name": "Alex Rivera",
       "year": 2005,
       "age": 10,
-      "story": "Year 2004. Alex Rivera is 9. Vitality 95. Looking back, the year would later seem two things stood out: Family decision, and Pandemic ends. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “Your blood remembers things you were never told.” — The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [social] A stranger's kindness. Someone Alex Rivera would never see again changed a Tuesday. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won, and earlier still, A parent showed up. A parent took the day off and was actually present.",
+      "story": "Year 2004. Alex Rivera is 9. Vitality 95. Looking back, the year would later seem two things stood out: Family decision, and Pandemic ends. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “Your blood remembers things you were never told.” — The Blood, from somewhere underneath. Older threads kept tugging: A parent showed up. A parent took the day off and was actually present, and earlier still, A stranger's kindness. Someone Alex Rivera would never see again changed a Tuesday.",
       "can_start_new": true,
       "paused": [],
       "legacy": null,
@@ -165,7 +165,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "83a7f430ac151ed189d9b1bb66011dc75c6e978d7edffc188bf9cafbb66f5b3e"
+    "checkpoint_sha256": "f877afe1a601e1768a8c03e85c32640fed06bea8dcf33d826ac4985c23b7a7c9"
   },
   {
     "card": {
@@ -174,7 +174,7 @@
       "name": "Alex Rivera",
       "year": 2006,
       "age": 11,
-      "story": "Year 2005. Alex Rivera is 10. Vitality 95. Things turned, as they always do — the standout was: Invest in family\nFamily priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “They survived worse than this without flinching. So will you.” — The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won. | [world] Pandemic year 2. A worldwide pandemic enters year 2. Severity 0.45 grinds against work, travel, and trust, and earlier still, Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [social] A stranger's kindness. Someone Alex Rivera would never see again changed a Tuesday. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won.",
+      "story": "Year 2005. Alex Rivera is 10. Vitality 95. Things turned, as they always do — the standout was: Invest in family\nFamily priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “They survived worse than this without flinching. So will you.” — The Blood, from somewhere underneath. Older threads kept tugging: A parent showed up. A parent took the day off and was actually present, and earlier still, A stranger's kindness. Someone Alex Rivera would never see again changed a Tuesday.",
       "can_start_new": true,
       "paused": [],
       "legacy": null,
@@ -193,7 +193,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "c7adc7ef059252329594491fc003f5d8f975962395daf43a43f4ed2eedf9b9aa"
+    "checkpoint_sha256": "93aef55a75118b02bb7f4b3566925282a97d0634472671a77e3b7fd608cd06e1"
   },
   {
     "card": {
@@ -202,7 +202,7 @@
       "name": "Alex Rivera",
       "year": 2007,
       "age": 12,
-      "story": "Year 2006. Alex Rivera is 11. Vitality 96. The months unfolded unevenly. two things stood out: A reckoning with themselves, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “Soft is a thing your line could never afford.” — The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won. | [world] Pandemic year 3. A worldwide pandemic enters year 3. Severity 0.45 grinds against work, travel, and trust, and earlier still, Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won. | [world] Pandemic year 2. A worldwide pandemic enters year 2. Severity 0.45 grinds against work, travel, and trust.",
+      "story": "Year 2006. Alex Rivera is 11. Vitality 96. The months unfolded unevenly. two things stood out: A reckoning with themselves, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “Soft is a thing your line could never afford.” — The Blood, from somewhere underneath. Older threads kept tugging: A parent showed up. A parent took the day off and was actually present, and earlier still, A stranger's kindness. Someone Alex Rivera would never see again changed a Tuesday.",
       "can_start_new": true,
       "paused": [],
       "legacy": null,
@@ -226,7 +226,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "8d05d0fd029f8cb49a4967a46fb143a13b54155983eff5aa780e49643b0f13a2"
+    "checkpoint_sha256": "0981a492f9575a64515e12c07736292179aed75251552f227d2d35b9c6a7dd5d"
   },
   {
     "card": {
@@ -260,7 +260,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "0cc37ab988d05bc169614c3d47e8bdb0106c72a62ae22fe5e2db52d1e58336a3"
+    "checkpoint_sha256": "96a5a91c6fa2a3ddedfc28a4673872151a1d4eb27b3753a15608703ab98430e0"
   },
   {
     "card": {
@@ -294,7 +294,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "5659d5d919d43dee98d90187678e64fc75f048f530b7640c04e2bedf2638f1da"
+    "checkpoint_sha256": "f07a301f5ea69b8044b48a86eda23044d7ed4fdbf361d7a2d5c5216e701adf18"
   },
   {
     "card": {
@@ -303,7 +303,7 @@
       "name": "Alex Rivera",
       "year": 2002,
       "age": 7,
-      "story": "Year 2001. Alex Rivera is 6. Vitality 96. It came in pieces: two things stood out: Fell off the bike, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Adaeze Rivera: affection +3.5, trust +2.0. Spent time with Lucia Rivera: affection +3.5, trust +2.0. Spent time with Ravi Rivera: affection +3.5, trust +2.0. The shadow of 1 year(s) ago still moved them — Family decision. Invest in family\nFamily priorities strengthened by 6 points. Spent time with Lucia Rivera: affection +3.5, trust +2.0. Spent time with Adaeze Rivera: affection +3.5, trust +2.0. Spent time with Ravi Rivera: affection +3.5, trust +2.0.",
+      "story": "Year 2001. Alex Rivera is 6. Vitality 96. It came in pieces: two things stood out: Fell off the bike, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Adaeze Rivera: affection +3.5, trust +2.0. Spent time with Lucia Rivera: affection +3.5, trust +2.0. Spent time with Ravi Rivera: affection +3.5, trust +2.0.",
       "can_start_new": true,
       "paused": [
         {
@@ -328,7 +328,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "26c8a13140382a787b7f670ccff578c2143c7f288edb8823a1086032247b3ee6"
+    "checkpoint_sha256": "0558c2647c147a560c0b633987f0e0e1096065759b9a22d6fb137a3516ab79f9"
   },
   {
     "card": {
@@ -337,7 +337,7 @@
       "name": "Alex Rivera",
       "year": 2007,
       "age": 12,
-      "story": "Year 2006. Alex Rivera is 11. Vitality 96. The months unfolded unevenly. two things stood out: A reckoning with themselves, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “Soft is a thing your line could never afford.” — The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won. | [world] Pandemic year 3. A worldwide pandemic enters year 3. Severity 0.45 grinds against work, travel, and trust, and earlier still, Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won. | [world] Pandemic year 2. A worldwide pandemic enters year 2. Severity 0.45 grinds against work, travel, and trust.",
+      "story": "Year 2006. Alex Rivera is 11. Vitality 96. The months unfolded unevenly. two things stood out: A reckoning with themselves, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “Soft is a thing your line could never afford.” — The Blood, from somewhere underneath. Older threads kept tugging: A parent showed up. A parent took the day off and was actually present, and earlier still, A stranger's kindness. Someone Alex Rivera would never see again changed a Tuesday.",
       "can_start_new": true,
       "paused": [
         {
@@ -367,7 +367,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "a0272bd0ccc6d3af91c17b3d107d9f14efa3d71d581e48552006b5ba6a09753b"
+    "checkpoint_sha256": "59661b0b6a73e38b25be54ef5da3e3f3a636e5a80b56a46a162ae5c2a35355ff"
   },
   {
     "card": {
@@ -376,7 +376,7 @@
       "name": "Alex Rivera",
       "year": 2008,
       "age": 13,
-      "story": "Year 2007. Alex Rivera is 12. Vitality 94. Across the long arc of the year, two things stood out: Crossed general skill 5, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “There's an old hunger in you. Stop pretending it isn't yours.” — The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won. | [world] Pandemic year 4. A worldwide pandemic enters year 4. Severity 0.45 grinds against work, travel, and trust, and earlier still, Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won. | [world] Pandemic year 3. A worldwide pandemic enters year 3. Severity 0.45 grinds against work, travel, and trust.",
+      "story": "Year 2007. Alex Rivera is 12. Vitality 94. Across the long arc of the year, two things stood out: Crossed general skill 5, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “There's an old hunger in you. Stop pretending it isn't yours.” — The Blood, from somewhere underneath. Older threads kept tugging: A parent showed up. A parent took the day off and was actually present, and earlier still, A stranger's kindness. Someone Alex Rivera would never see again changed a Tuesday.",
       "can_start_new": true,
       "paused": [
         {
@@ -406,7 +406,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "35ce031e9fd8c740e353eab58dcd59def24ca6bbf4cfff3aa77bc298cee1b7c0"
+    "checkpoint_sha256": "9b14aaf9cdd74a2853bb1e47386f56c073e30f5e5087ca38a00a6c5ef2747b1b"
   },
   {
     "card": {
@@ -415,7 +415,7 @@
       "name": "Alex Rivera",
       "year": 2009,
       "age": 14,
-      "story": "Year 2008. Alex Rivera is 13. Vitality 92. That year, two things stood out: A week of being sick, and Family decision. They chose to invest in family. Family priorities strengthened by 2 points. Spent time with Arjun Rivera: affection +3.5, trust +1.6. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “Your blood remembers things you were never told.” — The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [career] Crossed general skill 5. Years of practice pay off — general hits level 5. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won. | [decision] Family decision. Invest in family\nFamily priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0, and earlier still, Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won. | [world] Pandemic year 4. A worldwide pandemic enters year 4. Severity 0.45 grinds against work, travel, and trust.",
+      "story": "Year 2008. Alex Rivera is 13. Vitality 92. That year, two things stood out: A week of being sick, and Family decision. They chose to invest in family. Family priorities strengthened by 2 points. Spent time with Arjun Rivera: affection +3.5, trust +1.6. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “Your blood remembers things you were never told.” — The Blood, from somewhere underneath. Older threads kept tugging: A parent showed up. A parent took the day off and was actually present, and earlier still, Crossed general skill 5. Years of practice pay off — general hits level 5.",
       "can_start_new": true,
       "paused": [
         {
@@ -445,7 +445,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "a13b2106de5181ef586981e8a67fa3679ed555f299f279a76a9de7a021bfa329"
+    "checkpoint_sha256": "04cdd9a1aba5098fe8ce84aea7ac8e1d18c7e66ac8063cded838b48a59469cbe"
   },
   {
     "card": {
@@ -454,7 +454,7 @@
       "name": "Alex Rivera",
       "year": 2010,
       "age": 15,
-      "story": "Year 2009. Alex Rivera is 14. Vitality 95. It came in pieces: two things stood out: Crossed music skill 3, and Crossed chess skill 3. They chose to invest in family. Family priorities strengthened by 0 points. Spent time with Arjun Rivera: affection +3.5, trust +0.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “They survived worse than this without flinching. So will you.” — The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [health] A week of being sick. Alex Rivera burned through tissues and bad daytime TV. | [career] Crossed general skill 5. Years of practice pay off — general hits level 5. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won, and earlier still, Reflection: [career] Crossed general skill 5. Years of practice pay off — general hits level 5. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won. | [decision] Family decision. Invest in family\nFamily priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0.",
+      "story": "Year 2009. Alex Rivera is 14. Vitality 95. It came in pieces: two things stood out: Crossed music skill 3, and Crossed chess skill 3. They chose to invest in family. Family priorities strengthened by 0 points. Spent time with Arjun Rivera: affection +3.5, trust +0.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “They survived worse than this without flinching. So will you.” — The Blood, from somewhere underneath. Older threads kept tugging: A week of being sick. Alex Rivera burned through tissues and bad daytime TV, and earlier still, A parent showed up. A parent took the day off and was actually present.",
       "can_start_new": true,
       "paused": [
         {
@@ -484,7 +484,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "cb5957a6e4f594d858d701592a667d283c9c14f8e864d159f415514c06f0ec25"
+    "checkpoint_sha256": "a23c01f16568c22155475d22de108b72f3a7bb7e86097d721c150f5e402d7e70"
   },
   {
     "card": {
@@ -493,7 +493,7 @@
       "name": "Alex Rivera",
       "year": 2011,
       "age": 16,
-      "story": "Year 2010. Alex Rivera is 15. Vitality 93. Through the slow turning of seasons, the standout was: Invest in family\nFamily priorities strengthened by 0 points. Spent time with Arjun Rivera: affection +0.4, trust +0.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. They chose to invest in family. Family priorities strengthened by 0 points. Spent time with Arjun Rivera: affection +0.4, trust +0.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “The name in your veins was never gentle. Why are you?” — The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [health] A week of being sick. Alex Rivera burned through tissues and bad daytime TV. | [career] Crossed general skill 5. Years of practice pay off — general hits level 5. | [career] Crossed music skill 3. Years of practice pay off — music hits level 3, and earlier still, Reflection: [health] A week of being sick. Alex Rivera burned through tissues and bad daytime TV. | [career] Crossed general skill 5. Years of practice pay off — general hits level 5. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won.",
+      "story": "Year 2010. Alex Rivera is 15. Vitality 93. Through the slow turning of seasons, the standout was: Invest in family\nFamily priorities strengthened by 0 points. Spent time with Arjun Rivera: affection +0.4, trust +0.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. They chose to invest in family. Family priorities strengthened by 0 points. Spent time with Arjun Rivera: affection +0.4, trust +0.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “The name in your veins was never gentle. Why are you?” — The Blood, from somewhere underneath. Older threads kept tugging: A week of being sick. Alex Rivera burned through tissues and bad daytime TV, and earlier still, A parent showed up. A parent took the day off and was actually present.",
       "can_start_new": true,
       "paused": [
         {
@@ -528,6 +528,6 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "a5ff8878876c6b78371ebe33a1861d33e4efdd2afb0464a2a60ba7d88fb4a9a6"
+    "checkpoint_sha256": "4f0c643f1e3a9695af11f34af2f9789f494d2aa6df34515f26dc66db19fdd67c"
   }
 ]

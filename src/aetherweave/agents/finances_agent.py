@@ -41,6 +41,10 @@ class FinancesAgent(AgentBase):
             income *= 1000.0
         if employed and ctx is not None and ctx.status == "hospitalized":
             income *= 0.50  # bounded sick-pay approximation
+        # An intensive chosen study year trades paid hours for learning;
+        # only apply to real wages and confirmed attendance.
+        if employed and getattr(world, "_adult_study_attended", False):
+            income *= 0.70
         fin.annual_income = income
         if employed:
             fin.work_experience_years = min(70.0, fin.work_experience_years + 1.0)
@@ -55,7 +59,11 @@ class FinancesAgent(AgentBase):
             return []
         after_tax = income * (1.0 - _INCOME_TAX_RATE)
         # Discretionary spending rises only when essentials are covered.
-        costs = _ESSENTIAL_COST + max(0.0, after_tax - _ESSENTIAL_COST) * _DISCRETIONARY_RATE
+        budgeting = getattr(world, "_annual_focus", "") == "financial_focus" and (
+            ctx is None or ctx.status in {"free","unemployed","retired"}
+        )
+        discretionary_rate = 0.30 if budgeting else _DISCRETIONARY_RATE
+        costs = _ESSENTIAL_COST + max(0.0, after_tax - _ESSENTIAL_COST) * discretionary_rate
         surplus = after_tax - costs
         if surplus >= 0:
             # Pay down outstanding consumer debt before accumulating new cash.

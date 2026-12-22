@@ -4,6 +4,14 @@
 
 The underlying Python simulation has 44 specialist agents, a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices; it cannot invent events, overwrite state or decide that time passed independently of a committed turn.
 
+## v0.8.0 — Meaningful Life Paths
+
+One deliberate year at a time. Choose education or a non-study year in eligible windows, career effort, household budgeting, healthy routines, family/friend time, a specific existing contact, rest, or a focused skill. Higher-education focus trades paid work hours for recorded attendance; a degree still requires the actual schooling threshold. Budgeting reduces discretionary costs rather than inventing money. Targeted contact time can improve the other person's recorded trust and creates a source-linked memory without inventing a relationship.
+
+The year-plan view now includes measured before/after outcomes and recent evidence, with a separate ancestral history after succession. Previous unmeasured years are not reconstructed. A matched-seed five-year experiment distinguishes career, health, budget and directed trust outcomes. These are fictional, observed whole-year changes, not guaranteed outcomes or exclusive causal attribution.
+
+[Meaningful Life Paths evidence and limits](reports/meaningful_life_paths_v0.8.0.md)
+
 ## v0.7.1 — Behavioral integrity and standalone installation
 
 Corrects independently reproduced simulation defects rather than adding more systems:

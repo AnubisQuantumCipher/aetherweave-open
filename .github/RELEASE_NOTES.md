@@ -1,7 +1,5 @@
-# AetherWeave v0.7.1 — Behavioral integrity playtest
+# AetherWeave v0.8.0 — Meaningful Life Paths playtest
 
-This corrective release follows an independent behavioral audit. It preserves the existing game architecture and hosted play model, and corrects family direction and close-kin eligibility, specialist continuity after reload, atomic year transitions, milestone feed attribution, player choice effects, income and living costs, storylet grants, and standalone wheel installation. The exact review reproduction and adversarial controls are documented in [the behavioral integrity report](../reports/behavioral_integrity_v0.7.1.md).
+Adds eligible explicit education/non-study decisions, budget focus, healthy routines, directed family and social contact plans, and recorded before/after year evidence that survives reload and succession. Existing plan controls remain one-year, explicit and revision-checked. Choice effects do not guarantee outcomes.
 
-Historical saved events and balances are not rewritten. Seeded future trajectories intentionally differ after corrections. The prior v0.7.0 reference fixture remains archived, and a synthetic prior-version active and paused checkpoint is restored and continued in native qualification.
-
-The source is still an interoperability playtest. Public directory approval, real second-account onboarding, arbitrary user-authored world validity, and whole-system formal verification are not claimed.
+See [the milestone evidence report](../reports/meaningful_life_paths_v0.8.0.md). v0.7.1 historical references and synthetic active/paused save compatibility are retained. Still an interoperability playtest; real outside-player adoption and public plugin distribution remain separate.

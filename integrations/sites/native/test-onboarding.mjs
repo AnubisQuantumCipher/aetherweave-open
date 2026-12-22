@@ -56,8 +56,8 @@ const envelope={format:'aetherweave-save',version:1,revision:1,checkpoint:'synth
 $('save-file').files=[{size:100,text:async()=>JSON.stringify(envelope)}];confirms=false;$('restore').click();await settle();assert.equal(requests.length,noRequest);confirms=true;
 next.push({result:{status:'restored',revision:1}},{result:played});$('restore').click();await settle();assert.equal(requests.at(-2).path,'/save/import');assert.deepEqual(requests.at(-2).body,envelope);assert.equal($('import-save').hidden,true);
 console.log('PASS uncertain mutation forces reload; empty-only restore requires size cap and explicit consent');
-next.push({result:{revision:1,choices:[{id:'sample-plan',label:'Build a skill',reason:'Fictional reason',tradeoff:'Fictional tradeoff'}]}});
-$('plan').click();await settle();assert.equal(requests.at(-1).body.name,'year_plan');
+next.push({result:{revision:1,life_path:{recent:[{year:2020,title:'Study decision',event_index:8,observed:{education_years:1,career_capital:3,stress:.03,cash:25,debt:0}}],ancestral_recent:[{name:'Parent',year:1999,title:'Family decision',event_index:2}]},choices:[{id:'sample-plan',label:'Build a skill',reason:'Fictional reason',tradeoff:'Fictional tradeoff'}]}});
+$('plan').click();await settle();assert.equal(requests.at(-1).body.name,'year_plan');assert.match($('story').textContent,/Last recorded year 2020/);assert.match($('story').textContent,/Ancestor Parent/);
 const pick=$('choices').children[0].children[1];assert.equal(pick.textContent,'Build a skill');confirms=false;const prior=requests.length;pick.click();await settle();assert.equal(requests.length,prior);confirms=true;
 next.push({result:{status:'completed'}},{result:played});pick.click();await settle();assert.deepEqual(requests.at(-2).body,{name:'play_planned_year',args:{revision:1,plan_id:'sample-plan'}});
 console.log('PASS view a yearly plan without mutation; one explicitly confirmed offered plan uses exact revision');

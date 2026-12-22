@@ -80,7 +80,13 @@ function draw() {
     }else if(typeof panel.character_id==="string"&&panel.skill_limit!==undefined){
       byId("title").textContent="Plan "+panel.name+"'s next year";
       byId("when").textContent="Age "+panel.age+" · "+panel.year+" · "+panel.status;
-      byId("story").textContent=panel.warning??"Choose one offered yearly plan.";
+      const history=panel.life_path;
+      const latest=history?.recent?.[0];
+      const ancestor=history?.ancestral_recent?.[0];
+      const signed=(n,scale=1)=>Number.isFinite(n)?(n>=0?"+":"")+(n*scale).toFixed(1):"not measured";
+      let evidence=latest?("\n\nLast recorded year "+latest.year+": "+latest.title+". Observed education "+signed(latest.observed?.education_years)+" yr; career "+signed(latest.observed?.career_capital)+"; stress "+signed(latest.observed?.stress,100)+" points; savings $"+signed(latest.observed?.cash)+". Evidence #"+latest.event_index+"."):"\n\nNo measured year for this life yet.";
+      if(ancestor)evidence+="\nAncestor "+ancestor.name+", "+ancestor.year+": "+ancestor.title+" (evidence #"+ancestor.event_index+").";
+      byId("story").textContent=(panel.warning??"Choose one offered yearly plan.")+(history?evidence+" Observed changes are not guaranteed causal effects.":"");
       byId("legacy").textContent=(panel.choices??[]).map(c=>c.label+": "+c.reason+" "+c.tradeoff).join("\n\n");
       for(const c of panel.choices??[])button(c.label+" · advance one year","play_planned_year",{revision:panel.revision,plan_id:c.id});
     }else if(Array.isArray(panel.contacts)){

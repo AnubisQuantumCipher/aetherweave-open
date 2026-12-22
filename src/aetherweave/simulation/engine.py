@@ -81,6 +81,11 @@ def _is_agent_suppressed(world: WorldState, agent_name: str) -> bool:
     return agent_name in ctx.suppressed_agents
 
 
+def _education_focus_allowed(world: WorldState, year: int) -> bool:
+    from aetherweave.agents.education_agent import education_focus_allowed
+    return education_focus_allowed(world, year)
+
+
 def core_rules_tick(
     ws: WorldState,
     year: int,
@@ -200,6 +205,8 @@ def core_rules_tick(
     # including clamps, so the story never claims a benefit the rules denied.
     if action:
         effects: list[str] = []
+        contact_participants: list[str] = []
+        contact_memories: list[tuple[str, str, float]] = []
         category = action.category.strip().lower()
         description = action.description.lower()
         if category == "career":
@@ -244,7 +251,18 @@ def core_rules_tick(
                 before = prot.values_alignment.get("family", 0.5)
                 prot.values_alignment["family"] = min(1.0, before + 0.06 * action.intensity)
                 effects.append(f"Family priorities strengthened by {(prot.values_alignment['family']-before)*100:.0f} points.")
-            effects.extend(deepen_contacts(ws, year, category, action.intensity, action.targets))
+            contact_effects, contact_participants, contact_memories = deepen_contacts(ws, year, category, action.intensity, action.targets)
+            effects.extend(contact_effects)
+        elif category == "education_study" and _education_focus_allowed(ws, year):
+            before = prot.health.stress_load
+            prot.health.stress_load = min(1.0, before + 0.03 * action.intensity)
+            effects.append(f"Study focus: stress {(prot.health.stress_load-before)*100:+.1f} points; actual attendance and pay are resolved by the education and finance systems.")
+        elif category == "education_work" and _education_focus_allowed(ws, year):
+            effects.append("Choose not to attend higher education this year; no job or earnings are guaranteed.")
+        elif category == "financial_focus" and age >= 18 and derive_life_context(ws).status in {"free", "unemployed", "retired"}:
+            before = prot.health.stress_load
+            prot.health.stress_load = min(1.0, before + 0.015 * action.intensity)
+            effects.append(f"Budget focus: reduce discretionary spending; additional stress {(prot.health.stress_load-before)*100:+.1f} points.")
         if "risk" in category or "bold" in description:
             if rng_event.random() > 0.6:
                 before = prot.career.human_capital
@@ -256,9 +274,20 @@ def core_rules_tick(
                 effects.append(f"The risk added pressure: stress {(prot.health.stress_load - before) * 100:+.0f} points.")
         decision_event = _decision_event_from_action(year, action, effects)
         if decision_event is not None:
-            decision_event = decision_event.model_copy(update={"actor_id": prot.id})
+            decision_event = decision_event.model_copy(update={
+                "actor_id": prot.id,
+                "involved": contact_participants if category in {"family","social"} else list(action.targets),
+            })
+            idx = len(ws.event_log)
             events.append(decision_event)
             ws.event_log.append(decision_event)
+            if contact_memories:
+                from aetherweave.models import Memory
+                for target, summary, change in contact_memories:
+                    ws.characters[target].memories.append(Memory(
+                        year=year, text=summary, valence=max(-1., min(1., change/8.)),
+                        tags=["annual_contact", f"event_index:{idx}"], salience=1.5, involved=[prot.id,target],
+                    ))
 
     # 6. Death check — Gompertz hazard with health + SES modifiers,
     #    plus karma bias (bad karma raises HR a touch), plus a hard
@@ -383,7 +412,11 @@ class Director:
                 )
             staged = original.model_copy(deep=True)
             try:
+                from aetherweave.simulation.life_paths import snapshot, record
+                before = snapshot(original) if action is not None else None
                 result = self._simulate_year(staged, action)
+                if before is not None:
+                    record(staged, result.year, len(original.event_log), before)
                 if (
                     result.year != original.current_year
                     or staged.current_year != original.current_year + 1
@@ -425,6 +458,10 @@ class Director:
         # Derive LifeContext FIRST — every downstream agent gates on this.
         # Transient (rebuilt each tick); not persisted in the model schema.
         ws._life_context = derive_life_context(ws)
+        # Transient intent is valid for this one tick only. Durable enrollment
+        # and measured decisions live in the canonical model/event history.
+        ws._annual_focus = action.category.strip().lower() if action is not None else ""
+        ws._adult_study_attended = False
 
         # rng_factory closes over (seed, year) so agents only pass category.
         def rng_factory(category: str) -> random.Random:

@@ -20,7 +20,9 @@ def offered(world):
 def test_read_only_child_context_and_explicit_eligibility():
     world = world_at(5)
     before = world.model_dump_json()
-    assert offered(world) == {"restore_balance", "family_time"}
+    assert {"restore_balance", "family_time", "health_focus"} <= offered(world)
+    assert all(x in {"restore_balance","family_time","health_focus","social_time"} or x.startswith("bond:") for x in offered(world))
+    assert "education_study" not in offered(world) and "financial_focus" not in offered(world)
     assert describe(world) == describe(world)
     assert world.model_dump_json() == before
     with pytest.raises(ValueError):
@@ -132,7 +134,7 @@ def test_prison_status_cannot_train_or_career():
         year=world.current_year, kind="test", caught=True, sentence_years=2))
     plan = describe(world)
     assert plan["status"] == "incarcerated"
-    assert offered(world) == {"restore_balance", "family_time"}
+    assert offered(world) == {"restore_balance", "family_time", "health_focus"}
 
 
 def test_focused_practice_respects_normal_milestone_path():

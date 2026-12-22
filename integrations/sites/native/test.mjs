@@ -114,7 +114,10 @@ denied(await call('play_planned_year',{revision:1,plan_id:'made_up'},planOwner))
 assert.equal(ok(await call('show_life_card',{},planOwner)).pending,null);
 const chosen=plans.choices.find(x=>x.id==='restore_balance')??plans.choices[0];
 const planCommit=ok(await call('play_planned_year',{revision:1,plan_id:chosen.id},planOwner));
-assert.equal(planCommit.status,'completed');assert.equal(planCommit.revision,2);assert.equal(planCommit.card.year,startPlan.card.year+1);assert.ok(planCommit.card.plan_receipt);
+assert.equal(planCommit.status,'completed');assert.equal(planCommit.revision,2);assert.equal(planCommit.card.year,startPlan.card.year+1);assert.ok(planCommit.card.plan_receipt);assert.ok(planCommit.card.plan_receipt.path_evidence);
+const savedPath=ok(await call('year_plan',{},planOwner)).life_path;
+assert.deepEqual(savedPath.recent[0],planCommit.card.plan_receipt.path_evidence);
+
 denied(await call('play_planned_year',{revision:1,plan_id:chosen.id},planOwner));
 assert.equal(ok(await call('show_life_card',{},planOwner)).card.revision,2);
 console.log('PASS contextual plan read, forged plan refusal, one actual annual transition and durable consequence receipt');
@@ -143,6 +146,20 @@ const legacyNext=ok(await call('play_one_year',{revision:legacy.revision,choice_
 assert.equal(legacyNext.revision,legacy.revision+1);
 assert.equal(legacyNext.card.year,legacy.year+1);
 assert.equal(legacyNext.card.paused.length,legacyRestored.card.paused.length);
-console.log('PASS exact v0.7.0 legacy import and v0.7.1 continuation, paused lives preserved');
+console.log('PASS exact v0.7.0 legacy import and current continuation, paused lives preserved');
+const previous=JSON.parse(fs.readFileSync('tests/legacy-v0.7.1-checkpoint.json','utf8'));
+const previousFile={format:'aetherweave-save',version:1,revision:previous.revision,checkpoint:previous.checkpoint,checkpoint_sha256:previous.checkpoint_sha256};
+const previousRestore=await backupOk(await backup('import',previousFile,'synthetic-v071-upgrade'));
+assert.equal(previousRestore.revision,previous.revision);
+assert.equal((await backupOk(await backup('export',{revision:previous.revision},'synthetic-v071-upgrade'))).checkpoint,previous.checkpoint);
+const priorHistory=ok(await call('year_plan',{},'synthetic-v071-upgrade')).life_path;
+assert.equal(priorHistory.recent.length,0);
+const nextReceipt=ok(await call('play_planned_year',{revision:previous.revision,plan_id:'restore_balance'},'synthetic-v071-upgrade'));
+assert.equal(nextReceipt.revision,previous.revision+1);
+assert.equal(nextReceipt.card.year,previous.year+1);
+assert.equal(ok(await call('year_plan',{},'synthetic-v071-upgrade')).life_path.recent.length,1);
+assert.equal(nextReceipt.card.paused.length,previousRestore.card.paused.length);
+console.log('PASS exact v0.7.1 legacy import, no invented history, one persisted path receipt and paused lives preserved');
+
 
 console.log('NATIVE BRIDGE PASS');}finally{await mf.dispose()}

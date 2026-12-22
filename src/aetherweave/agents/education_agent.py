@@ -68,6 +68,24 @@ _GRADUATION_DESCRIPTION: dict[str, str] = {
 }
 
 
+def education_focus_allowed(world: WorldState, year: int) -> bool:
+    """Only documented adult learning windows, and only a free life."""
+    from aetherweave.simulation.life_context import derive_life_context
+    prot = world.protagonist()
+    age = year - prot.birth_year
+    if derive_life_context(world).status not in {"free", "unemployed"}:
+        return False
+    ed = prot.education_record
+    if 18 <= age < 22:
+        return True
+    if 22 <= age < 26:
+        return (_degree_rank(ed.highest_degree) >= _DEGREE_RANK[_DEGREE_BACHELOR]
+                or (age == 22 and (ed.college_years == 4 or
+                    (ed.college_years is None and ed.years_attended >= 17))
+                    and ed.college_enrolled is not False))
+    return False
+
+
 class EducationAgent(AgentBase):
     """Owns education decisions, persisted directly in EducationRecord."""
 
@@ -100,11 +118,19 @@ class EducationAgent(AgentBase):
             if ev is not None:
                 events.append(ev)
 
-        # Phase 3: college window, ages 18..21. Open iff trait OR dice.
+        # Explicit annual plans, if eligible, override enrollment for
+        # that window; missing attendance can never manufacture a degree.
+        focus = getattr(world, "_annual_focus", "")
+        explicit = focus in {"education_study", "education_work"} and education_focus_allowed(world, year)
+        # Phase 3: college window, ages 18..21. Open iff choice, trait OR dice.
         if _SECONDARY_END <= age < _COLLEGE_END:
+            if explicit:
+                ed.college_enrolled = focus == "education_study"
             if self._wants_college(prot, rng):
                 _attend_year(prot)
                 ed.college_years = min(4, ed.college_years + 1)
+                if explicit and focus == "education_study":
+                    world._adult_study_attended = True
 
         # Phase 4: college graduation at age 22.
         if age == _COLLEGE_END and ed.college_years == 4 and ed.college_enrolled is not False:
@@ -115,12 +141,18 @@ class EducationAgent(AgentBase):
         # Phase 5: grad window, ages 22..25. Gated on prior college AND
         # conscientiousness — the bar is higher than for undergrad.
         if _COLLEGE_END <= age < _GRAD_END:
+            if explicit and _degree_rank(ed.highest_degree) >= _DEGREE_RANK[_DEGREE_BACHELOR]:
+                ed.graduate_enrolled = focus == "education_study"
             if self._wants_grad(prot, rng):
                 _attend_year(prot)
                 ed.graduate_years = min(4, ed.graduate_years + 1)
+                if explicit and focus == "education_study":
+                    world._adult_study_attended = True
 
         # Phase 6: grad graduation at age 26.
-        if age == _GRAD_END and ed.graduate_years == 4 and ed.graduate_enrolled is not False:
+        if (age == _GRAD_END and ed.graduate_years == 4
+                and ed.graduate_enrolled is not False
+                and _degree_rank(ed.highest_degree) >= _DEGREE_RANK[_DEGREE_BACHELOR]):
             ev = _record_degree(prot, year, _DEGREE_GRADUATE)
             if ev is not None:
                 events.append(ev)
@@ -152,11 +184,16 @@ class EducationAgent(AgentBase):
         opportunity cost is higher and we keep the gate clean.
         """
         ed = prot.education_record
+        finished_college = _degree_rank(prot.education_record.highest_degree) >= _DEGREE_RANK[_DEGREE_BACHELOR]
+        if not finished_college:
+            # A legacy or malformed positive enrollment cannot bypass the
+            # actual prerequisite. Preserve prior records, not false credit.
+            ed.graduate_enrolled = False
+            return False
         cached = ed.graduate_enrolled
         if cached is not None:
             return cached
-        finished_college = _degree_rank(prot.education_record.highest_degree) >= _DEGREE_RANK[_DEGREE_BACHELOR]
-        if finished_college and (ed.graduate_years > 0 or prot.traits.conscientiousness > 0.0):
+        if (ed.graduate_years > 0 or prot.traits.conscientiousness > 0.0):
             decision = True
         else:
             decision = False
