@@ -4,6 +4,16 @@
 
 The underlying Python simulation has 44 specialist agents, a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices; it cannot invent events, overwrite state or decide that time passed independently of a committed turn.
 
+## v0.10.0 — Dot-Native Living World
+
+Ask for your next three meaningful choices through the read-only `voice_plan` tool. Discuss an exact plan's costs and the current recorded state of a relevant relationship. A discussion, question, recap, or memory search never commits a decision. Only an expressly selected offered plan with its current revision advances one fictional year; read the committed result before describing what happened.
+
+- `inspect_contact` provides directional attitudes, recorded beliefs, promises and evidence-backed memories, including an exact-year search. Fictional beliefs and template replies are not new events or proof of private motives.
+- `life_recap` is an opt-in, cursor-bound read of meaningful committed events; open promises are listed separately from events that actually happened. No schedules or webhooks are enabled by default.
+- `life_journal` returns bounded, revision-pinned portable JSON pages with actual event indexes, causal references and family context. The browser supports downloading each page. A journal is not a restore archive; use the existing checksummed save export/import for that.
+
+Native Sites and the private stdio playtest expose the same projections from the original Python engine. See [Dot platform research and implementation contract](reports/dot_native_research_v0.10.0.md) and [Native Sites setup](integrations/sites/native/README.md). Actual voice behavior through all ChatGPT clients, installation by another account, and real-player retention require separate evidence; the transport tests do not establish those. See [v0.10.0 qualification evidence](reports/dot_native_qualification_v0.10.0.md).
+
 ## v0.9.0 — Worlds Worth Returning To
 
 A guided first session presents up to three actual offered plans, with reasons and tradeoffs; experienced players can expand to every eligible option. Reading the guide does not advance the game. Returning players can review their last measured choice and follow a recorded relationship lead when one exists. Earlier unmeasured years are not invented. Pending or ended lives cannot advance through the guide.

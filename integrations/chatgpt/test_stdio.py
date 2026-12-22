@@ -25,7 +25,7 @@ async def smoke() -> None:
 
             tools = {tool.name: tool for tool in (await session.list_tools()).tools}
             assert set(tools) == {"show_life_card", "start_life", "play_one_year", "continue_as_heir", "choose_legacy",
-                                  "new_life", "resume_life", "recap_life", "answer_family_offer", "read_life_history", "relationship_contacts", "relationship_scene", "relationship_interact", "family_tree", "world_updates", "year_plan", "play_planned_year"}
+                                  "new_life", "resume_life", "recap_life", "answer_family_offer", "read_life_history", "relationship_contacts", "relationship_scene", "relationship_interact", "family_tree", "world_updates", "year_plan", "play_planned_year", "voice_plan", "inspect_contact", "life_recap", "life_journal"}
             uri = tools["show_life_card"].meta["ui"]["resourceUri"]
             content = (await session.read_resource(uri)).contents[0]
             assert content.mimeType == "text/html;profile=mcp-app"
@@ -39,6 +39,16 @@ async def smoke() -> None:
             assert guided["guide"]["phase"] == "first_year"
             assert 1 <= len(guided["guide"]["recommended_choice_ids"]) <= 3
             assert set(guided["guide"]["recommended_choice_ids"]) <= {c["id"] for c in guided["choices"]}
+            voice = await call("voice_plan")
+            assert voice["revision"] == state["revision"] and voice["read_only"]
+            assert [c["id"] for c in voice["choices"]] == guided["guide"]["recommended_choice_ids"]
+            assert (await call("voice_plan", plan_id=voice["choices"][0]["id"]))["selected"]["id"] == voice["choices"][0]["id"]
+            assert (await call("life_recap", opt_in=False))["status"] == "opt_in_required"
+            assert (await call("life_recap", opt_in=True))["revision"] == state["revision"]
+            assert (await call("life_journal", limit=1))["format"] == "aetherweave-life-journal-v1"
+            contact = (await call("relationship_contacts"))["contacts"][0]
+            assert (await call("inspect_contact", target_id=contact["id"]))["read_only"]
+            assert tools["play_planned_year"].annotations.destructiveHint is True
             assert await call("show_life_card") == state
             bad = await session.call_tool("play_one_year", {
                 "revision": state["revision"], "choice_id": "invent-child",
@@ -95,7 +105,7 @@ async def smoke() -> None:
             back = await call("year_plan")
             assert back["guide"]["phase"] == "returning"
             assert back["guide"]["recent_evidence"] == committed["plan_receipt"]["path_evidence"]
-            print(f"PASS: 17 MCP tools, {years} years, handoff to {heir['name']}, "
+            print(f"PASS: 21 MCP tools, {years} years, handoff to {heir['name']}, "
                   "share decision and rejected duplicate; heir continued another year.")
 
 

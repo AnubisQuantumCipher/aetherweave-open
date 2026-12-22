@@ -94,7 +94,18 @@ def validate_portable(checkpoint, revision):
     finally:
         api.current.reset(token)
 
-def inspect(checkpoint, target=None, topic="", operation="contacts", after=-1):
+def inspect(checkpoint, target=None, topic="", operation="contacts", after=-1, args=None):
+    if operation in {"voice_plan","inspect_contact","life_recap","life_journal"}:
+        if checkpoint is None:
+            if operation=="inspect_contact": raise ValueError("Start a life first")
+            return {"stage":"start","revision":0,"events":[],"choices":[]}
+        old=json.loads(checkpoint)
+        state=Session.model_validate_json(old["active"])
+        token=api.current.set(state)
+        try:
+            fn=validate_call(getattr(api,operation),config={"strict":True})
+            return fn(**(args or {}))
+        finally: api.current.reset(token)
     if checkpoint is None:
         return ({"stage":"start","revision":0,"choices":[]} if operation=="plan" else {"revision":0,"nodes":[],"edges":[]} if operation=="family" else {"revision":0,"cursor":-1,"events":[],"has_more":False} if operation=="updates" else {"revision":0,"contacts":[]} if target is None else {"error":"Start a life first"})
     old=json.loads(checkpoint)

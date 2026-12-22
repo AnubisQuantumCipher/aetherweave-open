@@ -13,22 +13,22 @@ const job = {type:"string",pattern:"^[0-9a-f]{64}$"};
 const schema = (properties={},required=[])=>({type:"object",properties,required,additionalProperties:false});
 const tools = [
  {name:"show_life_card",description:"Read the current committed life and pending turn; never advances the game.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
- {name:"start_life",description:"On explicit player request, start a new seed if no life exists. The hosted engine commits the result; if pending, wait for the trusted runner.",inputSchema:schema({seed},["seed"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
- {name:"play_one_year",description:"On explicit player choice, execute one year against the current revision. Read the committed result; a pending result is not a completed turn.",inputSchema:schema({revision:rev,choice_id:text},["revision","choice_id"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
+ {name:"start_life",description:"On explicit player request, start a new seed if no life exists. The hosted engine commits the result; if pending, use only the existing retry path.",inputSchema:schema({seed},["seed"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
+ {name:"play_one_year",description:"Only after explicit player selection, execute one year against the current revision. A pending result is not a completed turn.",inputSchema:schema({revision:rev,choice_id:text},["revision","choice_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}},
  {name:"new_life",description:"On explicit player request queue pausing the current life and creating another.",inputSchema:schema({revision:rev,seed},["revision"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
  {name:"resume_life",description:"On explicit player request queue resuming a paused life.",inputSchema:schema({revision:rev,slot:rev},["revision","slot"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
- {name:"continue_as_heir",description:"On explicit player request queue continuing as a selected heir.",inputSchema:schema({revision:rev,heir_id:text},["revision","heir_id"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
- {name:"choose_legacy",description:"On explicit player request queue inheritance decision.",inputSchema:schema({revision:rev,choice_id:text},["revision","choice_id"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
- {name:"answer_family_offer",description:"On explicit player request queue a family offer answer.",inputSchema:schema({revision:rev,choice_id:text},["revision","choice_id"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
+ {name:"continue_as_heir",description:"On explicit player request queue continuing as a selected heir.",inputSchema:schema({revision:rev,heir_id:text},["revision","heir_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}},
+ {name:"choose_legacy",description:"On explicit player request queue inheritance decision.",inputSchema:schema({revision:rev,choice_id:text},["revision","choice_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}},
+ {name:"answer_family_offer",description:"On explicit player request queue a family offer answer.",inputSchema:schema({revision:rev,choice_id:text},["revision","choice_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}},
  {name:"poll_turn",description:"Read the actual status of a queued turn; pending means not yet simulated.",inputSchema:schema({job_id:job},["job_id"]),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
 ];
-tools.push({name:"retry_pending",description:"Retry only the current pending job after an explicit player request. Cannot create an additional action.",inputSchema:schema({job_id:job},["job_id"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}});
+tools.push({name:"retry_pending",description:"Retry only the current pending job after an explicit player request. Cannot create an additional action.",inputSchema:schema({job_id:job},["job_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
 tools.push({name:"recap_life",description:"Read the committed fictional life and available choices, without advancing time.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
  {name:"read_life_history",description:"Read up to six recorded fictional events from the latest committed year history; does not advance the game. No recorded event is not evidence one occurred.",inputSchema:schema({year:{type:"integer",minimum:0,maximum:9999},person:{type:"string",maxLength:80}}),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}});
 tools.push(
  {name:"relationship_contacts",description:"List known fictional contacts; no state change.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
  {name:"relationship_scene",description:"Read a fictional contact's grounded reply, recorded shared events, personality, beliefs and currently available choices; never invent events or advance time.",inputSchema:schema({target_id:text,topic:{type:"string",maxLength:200}},["target_id"]),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
- {name:"relationship_interact",description:"Commit exactly one explicitly selected offered relationship action with current revision and evidence ID. This changes fictional relationship state but does not advance a year.",inputSchema:schema({revision:rev,target_id:text,action:text,evidence:{type:["integer","null"],minimum:0,maximum:20000}},["revision","target_id","action","evidence"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}}
+ {name:"relationship_interact",description:"Commit exactly one explicitly selected offered relationship action with current revision and evidence ID. This changes fictional relationship state but does not advance a year.",inputSchema:schema({revision:rev,target_id:text,action:text,evidence:{type:["integer","null"],minimum:0,maximum:20000}},["revision","target_id","action","evidence"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}}
 );
 tools.push(
  {name:"family_tree",description:"Read the actual bounded family tree for the current fictional world without changing it.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
@@ -39,7 +39,16 @@ for (const tool of tools)if(["show_life_card","family_tree","relationship_contac
  tool._meta={ui:{resourceUri:uiURI},"openai/ui":{entrypoints:tool.name==="show_life_card"?[{type:"global"},{type:"thread"}]:[]}};
 tools.push(
  {name:"year_plan",description:"Offer grounded plans for this fictional character for one year; read-only.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
- {name:"play_planned_year",description:"Execute one explicitly selected offered plan, one year only, with the current revision.",inputSchema:schema({revision:rev,plan_id:{type:"string",minLength:1,maxLength:80}},["revision","plan_id"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}}
+ {name:"play_planned_year",description:"Commit one explicitly selected offered plan after the player confirms, one year only, with the current revision. Never infer selection from a question.",inputSchema:schema({revision:rev,plan_id:{type:"string",minLength:1,maxLength:80}},["revision","plan_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}}
+);
+const conversationTools = new Set(["voice_plan","inspect_contact","life_recap","life_journal"]);
+const readHints = {readOnlyHint:true,destructiveHint:false,openWorldHint:false};
+const cursorSchema = {type:"string",maxLength:100};
+tools.push(
+ {name:"voice_plan",description:"Read a voice-friendly shortlist of actual plans, or inspect one exact offered plan and optional contact context. Do not commit or predict outcomes.",inputSchema:schema({plan_id:{type:"string",maxLength:80},target_id:{type:"string",maxLength:200}}),annotations:readHints},
+ {name:"inspect_contact",description:"Read a fictional contact's recorded beliefs, memories and commitments; optionally filter memory evidence by exact year. No mutation.",inputSchema:schema({target_id:text,topic:{type:"string",maxLength:200},memory_year:{type:"integer",minimum:1800,maximum:5000}},["target_id"]),annotations:readHints},
+ {name:"life_recap",description:"Read cursor-bound committed fictional updates only after the player opts in. No automatic time advance or schedule.",inputSchema:schema({opt_in:{type:"boolean"},cursor:cursorSchema},["opt_in"]),annotations:readHints},
+ {name:"life_journal",description:"Read one bounded portable journal page of real recorded fictional events and causal evidence. Use cursor only on the same revision.",inputSchema:schema({cursor:cursorSchema,limit:{type:"integer",minimum:1,maximum:12}}),annotations:readHints}
 );
 const actionNames = new Set([...tools.slice(1,8).map(x=>x.name),"relationship_interact","play_planned_year"]);
 const enc = new TextEncoder();
@@ -130,6 +139,20 @@ async function runQueued(db,owner,id,queued){
 }
 async function callTool(db,owner,name,a){
  requireTrue(obj(a),"Arguments must be an object");
+ if(conversationTools.has(name)){
+  const bounded=(v,n)=>typeof v==="string"&&v.length<=n;
+  if(name==="voice_plan")requireTrue(keys(a,["plan_id","target_id"],[])&&(a.plan_id===undefined||bounded(a.plan_id,80))&&(a.target_id===undefined||bounded(a.target_id,200)),"Invalid voice plan query");
+  if(name==="inspect_contact")requireTrue(keys(a,["target_id","topic","memory_year"],["target_id"])&&validText(a.target_id)&&(a.topic===undefined||bounded(a.topic,200))&&(a.memory_year===undefined||int(a.memory_year,1800,5000)),"Invalid contact query");
+  if(name==="life_recap")requireTrue(keys(a,["cursor","opt_in"],["opt_in"])&&typeof a.opt_in==="boolean"&&(a.cursor===undefined||bounded(a.cursor,100)),"Invalid recap query");
+  if(name==="life_journal")requireTrue(keys(a,["cursor","limit"],[])&&(a.cursor===undefined||bounded(a.cursor,100))&&(a.limit===undefined||int(a.limit,1,12)),"Invalid journal query");
+  const state=await getState(db,owner);
+  if(!state){if(name==="inspect_contact")throw Error("Start a life first");return {stage:"start",revision:0,events:[],choices:[]};}
+  await admitPlayer(db,owner);await allowPilotRequest(db,owner);
+  const j=await pending(db,owner);
+  // Pending work must never be translated into another offered action.
+  if(j&&["voice_plan","inspect_contact"].includes(name))return {stage:"pending",revision:state.revision,choices:[],pending:publicJob(j),notice:"Read the committed life or retry the pending decision; no new choice is available."};
+  return inspectNative(state.checkpoint,null,"",name,-1,a);
+ }
  // Pilot bounds cover all actual engine execution and heavy model reads.
  // A signed-in visitor merely reading an empty card doesn't reserve a seat.
  if(actionNames.has(name)||name==="retry_pending"||["relationship_contacts","relationship_scene","family_tree","world_updates","year_plan"].includes(name)){

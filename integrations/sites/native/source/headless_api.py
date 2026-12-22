@@ -8,6 +8,8 @@ from aetherweave.simulation.actions import CUSTOM_SENTINEL, derive_options
 from aetherweave.simulation.engine import create_initial_world, default_director
 from aetherweave.simulation import living_relationships as relationships
 from aetherweave.simulation import year_plan as planning
+from aetherweave.simulation import conversational as conversation
+from aetherweave.simulation import life_journal as journal
 from continuity import MAX_PAUSED, Life, Session, SessionStore, advance_favor, offer_card, resolve_favor, schedule_favor
 from legacy import eligible_heirs, open_legacy, resolve_legacy
 Revision = Annotated[int, Field(strict=True, ge=1, le=1000)]
@@ -242,3 +244,38 @@ def play_planned_year(revision: Revision, plan_id: Annotated[str, Field(max_leng
         if state.favor is not None and state.favor.offered:
             state.story += " A sibling remembers your help and has made an offer."
         return {**_card(state), "plan_receipt": receipt}
+
+def _conversation_blocked(state: Session) -> bool:
+    return state.revision >= 1000 or state.legacy is not None or (state.favor is not None and state.favor.offered)
+
+def voice_plan(plan_id: Annotated[str, Field(max_length=80)] = "", target_id: Annotated[str, Field(max_length=200)] = "") -> dict[str, Any]:
+    """Read up to three eligible fictional plans or inspect one exact plan. Discuss actual tradeoffs; never estimate a specific future outcome. Ask the player to explicitly choose before committing a year."""
+    with _session() as state:
+        if state.world is None:
+            return {"stage":"start","revision":0,"choices":[]}
+        return conversation.voice_plan(state.world,state.revision,plan_id,target_id,blocked=_conversation_blocked(state))
+
+
+def inspect_contact(target_id: Annotated[str, Field(min_length=1,max_length=200)], topic: Annotated[str, Field(max_length=200)] = "", memory_year: Annotated[int, Field(strict=True,ge=1800,le=5000)] | None = None) -> dict[str, Any]:
+    """Inspect recorded fictional relationship history, beliefs and commitments. Use exact contact ID; a memory query never changes the world."""
+    with _session() as state:
+        if state.world is None:
+            raise ValueError("Start a fictional life first.")
+        return conversation.contact_brief(state.world,state.revision,target_id,topic,memory_year,blocked=_conversation_blocked(state))
+
+
+def life_recap(opt_in: Annotated[bool, Field(strict=True)] = False, cursor: Annotated[str, Field(max_length=100)] | None = None) -> dict[str, Any]:
+    """Read committed fictional updates only after player opts in; never schedule, advance time, or invent events. Keep the returned cursor for the same life."""
+    with _session() as state:
+        if state.world is None:
+            return {"stage":"start","revision":0,"events":[]}
+        return journal.life_recap(state.world,state.revision,cursor,opt_in)
+
+
+def life_journal(cursor: Annotated[str, Field(max_length=100)] | None = None, limit: Annotated[int, Field(strict=True,ge=1,le=12)] = 12) -> dict[str, Any]:
+    """Read a bounded portable journal page of recorded fictional events, with evidence and continuity across generations. Never advances time or exports private account data."""
+    with _session() as state:
+        if state.world is None:
+            return {"stage":"start","revision":0,"events":[]}
+        return journal.life_journal(state.world,state.revision,cursor,limit)
+

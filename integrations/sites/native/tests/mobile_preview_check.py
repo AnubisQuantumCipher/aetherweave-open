@@ -4,7 +4,7 @@ node tests/mobile-preview.mjs --synthetic-test-only. Requires Playwright
 and a compatible locally installed headless Chromium. No live Site access.
 """
 from playwright.sync_api import sync_playwright, expect
-import time, os
+import time, os, json
 
 def main():
     with sync_playwright() as p:
@@ -61,6 +61,27 @@ def main():
         if expand.is_visible():
             expand.tap()
             assert page.locator(".plan-choice").count()>3 and len(req)==count
+        # The actual native Worker serves both read-only views and exportable
+        # journal pages; no click on these controls may commit a year.
+        page.locator("#journal").tap()
+        expect(page.locator("#name")).to_have_text("Life journal · revision 2")
+        expect(page.locator("#story")).to_contain_text("[#")
+        with page.expect_download() as download_event:
+            page.get_by_role("button",name="Download this journal page").tap()
+        download=download_event.value
+        assert download.suggested_filename.startswith("aetherweave-journal-r2-")
+        with open(download.path(),encoding="utf-8") as f:
+            journal=json.load(f)
+        assert journal["revision"]==2 and journal["format"]=="aetherweave-life-journal-v1"
+        assert journal["events"] and all("event_index" in e for e in journal["events"])
+        page.locator("#recap").tap()
+        expect(page.locator("#name")).to_have_text("Life briefing · revision 2")
+        expect(page.locator("#save-note")).to_contain_text("Saved revision 2")
+        assert req[-1]=={"name":"life_recap","args":{"opt_in":True}}
+        page.locator("#refresh").tap()
+        expect(page.locator("#name")).to_have_text(card)
+        expect(page.locator("#save-note")).to_contain_text("Saved revision 2")
+        print("REAL BROWSER JOURNAL PASS: exact revision, JSON evidence page download, opt-in briefing; no advancement.",flush=True)
         for width in (320, 768):
             page.set_viewport_size({"width":width,"height":844})
             fit()

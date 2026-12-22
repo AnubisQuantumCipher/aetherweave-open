@@ -1,0 +1,182 @@
+"""Read-only portable fictional journal and explicitly requested recap.
+
+Cursors are consistency checks, not signatures or authorization. The transport
+must resolve the authenticated player's committed world before calling these
+functions. Nothing in this module schedules work or changes a save.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from typing import Any
+
+from aetherweave.models import WorldState
+from aetherweave.models.family import FamilyTree
+from aetherweave.simulation import living_relationships
+
+MAX_EVENTS = living_relationships.MAX_EVENTS
+MAX_PAGE = 20
+MAX_CHARACTERS = 4096
+MAX_EDGES = 100_000
+_CURSOR = re.compile(r"(recap|journal):([1-9][0-9]{0,3}):(-1|[0-9]{1,5}):([0-9a-f]{64})")
+
+
+def _validate(world: WorldState, revision: int) -> None:
+    if type(revision) is not int or not 1 <= revision <= 1000:
+        raise ValueError("Invalid committed revision.")
+    if (len(world.event_log) > MAX_EVENTS or len(world.characters) > MAX_CHARACTERS
+            or len(world.graph.edges) > MAX_EDGES):
+        raise ValueError("Journal evidence capacity exceeded.")
+    if any(e.year > world.current_year for e in world.event_log):
+        raise ValueError("Future-dated event cannot be treated as committed history.")
+
+
+def _fingerprint(world: WorldState, end: int) -> str:
+    # Stable across save/restart, but sensitive to changes in consumed history.
+    h = hashlib.sha256()
+    identity = [world.seed, world.protagonist_id,
+                world.protagonist().birth_year]
+    h.update(json.dumps(identity, ensure_ascii=True).encode())
+    for event in world.event_log[:end + 1]:
+        h.update(b"\n")
+        h.update(json.dumps(json.loads(event.model_dump_json()), sort_keys=True,
+                            separators=(",", ":"), ensure_ascii=True).encode())
+    return h.hexdigest()
+
+
+def _snapshot(world: WorldState) -> str:
+    # Journal pages must all describe the exact same committed world.
+    data = json.loads(world.model_dump_json())
+    return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":"),
+                                    ensure_ascii=True).encode()).hexdigest()
+
+
+def _cursor(world: WorldState, revision: int, mode: str, after: int) -> str:
+    digest = _snapshot(world) if mode == "journal" else _fingerprint(world, after)
+    return f"{mode}:{revision}:{after}:{digest}"
+
+
+def _position(world: WorldState, revision: int, mode: str, cursor: str | None) -> int:
+    if cursor is None:
+        return -1
+    if type(cursor) is not str or len(cursor) > 100:
+        raise ValueError("Invalid journal cursor; refresh the active life.")
+    match = _CURSOR.fullmatch(cursor)
+    if match is None:
+        raise ValueError("Invalid journal cursor; refresh the active life.")
+    kind, old_revision, old_after, digest = match.groups()
+    previous, after = int(old_revision), int(old_after)
+    if (kind != mode or previous > revision or not -1 <= after < len(world.event_log)
+            or (mode == "journal" and previous != revision)):
+        raise ValueError("Cursor is stale or belongs to another view; refresh the active life.")
+    expected = _snapshot(world) if mode == "journal" else _fingerprint(world, after)
+    if digest != expected:
+        raise ValueError("Cursor does not match this life's recorded history.")
+    return after
+
+
+def _identity(world: WorldState, revision: int) -> dict[str, Any]:
+    p = world.protagonist()
+    return {"fictional": True, "revision": revision, "year": world.current_year,
+            "protagonist_id": p.id, "name": p.name[:120],
+            "age": (p.death_year if p.death_year is not None else world.current_year) - p.birth_year,
+            "time_resolution": "year"}
+
+
+def _commitments(world: WorldState) -> list[dict[str, Any]]:
+    # Use the same resolution logic as the authoritative relationship domain.
+    pending = living_relationships._pending(world)
+    result = []
+    for index, event in pending.items():
+        if (event.year > world.current_year or len(event.involved) != 2
+                or event.involved[0] != world.protagonist_id):
+            continue
+        other = world.characters.get(event.involved[1])
+        due = event.impacts.get("due_year")
+        if other is None or due is None or not float(due).is_integer():
+            continue
+        result.append({"event_index": index, "recorded_year": event.year,
+                       "contact_id": other.id, "contact_name": other.name[:120],
+                       "due_year": int(due), "status": "recorded_open_commitment"})
+        if len(result) == living_relationships.MAX_PENDING:
+            break
+    return result
+
+
+def life_recap(world: WorldState, revision: int, cursor: str | None = None,
+               opt_in: bool = False) -> dict[str, Any]:
+    """Report meaningful committed events and upcoming promises, never age.
+
+    Only an explicit opt-in read reports content. Retain the returned cursor
+    to poll for new records; on a generation switch, refresh intentionally.
+    """
+    _validate(world, revision)
+    if opt_in is not True:
+        return {"status": "opt_in_required", "fictional": True,
+                "events": [], "upcoming_commitments": [], "next_cursor": None}
+    after = _position(world, revision, "recap", cursor)
+    page = living_relationships.world_updates(world, after)
+    commitments = _commitments(world)
+    return {**_identity(world, revision), "status": "ok",
+            "events": page["events"], "upcoming_commitments": commitments,
+            "has_more": page["has_more"],
+            "next_cursor": _cursor(world, revision, "recap", page["cursor"]),
+            "new_events": bool(page["events"]),
+            "note": "Recorded fictional events only. Open commitments are not future events. Reading never advances time."}
+
+
+def life_journal(world: WorldState, revision: int, cursor: str | None = None,
+                 limit: int = 12) -> dict[str, Any]:
+    """Export a page of recorded history at a pinned committed revision.
+
+    Includes previous generations' committed event records, not raw save data,
+    private account metadata, raw secret/hook ledgers or inferred memories.
+    """
+    _validate(world, revision)
+    if type(limit) is not int or not 1 <= limit <= MAX_PAGE:
+        raise ValueError("Journal page size must be between 1 and 20.")
+    after = _position(world, revision, "journal", cursor)
+    entries = []
+    has_more = False
+    for index in range(after + 1, len(world.event_log)):
+        event = world.event_log[index]
+        if event.year > world.current_year:
+            continue
+        if len(entries) == limit:
+            has_more = True
+            break
+        cause_id = event.cause_id
+        cause = None
+        if cause_id is not None and 0 <= cause_id < index:
+            source = world.event_log[cause_id]
+            if source.year <= event.year:
+                cause = {"event_index": cause_id, "year": source.year,
+                         "title": source.title[:120]}
+        actor = event.actor_id if event.actor_id in world.characters else None
+        participants = list(dict.fromkeys(pid for pid in event.involved if pid in world.characters))
+        entries.append({"event_index": index, "year": event.year,
+                        "title": event.title[:120], "description": event.description[:500],
+                        "origin": event.origin[:120], "category": event.category,
+                        "actor_id": actor, "recorded_participant_ids": participants[:20],
+                        "participants_truncated": len(participants) > 20,
+                        "scope": ("player_involved" if world.protagonist_id in participants
+                                  or actor == world.protagonist_id else "world_history"),
+                        "cause": cause})
+    tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
+    ancestors = tree.lineage_of(world.protagonist_id)
+    descendants = tree.descendants_of(world.protagonist_id)
+
+    def people(ids: list[str]) -> list[dict[str, Any]]:
+        return [{"id": cid, "name": world.characters[cid].name[:120],
+                 "birth_year": world.characters[cid].birth_year,
+                 "death_year": world.characters[cid].death_year}
+                for cid in ids[:24] if cid in world.characters]
+
+    next_after = entries[-1]["event_index"] if entries else after
+    return {**_identity(world, revision), "format": "aetherweave-life-journal-v1",
+            "events": entries, "has_more": has_more,
+            "next_cursor": _cursor(world, revision, "journal", next_after) if has_more else None,
+            "family": {"ancestors": people(ancestors), "descendants": people(descendants),
+                       "truncated": len(ancestors) > 24 or len(descendants) > 24},
+            "note": "Fictional recorded history, not a restore archive or authenticated document. World history does not establish that the protagonist participated."}

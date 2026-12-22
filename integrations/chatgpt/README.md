@@ -29,3 +29,14 @@ Call `relationship_contacts` to choose a known character, then `relationship_sce
 `year_plan` reads grounded context and offered plans without advancing time. `play_planned_year` accepts only the current revision and an exact offered plan ID, and advances one year after explicit player authorization. Age and life-context restrictions apply; the yearly outcome is not guaranteed. Save import/export is browser-specific in the native shared runtime.
 
 The guided view recommends up to three eligible plans and exposes the complete offer list. Its recent outcome and memory lead come only from committed world records. Ask for a guide or a relationship memory without advancing time; explicitly select a specific offered plan to commit a year. An uncertain dashboard action requires refreshing the saved world before offering another decision.
+
+
+## Dot-native conversations (v0.10.0)
+
+- Ask “What are my choices this year?” Use `voice_plan` for at most three actual eligible choices. For follow-ups use its exact `plan_id` and optionally a known `target_id`; the result explains constraints and current recorded attitudes, not a guaranteed future reaction.
+- Ask “What does this person remember from 2038?” Use `relationship_contacts` to identify the person, then `inspect_contact` with that contact ID and `memory_year`; omit the year for ranked recent shared records. No evidence means no recorded qualifying event, not proof nothing happened.
+- When the player explicitly chooses a plan, call `play_planned_year` once using its exact current revision and offered plan ID. Do not turn a question into a decision, or describe a pending turn as committed.
+- Ask for a life briefing only on request: `life_recap(opt_in=true)`. Keep the returned `next_cursor` and page through `has_more`; on a life/generation switch refresh intentionally. A recurring Dot recap requires separate user opt-in. It should read committed state, remain quiet if no meaningful new event or changed commitment, and never advance time. No scheduled task is created by the game.
+- Ask for a life journal: `life_journal` returns a bounded JSON page with evidence indexes and family context. Follow `next_cursor` only at the same committed revision. If stale, start a fresh journal. The browser can download each page. This is fictional history, not a complete restore archive or authenticated record. The checksummed portable save remains the transfer/recovery mechanism.
+
+Voice-first means the tool output can be read aloud without a dashboard; transport tests exercise MCP and browser with synthetic worlds. They do not prove every device supports the same tools, actual speech recognition, external account installation, or public retention. See the [official capability research](../../reports/dot_native_research_v0.10.0.md) for the platform boundaries.

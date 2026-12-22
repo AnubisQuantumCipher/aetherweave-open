@@ -1,0 +1,21 @@
+# v0.10.0 — Dot-Native Living World: qualification evidence
+
+Qualification date: December 22, 2026. This is an interoperability playtest candidate, not a claim of universal client compatibility or formal verification.
+
+## Tested
+
+- The exact candidate simulation passed **1,616 local pytest regressions**, including thirteen new conversational and journal tests, with zero failures or skips and one existing Starlette dependency deprecation warning. Pytest exited zero. The tests cover actual recorded relationship memories by year, directional attitudes, eligible plan previews, no mutation from reads, bounded input, source-linked journal pages, opt-in recaps, invalid/stale cursors, and a real generated life through succession.
+- The real Pyodide/Miniflare native Worker preserved all sixteen previous reference checkpoint hashes and cards; existing signed and portable checkpoint, pilot-admission, rate-limit, migration, and guided-flow controls passed.
+- Native MCP and authenticated synthetic browser requests returned identical voice, contact, journal and recap views of the same exact committed revision. Refused an invalid plan, invalid contact, bad cursor, anonymous request, replayed decision and a cursor from an unrelated life. Two explicitly selected annual decisions advanced exactly two fictional years. Read-only actions preserved the exact game checkpoint. Cold first-session API sequence completed in 5,249 ms; Worker restart/read/continue in 4,635 ms in this test environment, not a live-user latency guarantee.
+- Restarting a fresh Worker over the same persisted database and restoring a checksummed portable save into an empty synthetic account returned identical journal and voice-plan results, preserving the original checkpoint. A second independent owner started empty.
+- The private stdio MCP transport exposed all 21 tools and passed a 68-year life, heir handoff, shared inheritance, stale/duplicate refusal, and continued play. Existing legacy, paused-life, continuity and dashboard controls passed.
+- The browser script contract passed explicit journal page download and pagination, opt-in briefing, prior guided selection and cancellation, pending/stale action controls, portable backup and restore. The local standalone wheel installed outside the repository, contained the canonical YAML and CSS, exercised the new projections and real simulation and rendered Textual turn, and resolved all six console entry points; CLI and diagnostic smoke passed. Dependencies were reused from a previously installed local environment; independent clean CI remains a release gate.
+- The native build encountered a cold-read Pyodide static-wrapper failure during journal snapshot serialization. It was corrected by using the engine's existing JSON serialization path and the cold Worker restart/restore sequence then passed without weakening the static module allowlist.
+
+## Evidence limits
+
+A browser launch was attempted with Chromium; the preinstalled binary was unavailable, the Playwright download failed, and a verified Debian Chromium extraction could not launch because the environment denied its socket operation. Actual browser rendering on this candidate and physical phone or voice-client writes are **not qualified**. The browser-script contract and actual native MCP/browser API tests are not substitutes for those tests. No real outside-account installation, player retention, owner-linked visitor scheduling, or MCP Events webhook delivery is claimed.
+
+No private lives or live Site settings were changed during qualification. Recap reads must be opt-in and do not create any scheduled task; the player may separately request a bounded read-only Dot schedule. Journal pages reflect recorded fictional history, not a restore archive or proof of future behavior. The portable checksummed save remains authoritative for recovery. Read-only tool annotations are not authorization; revision, ownership, and game state checks remain enforced server-side.
+
+See [official platform research](dot_native_research_v0.10.0.md), the native Sites deployment guide, and the regression and integration tests in this repository. External publication and live Site deployment are separate approval and verification gates.

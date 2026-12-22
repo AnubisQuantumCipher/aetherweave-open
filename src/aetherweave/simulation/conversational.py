@@ -1,0 +1,165 @@
+"""Bounded spoken views of the authoritative simulation; never commit a turn.
+
+These projections make existing rules easier to discuss. Neither a suggested
+plan nor a contact's old memory is evidence of a future response.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from aetherweave.models import WorldState
+from aetherweave.models.family import FamilyTree
+from aetherweave.simulation import living_relationships, year_plan
+
+MAX_SPOKEN_CHOICES = 3
+MAX_ID = 200
+MAX_EXACT_MEMORIES = 6
+
+
+def _clip(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
+def _validate(revision: int, blocked: bool) -> None:
+    if type(revision) is not int or not 1 <= revision <= 1000 or type(blocked) is not bool:
+        raise ValueError("Read the current saved life first.")
+
+
+def _identifier(value: str, *, optional: bool = False, limit: int = MAX_ID) -> None:
+    if type(value) is not str or len(value) > limit or (not optional and not value):
+        raise ValueError("Choose an identifier from the current saved life.")
+
+
+def _attitudes(world: WorldState, target_id: str) -> dict[str, Any]:
+    actor = world.protagonist_id
+    if target_id == actor or target_id not in world.characters:
+        raise ValueError("Choose an existing contact.")
+    outward = world.graph.get(actor, target_id)
+    inward = world.graph.get(target_id, actor)
+    if outward is None and inward is None:
+        raise ValueError("Choose an existing contact.")
+
+    def recorded(edge: Any) -> dict[str, Any] | None:
+        if edge is None:
+            return None
+        return {"trust": round(edge.trust, 2), "affection": round(edge.affection, 2)}
+
+    return {"contact_id": target_id, "name": _clip(world.characters[target_id].name, 160),
+            "player_toward_contact": recorded(outward),
+            "contact_toward_player": recorded(inward),
+            "scope": "Recorded directional attitudes; null means no recorded edge. "
+                     "An attitude is not a guarantee of future behavior."}
+
+
+def voice_plan(world: WorldState, revision: int, plan_id: str = "",
+               target_id: str = "", blocked: bool = False) -> dict[str, Any]:
+    """Offer at most three actual plans, or explain one exact offered ID.
+
+    A contact supplied for context is never treated as a target of a plan
+    unless the existing offer explicitly identifies that same contact.
+    """
+    _validate(revision, blocked)
+    _identifier(plan_id, optional=True, limit=80)
+    _identifier(target_id, optional=True)
+    p = year_plan.describe(world)
+    choices = [] if blocked or revision >= 1000 else [
+        {**item, "label": _clip(item["label"], 200), "reason": _clip(item["reason"], 500),
+         "tradeoff": _clip(item["tradeoff"], 700)} for item in p["choices"]
+    ]
+    guide = p["guide"]
+    by_id = {choice["id"]: choice for choice in choices}
+    selected = None
+    if plan_id:
+        if plan_id not in by_id:
+            raise ValueError("That plan is not currently available; read the current life.")
+        selected = by_id[plan_id]
+    recommended = [by_id[key] for key in guide["recommended_choice_ids"] if key in by_id]
+    spoken = recommended[:MAX_SPOKEN_CHOICES]
+    context = None
+    if not target_id and selected and selected["target_id"]:
+        target_id = selected["target_id"]
+    if target_id:
+        context = _attitudes(world, target_id)
+        context["plan_targets_contact"] = bool(selected and selected["target_id"] == target_id)
+        context["future_response"] = "Unknown until a year is committed and measured."
+    if selected:
+        summary = f"{selected['label']}. {selected['reason']} {selected['tradeoff']}"
+    elif spoken:
+        summary = " ".join(f"{i}. {c['label']}. {c['tradeoff']}"
+                           for i, c in enumerate(spoken, start=1))
+    else:
+        summary = "There is no available annual plan. Review the current life card first."
+    return {"revision": revision, "year": p["year"], "name": _clip(p["name"], 160),
+            "read_only": True, "spoken_summary": summary, "status": p["status"],
+            "choices": spoken, "total_choices": len(choices), "selected": selected,
+            "contact_context": context,
+            "commit_instruction": "Do not commit from discussion alone. Only after the player "
+                                  "explicitly chooses one plan, call play_planned_year with its "
+                                  "exact ID and this revision. That advances exactly one fictional year.",
+            "uncertainty": p["warning"]}
+
+
+def _year_evidence(world: WorldState, target_id: str, year: int) -> list[dict[str, Any]]:
+    if len(world.event_log) > living_relationships.MAX_EVENTS:
+        raise ValueError("Relationship evidence limit reached; no game change applied.")
+    actor = world.protagonist_id
+    parents = FamilyTree.from_graph(world.graph, character_ids=world.characters).parents.get(actor, set())
+    evidence = []
+    for index in range(len(world.event_log) - 1, -1, -1):
+        event = world.event_log[index]
+        if event.year != year or target_id not in event.involved:
+            continue
+        direct = actor in event.involved
+        if not direct and not parents.intersection(event.involved):
+            continue
+        evidence.append({"event_index": index, "year": year, "title": _clip(event.title, 160),
+                         "description": event.description[:500], "cause_id": event.cause_id,
+                         "scope": "shared_event" if direct else "parent_generation_event"})
+        if len(evidence) == MAX_EXACT_MEMORIES:
+            break
+    return evidence
+
+
+def contact_brief(world: WorldState, revision: int, target_id: str, topic: str = "",
+                  memory_year: int | None = None, blocked: bool = False) -> dict[str, Any]:
+    """Recorded contact facts, beliefs and causal evidence without inferred history."""
+    _validate(revision, blocked)
+    _identifier(target_id)
+    if type(topic) is not str or len(topic) > 200:
+        raise ValueError("Choose a short memory topic.")
+    if memory_year is not None and (type(memory_year) is not int or not 1800 <= memory_year <= min(world.current_year, 5000)):
+        raise ValueError("Choose a recorded year, not a future year.")
+    view = living_relationships.scene(world, target_id, topic if memory_year is None else "")
+    attitudes = _attitudes(world, target_id)
+    if blocked or revision >= 1000:
+        view["choices"] = []
+    evidence = view["memories"] if memory_year is None else _year_evidence(world, target_id, memory_year)
+    evidence = [{**record, "title": _clip(record["title"], 160)} for record in evidence]
+    for record in evidence:
+        event = world.event_log[record["event_index"]]
+        record["origin"] = _clip(event.origin, 120)
+    view["name"] = _clip(view["name"], 160)
+    view["reply"] = _clip(view["reply"], 800)
+    view["belief_about_player"] = {k: v for k, v in view["belief_about_player"].items()
+                                   if k in ("warmth", "reliability", "standing", "danger")}
+    inward = attitudes["contact_toward_player"]
+    if inward is None:
+        view["trust"] = None
+        view["affection"] = None
+    score = (f"Recorded trust is {inward['trust']:g}, affection {inward['affection']:g}."
+             if inward else "There is no recorded attitude from this person toward you.")
+    if memory_year is None:
+        memory_note = "Recent ranked shared or parent-generation records are shown."
+    elif evidence:
+        memory_note = f"Up to {MAX_EXACT_MEMORIES} recent shared or parent-generation records from {memory_year} are shown; exact year takes priority over topic."
+    else:
+        memory_note = f"No qualifying shared or parent-generation event is recorded for {memory_year}."
+    return {**view, "revision": revision, "read_only": True, "attitudes": attitudes,
+            "memories": evidence, "requested_memory_year": memory_year,
+            "memory_note": memory_note,
+            "spoken_summary": f"{view['name']}. {score} {view['reflection']['summary']} {memory_note}",
+            "certainty": "Memories show recorded participation, not private thoughts or unrecorded motives. "
+                         "Beliefs are fictional recorded impressions, not verified historical facts. "
+                         "Any reply is a simulated template, not new evidence.",
+            "commit_instruction": "Only on explicit player selection, commit an offered relationship action "
+                                  "using its exact revision, contact, action and evidence. This does not advance time."}

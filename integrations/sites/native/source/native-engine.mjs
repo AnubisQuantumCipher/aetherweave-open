@@ -21,8 +21,8 @@ export async function executeNative(job){
  }finally{py.globals.delete('_aether_job_json');}
 }
 
-export async function inspectNative(checkpoint,target=null,topic="",operation="contacts",after=-1) {
- const encoded=JSON.stringify([checkpoint,target,topic,operation,after]);
+export async function inspectNative(checkpoint,target=null,topic="",operation="contacts",after=-1,args=null) {
+ const encoded=JSON.stringify([checkpoint,target,topic,operation,after,args]);
  if(new TextEncoder().encode(encoded).length>1500000)throw new Error("Native read input exceeds the boundary");
  boot??=init();const py=await boot;
  py.globals.set("_aether_social_json",encoded);

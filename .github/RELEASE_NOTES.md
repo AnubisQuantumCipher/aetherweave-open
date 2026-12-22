@@ -1,5 +1,7 @@
-# AetherWeave v0.9.0 — Worlds Worth Returning To
+# AetherWeave v0.10.0 — Dot-Native Living World
 
-Guided first and returning sessions, a bounded subset of real offered plans, readable recorded outcomes and source-linked relationship memory. The complete eligible plan list remains accessible. A new native restart test verifies two explicit years across a fresh Worker process with a durable synthetic D1 save. Legacy saves are read without inventing measurements.
+Voice-friendly actual eligible plans, exact-year relationship inspection, opt-in cursor-bound briefings and a portable fictional life journal. All new projections are read-only; only an explicitly selected, revision-checked game decision can commit. Browser players can review and download individual journal pages. Existing portable saves remain separate.
 
-See [the milestone evidence report](../reports/guided_first_session_v0.9.0.md). This is an interoperability playtest: real second-account access, physical-device and real-player usability and public adoption remain separate unverified gates. No automatic aging or public access changes.
+Local qualification: 1,616 regressions passed, all sixteen prior native checkpoint hashes matched, and actual native restart/restore plus the 21-tool local MCP lifecycle passed. See [qualification evidence](../reports/dot_native_qualification_v0.10.0.md).
+
+See [Dot platform research](../reports/dot_native_research_v0.10.0.md) and [native setup](../integrations/sites/native/README.md). This remains an interoperability playtest; actual second-account installation, physical-device voice usability and adoption are not qualified. No automatic aging, webhook delivery, or access-policy changes.

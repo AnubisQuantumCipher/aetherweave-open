@@ -41,6 +41,11 @@ from aetherweave.simulation.year_plan import describe
 assert describe(create_initial_world(42))["guide"]["phase"] == "first_year"
 world = create_initial_world(42)
 before = world.current_year
+from aetherweave.simulation.conversational import voice_plan, contact_brief
+from aetherweave.simulation.life_journal import life_recap, life_journal
+assert voice_plan(world,1)["choices"]
+assert life_recap(world,1,opt_in=False)["status"] == "opt_in_required"
+assert life_journal(world,1)["format"] == "aetherweave-life-journal-v1"
 default_director(world).run_year()
 assert world.current_year == before + 1
 
