@@ -168,6 +168,8 @@ class SkillLadderAgent(AgentBase):
         self._catalog_path = catalog_path
         self._catalog: tuple[SkillCatalogEntry, ...] = load_skills_catalog(catalog_path)
         self._entries_by_id: dict[str, SkillCatalogEntry] = {e.id: e for e in self._catalog}
+        # Set only on the fresh Director for an explicitly selected one-year plan.
+        self.practice_focus: tuple[str, float] | None = None
 
     def tick(self, world: WorldState, year: int, rng_factory: RngFactory) -> list[Event]:
         rng = rng_factory("skill_ladder")
@@ -189,6 +191,8 @@ class SkillLadderAgent(AgentBase):
         for skill_id, progress in prot.skills_ladder.items():
             prior_level = progress.level
             intensity = _hobby_intensity(prot, skill_id)
+            if self.practice_focus is not None and skill_id == self.practice_focus[0]:
+                intensity += max(0.0, min(0.75, self.practice_focus[1]))
             progress.level = tick_skill_exponential(
                 progress.level,
                 ceiling=progress.ceiling,
@@ -202,6 +206,7 @@ class SkillLadderAgent(AgentBase):
             for threshold in _MILESTONE_THRESHOLDS:
                 if prior_level < threshold <= progress.level:
                     events.append(self._milestone_event(year, skill_id, threshold))
+        self.practice_focus = None
         return events
 
     @staticmethod

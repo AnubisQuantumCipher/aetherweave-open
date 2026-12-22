@@ -153,6 +153,7 @@
   "src/aetherweave/simulation/rules/rules_substance.py",
   "src/aetherweave/simulation/rules/rules_travel.py",
   "src/aetherweave/simulation/rules/skills.py",
+  "src/aetherweave/simulation/year_plan.py",
   "src/aetherweave/ui/__init__.py",
   "src/aetherweave/ui/app.py",
   "src/aetherweave/ui/screens/__init__.py",

@@ -7,6 +7,7 @@ from aetherweave.models import ActionIntent, WorldState
 from aetherweave.simulation.actions import CUSTOM_SENTINEL, derive_options
 from aetherweave.simulation.engine import create_initial_world, default_director
 from aetherweave.simulation import living_relationships as relationships
+from aetherweave.simulation import year_plan as planning
 from continuity import MAX_PAUSED, Life, Session, SessionStore, advance_favor, offer_card, resolve_favor, schedule_favor
 from legacy import eligible_heirs, open_legacy, resolve_legacy
 Revision = Annotated[int, Field(strict=True, ge=1, le=1000)]
@@ -207,3 +208,34 @@ def world_updates(after: int = -1) -> dict[str, Any]:
         if state.world is None:
             return {"revision":0,"cursor":-1,"events":[],"has_more":False}
         return {"revision":state.revision,**relationships.world_updates(state.world,after)}
+
+
+def year_plan() -> dict[str, Any]:
+    """Offer grounded, context-specific fictional year plans without changing the save.
+    Present their tradeoffs; never promise an outcome or advance time from a read.
+    """
+    with _session() as state:
+        if state.world is None:
+            return {"stage": "start", "revision": 0, "choices": []}
+        result = planning.describe(state.world)
+        result["revision"] = state.revision
+        if state.legacy is not None or (state.favor is not None and state.favor.offered) or state.revision >= 1000:
+            result["choices"] = []
+        return result
+
+
+def play_planned_year(revision: Revision, plan_id: Annotated[str, Field(max_length=80)]) -> dict[str, Any]:
+    """On explicit player choice, execute one offered year plan, advancing exactly one fictional year.
+    Require the exact plan ID and revision returned by year_plan; no free-text mutation.
+    """
+    with _session(write=True) as state:
+        world = _current(state, revision)
+        if state.legacy is not None or (state.favor is not None and state.favor.offered):
+            raise ValueError("Resolve the pending family decision before advancing time.")
+        staged = world.model_copy(deep=True)
+        result, receipt = planning.run(staged, plan_id)
+        state.favor = advance_favor(staged, state.favor)
+        state.world, state.revision, state.story = staged, state.revision + 1, result.narrative
+        if state.favor is not None and state.favor.offered:
+            state.story += " A sibling remembers your help and has made an offer."
+        return {**_card(state), "plan_receipt": receipt}

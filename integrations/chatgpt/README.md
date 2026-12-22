@@ -23,3 +23,7 @@ For the recommended immediate hosted experience, see [Native Sites](../sites/nat
 ## Conversational play
 
 Call `relationship_contacts` to choose a known character, then `relationship_scene` with the contact ID and optional memory topic. Only after the player explicitly selects an offered action, use `relationship_interact` with the current revision and exact evidence ID (or null when none applies). The decision commits once without advancing a year. The `family_tree` and `world_updates` tools are read-only; the latter returns a cursor for optional recaps. The dashboard renders actual tool results, including visible provenance, without inventing facts.
+
+## Plan the year
+
+`year_plan` reads grounded context and offered plans without advancing time. `play_planned_year` accepts only the current revision and an exact offered plan ID, and advances one year after explicit player authorization. Age and life-context restrictions apply; the yearly outcome is not guaranteed. Save import/export is browser-specific in the native shared runtime.

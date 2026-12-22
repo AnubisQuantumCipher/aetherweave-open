@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {page,script} from './source/web.mjs';
+// Browser-script contract test. No network, real sign-in, or live player data.
+class El {
+ constructor(tag='div'){this.tagName=tag;this.children=[];this.hidden=false;this.disabled=false;this.value='';this.textContent='';this.files=[];}
+ append(x){this.children.push(x);}
+ replaceChildren(){this.children=[];}
+ setAttribute(){}
+ checkValidity(){return this.value!==''&&Number.isInteger(+this.value)&&+this.value>=0&&+this.value<=999999;}
+ reportValidity(){this.invalid=true;}
+ click(){if(!this.disabled)this.onclick?.();}
+}
+const set=new Map();
+for(const [,tag,id,attrs] of page.matchAll(/<(\w+)[^>]*\bid="([^"]+)"([^>]*)>/g)){const x=new El(tag);x.hidden=attrs.includes('hidden');set.set(id,x);}
+const $=id=>set.get(id);
+let requests=[],next=[],deferred,downloads=[],confirms=true;
+const flatten=x=>[x,...x.children.flatMap(flatten)];
+const all=()=>[...set.values(),...$('choices').children.flatMap(flatten)];
+const document={getElementById:$,querySelectorAll:()=>all().filter(x=>['button','input'].includes(x.tagName)),createElement:tag=>{const el=new El(tag);if(tag==='a')el.click=()=>downloads.push({href:el.href,name:el.download});return el;}};
+const fetch=async(path,opts)=>{
+ assert.equal(opts.credentials,'same-origin');assert.equal(opts.method,'POST');assert.equal(opts.headers['Content-Type'],'application/json');
+ requests.push({path,body:JSON.parse(opts.body)});
+ const n=next.shift();assert.ok(n,'Unexpected fetch: '+path);
+ if(n.defer)await new Promise(r=>{deferred=r;});
+ if(n.fail)throw Error('network offline');
+ return {status:n.status??200,ok:!n.status||n.status<400,json:async()=>n.json??{ok:true,result:n.result}};
+};
+const tick=()=>new Promise(r=>setImmediate(r));
+const settle=async()=>{for(let i=0;i<4;i++)await tick();};
+const first={card:{stage:'start',revision:0},pending:null};
+const played={card:{stage:'playing',revision:1,name:'Synthetic',age:5,year:2000,story:'Started',choices:[{id:'family',label:'Invest in family'}],can_start_new:true},pending:null};
+next.push({status:401,json:{ok:false,error:'Authentication required'}});
+const context={document,fetch,crypto:{getRandomValues:a=>(a[0]=12345,a)},console,Blob,URL:{createObjectURL:()=> 'blob:fictional',revokeObjectURL(){}},setTimeout:()=>0,confirm:()=>confirms};
+vm.runInNewContext(script,context);
+await settle();assert.equal(requests[0].body.name,'show_life_card');assert.equal($('auth').hidden,false);assert.equal($('game').hidden,true);assert.equal($('retry-read').hidden,true);
+console.log('PASS unsigned visit only reads current status; sign-in prompt');
+next.push({result:first});$('retry-read').click();await settle();assert.equal($('welcome').hidden,false);assert.equal($('import-save').hidden,false);assert.equal($('export-save').hidden,true);
+$('seed').value='';$('start-seed').click();assert.equal($('seed').invalid,true);
+$('seed').value='1000000';$('start-seed').click();assert.equal(requests.length,2);
+next.push({defer:true,result:{status:'completed'}},{result:played});
+$('start').click();$('start').click();await tick();assert.equal(requests.length,3);assert.deepEqual(requests[2].body,{name:'start_life',args:{seed:12345}});deferred();await settle();
+assert.equal($('welcome').hidden,true);assert.equal($('name').textContent,'Synthetic · age 5 · 2000');assert.equal($('export-save').hidden,false);
+console.log('PASS empty save starts in one tap, advanced seed validates, double-click blocked, committed read');
+const pending={...played,pending:{job_id:'pending-1'}};
+next.push({result:pending});$('refresh').click();await settle();assert.equal($('checkpoint').hidden,true);assert.equal($('choices').children.length,1);assert.match($('choices').children[0].textContent,/Retry pending/);
+next.push({result:{status:'completed'}},{result:played});$('choices').children[0].click();await settle();assert.deepEqual(requests.at(-2).body,{name:'retry_pending',args:{job_id:'pending-1'}});
+console.log('PASS pending decision restricts actions to retry');
+next.push({result:{format:'aetherweave-save',version:1,revision:1,checkpoint:'synthetic'}});
+$('export-save').click();await settle();assert.equal(requests.at(-1).path,'/save/export');assert.deepEqual(requests.at(-1).body,{revision:1});assert.equal(downloads[0].name,'aetherweave-save-r1.json');assert.equal($('story').textContent,'Started');
+console.log('PASS player-owned download passes exact revision and keeps raw data out of the story');
+next.push({fail:true});$('choices').children[0].click();await settle();assert.equal($('game').hidden,true);assert.equal($('retry-read').hidden,false);
+next.push({result:first});$('retry-read').click();await settle();
+const noRequest=requests.length;$('save-file').files=[{size:1500001}];$('restore').click();await settle();assert.equal(requests.length,noRequest);
+const envelope={format:'aetherweave-save',version:1,revision:1,checkpoint:'synthetic',checkpoint_sha256:'f'.repeat(64)};
+$('save-file').files=[{size:100,text:async()=>JSON.stringify(envelope)}];confirms=false;$('restore').click();await settle();assert.equal(requests.length,noRequest);confirms=true;
+next.push({result:{status:'restored',revision:1}},{result:played});$('restore').click();await settle();assert.equal(requests.at(-2).path,'/save/import');assert.deepEqual(requests.at(-2).body,envelope);assert.equal($('import-save').hidden,true);
+console.log('PASS uncertain mutation forces reload; empty-only restore requires size cap and explicit consent');
+next.push({result:{revision:1,choices:[{id:'sample-plan',label:'Build a skill',reason:'Fictional reason',tradeoff:'Fictional tradeoff'}]}});
+$('plan').click();await settle();assert.equal(requests.at(-1).body.name,'year_plan');
+const pick=$('choices').children[0].children[1];assert.equal(pick.textContent,'Build a skill');confirms=false;const prior=requests.length;pick.click();await settle();assert.equal(requests.length,prior);confirms=true;
+next.push({result:{status:'completed'}},{result:played});pick.click();await settle();assert.deepEqual(requests.at(-2).body,{name:'play_planned_year',args:{revision:1,plan_id:'sample-plan'}});
+console.log('PASS view a yearly plan without mutation; one explicitly confirmed offered plan uses exact revision');
+assert.equal(next.length,0);console.log('ONBOARDING SCRIPT CONTRACT PASS');

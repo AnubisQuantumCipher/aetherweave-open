@@ -1,6 +1,7 @@
+import {admitPlayer,allowPilotRequest} from "./pilot-limits.mjs";
 import {dashboard} from "./dashboard.mjs";
 import {page,script} from "./web.mjs";
-import {executeNative,inspectNative} from "./native-engine.mjs";
+import {executeNative,inspectNative,validatePortable} from "./native-engine.mjs";
 /* AetherWeave native hosted engine. Only authenticated, explicit player decisions can commit. */
 const MAX_REQUEST = 1_500_000;
 const MAX_CHECKPOINT = 1_100_000;
@@ -36,7 +37,11 @@ tools.push(
 const uiURI="ui://aetherweave/turn.html";
 for (const tool of tools)if(["show_life_card","family_tree","relationship_contacts","relationship_scene"].includes(tool.name))
  tool._meta={ui:{resourceUri:uiURI},"openai/ui":{entrypoints:tool.name==="show_life_card"?[{type:"global"},{type:"thread"}]:[]}};
-const actionNames = new Set([...tools.slice(1,8).map(x=>x.name),"relationship_interact"]);
+tools.push(
+ {name:"year_plan",description:"Offer grounded plans for this fictional character for one year; read-only.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
+ {name:"play_planned_year",description:"Execute one explicitly selected offered plan, one year only, with the current revision.",inputSchema:schema({revision:rev,plan_id:{type:"string",minLength:1,maxLength:80}},["revision","plan_id"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}}
+);
+const actionNames = new Set([...tools.slice(1,8).map(x=>x.name),"relationship_interact","play_planned_year"]);
 const enc = new TextEncoder();
 const json = (x,status=200)=>Response.json(x,{status,headers:{"Cache-Control":"no-store"}});
 const hash = async x=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(x)))).map(b=>b.toString(16).padStart(2,"0")).join("");
@@ -54,6 +59,7 @@ async function readCard(db,owner){const s=await getState(db,owner),j=await pendi
 function validateAction(action,a,card){
  requireTrue(actionNames.has(action),"Unsupported action");
  if(action==="start_life"){requireTrue(keys(a,["seed"])&&int(a.seed,0,999999),"Invalid seed");return;}
+ if(action==="play_planned_year"){requireTrue(keys(a,["revision","plan_id"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&validText(a.plan_id,80),"Invalid or stale year plan");return;}
  if(action==="relationship_interact"){
   requireTrue(keys(a,["revision","target_id","action","evidence"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&validText(a.target_id)&&validText(a.action)&&(a.evidence===null||int(a.evidence,0,20000)),"Invalid or stale relationship choice");
   return;
@@ -91,7 +97,7 @@ async function commitTrusted(db,owner,result){
  if(j.status==="completed"){requireTrue(j.result_sha256===digest,"Conflicting signed replay");return {status:"completed",job_id:id,revision:next,checkpoint_sha256:digest};}
  const old=await getState(db,owner);requireTrue((old?.revision??0)===base,"Stale engine result");
  const prev=cardOf(old);
- if(j.action==="play_one_year")requireTrue(result.card.year===prev.year+1,"Year did not advance exactly once");
+ if(["play_one_year","play_planned_year"].includes(j.action))requireTrue(result.card.year===prev.year+1,"Year did not advance exactly once");
  else if(["choose_legacy","answer_family_offer","continue_as_heir","relationship_interact"].includes(j.action))requireTrue(result.card.year===prev.year,"Non-year action changed game year");
  const cardJson=JSON.stringify(result.card);
  const q1=db.prepare("INSERT INTO players(owner,revision,card_json,checkpoint,checkpoint_sha256,last_job) SELECT ?,?,?,?,?,? WHERE COALESCE((SELECT revision FROM players WHERE owner=?),0)=? AND EXISTS(SELECT 1 FROM jobs WHERE owner=? AND job_id=? AND status='pending') ON CONFLICT(owner) DO UPDATE SET revision=excluded.revision,card_json=excluded.card_json,checkpoint=excluded.checkpoint,checkpoint_sha256=excluded.checkpoint_sha256,last_job=excluded.last_job WHERE players.revision=?").bind(owner,next,cardJson,result.checkpoint,digest,id,owner,base,owner,id,base);
@@ -124,6 +130,20 @@ async function runQueued(db,owner,id,queued){
 }
 async function callTool(db,owner,name,a){
  requireTrue(obj(a),"Arguments must be an object");
+ // Pilot bounds cover all actual engine execution and heavy model reads.
+ // A signed-in visitor merely reading an empty card doesn't reserve a seat.
+ if(actionNames.has(name)||name==="retry_pending"||["relationship_contacts","relationship_scene","family_tree","world_updates","year_plan"].includes(name)){
+  const state=await getState(db,owner);
+  if(actionNames.has(name))validateAction(name,a,cardOf(state));
+  if(state||name==="start_life"||(name==="retry_pending"&&await pending(db,owner))){
+   await admitPlayer(db,owner);await allowPilotRequest(db,owner);
+  }else if(name==="relationship_contacts")return {revision:0,contacts:[]};
+  else if(name==="family_tree")return {revision:0,nodes:[],edges:[]};
+  else if(name==="world_updates")return {revision:0,cursor:-1,events:[],has_more:false};
+  else if(name==="year_plan")return {stage:"start",revision:0,choices:[]};
+  else if(name==="relationship_scene")throw Error("Start a life first");
+ }
+
  if(name==="recap_life"){
   requireTrue(keys(a,[]),"Unexpected arguments");const state=await getState(db,owner);const card=cardOf(state);
   if(!state)return {stage:"start",recap:"No fictional life has been started.",pending:publicJob(await pending(db,owner))};
@@ -146,6 +166,8 @@ async function callTool(db,owner,name,a){
   requireTrue(name==="family_tree"?keys(a,[]):keys(a,["after"],[])&&(a.after===undefined||int(a.after,-1,20000)),"Invalid read arguments");
   const state=await getState(db,owner);return inspectNative(state?.checkpoint??null,null,"",name==="family_tree"?"family":"updates",a.after??-1);
  }
+ if(name==="year_plan"){requireTrue(keys(a,[]),"Unexpected arguments");const state=await getState(db,owner);return inspectNative(state?.checkpoint??null,null,"","plan");}
+ if(name==="play_planned_year"){const state=await getState(db,owner);validateAction(name,a,cardOf(state));const plan=await inspectNative(state?.checkpoint??null,null,"","plan");requireTrue(plan.revision===a.revision&&plan.choices.some(c=>c.id===a.plan_id),"Year plan not offered");return enqueueAndRun(db,owner,name,a);}
  if(name==="relationship_contacts"){
   requireTrue(keys(a,[]),"Unexpected arguments");const state=await getState(db,owner);return inspectNative(state?.checkpoint??null);
  }
@@ -165,21 +187,84 @@ async function callTool(db,owner,name,a){
  if(name==="retry_pending"){requireTrue(keys(a,["job_id"])&&ID.test(a.job_id),"Invalid job ID");const j=await getJob(db,owner,a.job_id);requireTrue(j?.status==="pending","No pending job for this player");return runQueued(db,owner,j.job_id,{status:"pending",job_id:j.job_id,base_revision:j.base_revision,card:cardOf(await getState(db,owner))});}
  throw new Error("Unknown tool");
 }
-async function boundedJSON(request){
+// Browser-only backup transfer: no raw checkpoint or import through MCP.
+async function exportSave(db,owner,a){
+ requireTrue(keys(a,["revision"])&&int(a.revision,1,1000),"Invalid save revision");
+ // One SQL statement observes the exact committed revision and excludes pending work.
+ const state=await db.prepare("SELECT revision,checkpoint,checkpoint_sha256 FROM players WHERE owner=? AND revision=? AND NOT EXISTS(SELECT 1 FROM jobs WHERE owner=? AND status='pending')").bind(owner,a.revision,owner).first();
+ requireTrue(state,"No matching committed revision or a decision is pending");
+ requireTrue(enc.encode(state.checkpoint).length<=MAX_CHECKPOINT&&ID.test(state.checkpoint_sha256)&&await hash(state.checkpoint)===state.checkpoint_sha256,"Stored save failed integrity validation");
+ const result={format:"aetherweave-save",version:1,revision:state.revision,checkpoint:state.checkpoint,checkpoint_sha256:state.checkpoint_sha256};
+ requireTrue(enc.encode(JSON.stringify(result)).length<=MAX_REQUEST,"Save exceeds portable transfer limit");
+ return result;
+}
+async function importSave(db,owner,a){
+ requireTrue(keys(a,["format","version","revision","checkpoint","checkpoint_sha256"])&&a.format==="aetherweave-save"&&a.version===1&&int(a.revision,1,1000)&&validText(a.checkpoint,MAX_CHECKPOINT)&&enc.encode(a.checkpoint).length<=MAX_CHECKPOINT&&typeof a.checkpoint_sha256==="string"&&ID.test(a.checkpoint_sha256),"Invalid portable save envelope");
+ requireTrue(!(await getState(db,owner))&&!(await pending(db,owner)),"Restore requires a fresh empty player");
+ requireTrue(await hash(a.checkpoint)===a.checkpoint_sha256,"Portable save checksum mismatch");
+ await admitPlayer(db,owner);await allowPilotRequest(db,owner);
+ let card;
+ try{card=await validatePortable(a.checkpoint,a.revision);validateCard(card,a.revision);}
+ catch{throw new Error("Portable save state is unsupported or invalid");}
+ // Atomic insertion races safely against both start_life and another restore.
+ // Any historical job disqualifies a player from import, not only pending jobs.
+ const r=await db.prepare("INSERT OR IGNORE INTO players(owner,revision,card_json,checkpoint,checkpoint_sha256,last_job) SELECT ?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM players WHERE owner=?) AND NOT EXISTS(SELECT 1 FROM jobs WHERE owner=?)").bind(owner,a.revision,JSON.stringify(card),a.checkpoint,a.checkpoint_sha256,"import:"+a.checkpoint_sha256,owner,owner).run();
+ requireTrue(r.meta.changes===1,"Restore requires a fresh empty player; another decision may have won");
+ return {status:"restored",revision:a.revision,card,checkpoint_sha256:a.checkpoint_sha256};
+}
+async function eraseSave(db,owner,a){
+ requireTrue(keys(a,["revision","confirmation"])&&int(a.revision,1,1000)&&a.confirmation==="ERASE MY WORLD","Explicit typed confirmation and current revision required");
+ // All deletes have the same owner/revision/no-pending predicate and are
+ // atomically executed. Never delete on a stale confirmation or pending job.
+ const gate="EXISTS(SELECT 1 FROM players WHERE owner=? AND revision=?) AND NOT EXISTS(SELECT 1 FROM jobs WHERE owner=? AND status='pending')";
+ const statements=["pilot_rate","pilot_accounts","jobs","players"].map(table=>db.prepare("DELETE FROM "+table+" WHERE owner=? AND "+gate).bind(owner,owner,a.revision,owner));
+ const result=await db.batch(statements);
+ requireTrue(result[3].meta.changes===1,"Save not erased: refresh the current card or finish the pending decision");
+ return {status:"erased",revision:0,card:{stage:"start",revision:0}};
+}
+// Portable request envelopes are flat objects of strings and integers.
+// Parse each token once and reject ambiguous duplicate keys (including escapes).
+function flatSaveJSON(raw){
+ let i=0;const fields=Object.create(null);
+ const ws=()=>{while(i<raw.length&&" \t\n\r".includes(raw[i]))i++;};
+ const requireChar=c=>{ws();requireTrue(raw[i]===c,"Invalid portable request JSON");i++;};
+ const string=()=>{ws();const start=i;requireTrue(raw[i++]==='"',"Invalid portable request JSON");
+  while(i<raw.length){const c=raw[i++];if(c==="\\")i++;else if(c==='"')return JSON.parse(raw.slice(start,i));}
+  throw new Error("Invalid portable request JSON");
+ };
+ requireChar("{");ws();
+ if(raw[i]!=="}")for(let count=0;count<5;count++){
+  const key=string();requireTrue(!Object.hasOwn(fields,key),"Duplicate portable request key");requireChar(":");ws();
+  if(raw[i]==='"')fields[key]=string();
+  else{const start=i;while(i<raw.length&&"-0123456789".includes(raw[i]))i++;requireTrue(i>start,"Invalid portable request value");fields[key]=JSON.parse(raw.slice(start,i));}
+  ws();if(raw[i]==="}")break;requireTrue(count<4,"Too many portable request fields");requireChar(",");
+ }
+ requireChar("}");ws();requireTrue(i===raw.length,"Invalid portable request JSON");
+ return fields;
+}
+async function boundedJSON(request,portable=false){
+ const length=request.headers.get("content-length");if(length!==null)requireTrue(/^\d+$/.test(length)&&Number(length)<=MAX_REQUEST,"Request too large");
  const reader=request.body?.getReader();requireTrue(reader,"Body required");let chunks=[],n=0;
  for(;;){const x=await reader.read();if(x.done)break;n+=x.value.byteLength;if(n>MAX_REQUEST){await reader.cancel();throw new Error("Request too large");}chunks.push(x.value);}
  const bytes=new Uint8Array(n);let p=0;for(const x of chunks){bytes.set(x,p);p+=x.length;}
- return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+ const raw=new TextDecoder("utf-8",{fatal:true}).decode(bytes);return portable?flatSaveJSON(raw):JSON.parse(raw);
 }
 export {callTool,tools};
 export default {async fetch(request,env){
  const u=new URL(request.url);
  if(u.pathname==="/"&&request.method==="GET")return new Response(page,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"}});
  if(u.pathname==="/game.js"&&request.method==="GET")return new Response(script,{headers:{"Content-Type":"text/javascript; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+ if((u.pathname==="/save/export"||u.pathname==="/save/import"||u.pathname==="/save/erase")&&request.method==="POST"){
+  const owner=request.headers.get("oai-authenticated-user-id");
+  if(!validText(owner,256)||owner.startsWith("fixture:"))return json({ok:false,error:"Authentication required"},401);
+  if(request.headers.get("origin")!==u.origin||!/^application\/json(?:;|$)/i.test(request.headers.get("content-type")??""))return json({ok:false,error:"Same-origin JSON request required"},403);
+  try{const body=await boundedJSON(request,true);const result=u.pathname==="/save/export"?await exportSave(env.DB,owner,body):u.pathname==="/save/import"?await importSave(env.DB,owner,body):await eraseSave(env.DB,owner,body);return json({ok:true,result});}
+  catch(e){return json({ok:false,error:e instanceof Error?e.message:"Request refused"},400);}
+ }
  if(u.pathname==="/play"&&request.method==="POST"){
   const owner=request.headers.get("oai-authenticated-user-id");
   if(!validText(owner,256)||owner.startsWith("fixture:"))return json({ok:false,error:"Authentication required"},401);
-  if(request.headers.get("origin")!==u.origin||!request.headers.get("content-type")?.startsWith("application/json"))return json({ok:false,error:"Same-origin JSON request required"},403);
+  if(request.headers.get("origin")!==u.origin||!/^application\/json(?:;|$)/i.test(request.headers.get("content-type")??""))return json({ok:false,error:"Same-origin JSON request required"},403);
   try{const body=await boundedJSON(request);requireTrue(keys(body,["name","args"])&&validText(body.name),"Invalid request");return json({ok:true,result:await callTool(env.DB,owner,body.name,body.args)});}
   catch(e){return json({ok:false,error:e instanceof Error?e.message:"Request refused"},400);}
  }

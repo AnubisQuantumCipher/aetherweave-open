@@ -37,7 +37,7 @@ function consume(result) {
   if (response?.status==="pending" || response?.pending) {
     current=response.card??current;panel={pending:response.pending??response};draw();return true;
   }
-  if (Array.isArray(response?.contacts)||Array.isArray(response?.nodes)||response?.contact_id) {
+  if (Array.isArray(response?.contacts)||Array.isArray(response?.nodes)||response?.contact_id||Array.isArray(response?.choices)&&typeof response?.character_id==="string"&&response?.skill_limit!==undefined) {
     panel=response;draw();return true;
   }
   const state = response?.card??response;
@@ -77,6 +77,12 @@ function draw() {
       byId("title").textContent="A decision is pending";
       byId("story").textContent="The decision has not been committed. Read the current life before trying again.";
       if(panel.pending.job_id)button("Retry pending decision","retry_pending",{job_id:panel.pending.job_id});
+    }else if(typeof panel.character_id==="string"&&panel.skill_limit!==undefined){
+      byId("title").textContent="Plan "+panel.name+"'s next year";
+      byId("when").textContent="Age "+panel.age+" · "+panel.year+" · "+panel.status;
+      byId("story").textContent=panel.warning??"Choose one offered yearly plan.";
+      byId("legacy").textContent=(panel.choices??[]).map(c=>c.label+": "+c.reason+" "+c.tradeoff).join("\n\n");
+      for(const c of panel.choices??[])button(c.label+" · advance one year","play_planned_year",{revision:panel.revision,plan_id:c.id});
     }else if(Array.isArray(panel.contacts)){
       byId("title").textContent="Your relationships";
       byId("story").textContent="Speak to a character, or select them here to see their recorded memories.";
@@ -125,7 +131,7 @@ function draw() {
     button(`Continue as ${h.name}`,"continue_as_heir",{revision:current.revision,heir_id:h.id});
   }
   if (current.stage==="ended" && current.heirs.length===0) byId("when").textContent+=" · No eligible heirs";
-  if (current.stage==="playing") {button("Relationships","relationship_contacts",{});button("Family tree","family_tree",{});}
+  if (current.stage==="playing") {button("Plan the year","year_plan",{});button("Relationships","relationship_contacts",{});button("Family tree","family_tree",{});}
   if (current.can_start_new) button("New life · save current","new_life",{revision:current.revision});
   for (const life of current.paused || []) {
     button(`Resume ${life.name} · ${life.year} (#${life.slot})`,"resume_life",

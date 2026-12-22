@@ -27,3 +27,11 @@ Use Relationships in the browser or `relationship_contacts`, `relationship_scene
 ## Dot-native play and opt-in recaps
 
 The plugin exposes a standard MCP Apps dashboard with optional ChatGPT sidebar/thread entrypoints. It uses the same tools as the conversation and browser. Availability depends on the ChatGPT client and account. Ask your Dot to show your family tree or read a contact’s scene. Ask for a periodic recap only if desired: read `world_updates` and remember the last confirmed cursor for the same seed and protagonist; do not advance time or duplicate notices. Hosted MCP Events webhook delivery is not advertised until callback verification and connection-time address validation can be safely qualified on this host.
+
+## Player-owned worlds and planned years
+
+The browser's checkpoint panel supports an authenticated JSON download and empty-account restore. See [portable saves](PORTABLE-SAVES.md). To erase the active playtest game, export a copy first if desired, type ERASE MY WORLD and confirm while the current revision is still current; pending decisions are refused. This removes the active records, jobs and pilot counters in a single database batch; it does not make promises about service-side retention/backups.
+
+Ask for `year_plan` or choose Plan the year to see actual scenario-specific options with reasons and tradeoffs. Only an explicitly chosen offered plan ID and exact revision may be executed by `play_planned_year`. One year advances; receipts distinguish initial effects from observed whole-year changes. Old menu choices remain available.
+
+The limited shared pilot uses 100 account admissions and 360 expensive/mutating requests per owner per server-clock hour. Direct personal Site-hosted plugin sharing is not supported by current personal-account policy; see [official guidance](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites). Public plugin directory review is a separate process.

@@ -4,6 +4,18 @@
 
 The underlying Python simulation has 44 specialist agents, a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices; it cannot invent events, overwrite state or decide that time passed independently of a committed turn.
 
+## v0.7.0 — Player-owned worlds · public playtest
+
+- **Open and play:** simplified mobile-first browser onboarding, one-tap random world, optional seed, explicit recovery from interrupted decisions. No terminal or GitHub required for a shared browser pilot once opened.
+- **Portable saves:** download a versioned, checksum-verified copy of active and paused fictional worlds directly to your device, restore only to an empty account, then continue at the exact saved revision. The checksum detects accidental corruption; it is not a signature proving gameplay history. Files are not encrypted.
+- **Player control:** the browser can erase its own active and paused game records only after typing a confirmation at the current revision and with no pending action. Export first if you want to keep the world.
+- **Plan the year:** inspect the actual character's circumstances, aspirations, education, occupation, and skills; choose a specific offered plan with visible tradeoffs. Rest and recovery, family priorities, career pushes, and eligible skill development use the actual simulation and report observed results. No outcome or career promotion is guaranteed.
+- **Bounded public pilot:** the shared runtime admits up to 100 players and caps expensive/mutating requests per owner per hour; previous worlds can continue. Browser and MCP use one committed save. No automatic time advancement.
+
+[Public pilot guide](reports/public_pilot.md) · [Portable save specification](integrations/sites/native/PORTABLE-SAVES.md) · [Native installation](integrations/sites/native/README.md) · [Plugin submission preparation](integrations/sites/native/submission-draft/README.md)
+
+**Distribution limitation:** OpenAI's personal-account Sites plugin cannot currently be shared directly with unrelated ChatGPT accounts. Public browser access and public-directory MCP permission are separate. The public-directory submission draft is not an installable approved listing; a real authenticated second-user test is required. Eligible players can still deploy and install their own native Site privately.
+
 ## v0.6.2 — Living Relationships and Dot-native playtest
 
 - **Conversation as gameplay:** ask about a contact's recorded past, their traits, trust, affection and existing beliefs about the player.
@@ -44,6 +56,8 @@ Every fresh installation starts empty. No personal saves, account-specific deplo
 **Playtest:** 64 years through the MCP interface, all nine exact menu selections checked, a server restart, a separate parent-to-child handoff, and 64 full simulated lives. See [release notes](.github/RELEASE_NOTES.md).
 
 ## Tested verification (fresh clone)
+
+The v0.7.0 combined Debian regression run passed **1,536 tests**, no skips or failures, with one dependency deprecation warning. The real 79-year MCP lifecycle and heir continuation, 16 exact native reference checkpoints, portable restore and erase refusal controls, concurrent pilot admission, contextual plans and browser/dashboard bridge tests passed. These are local qualification results; public plugin directory approval and second-account onboarding are not claimed.
 
 The v0.6.2 local Debian regression run passed all **1,526 tests**, with one dependency deprecation warning and no skipped tests. Native Worker replay, browser/MCP isolation, relationship causality, family tree and dashboard host-bridge checks also passed. See the [design and evidence report](reports/living_relationships.md).
 

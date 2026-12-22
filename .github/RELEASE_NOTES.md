@@ -1,10 +1,9 @@
-# AetherWeave v0.6.2 — Living Relationships and Dot-native playtest
+# AetherWeave v0.7.0 — Player-owned worlds playtest
 
-Evidence-grounded fictional conversations and consequences: inspect contact memories, make next-year commitments, keep or break them, miss a deadline, apologize, or transfer bounded fictional support from existing savings. The recorded relationship graph, event log and existing simulator remain authoritative. Parent-generation events are clearly identified.
+Three engineering milestones: one-tap mobile browser onboarding; authenticated portable save export and empty-account restore, with explicit owner-only game erasure; richer contextual plan choices that execute on the existing authoritative simulator. The shared playtest has bounded admission and request limits. Existing life, relationship history and legacy choices remain compatible.
 
-- Native browser and ChatGPT MCP Tools use the same revisioned game state; social interactions advance a revision, not a year.
-- Standard MCP Apps dashboard includes relationship choices and recorded family tree; world update feed supports opt-in Dot recap workflows.
-- All 1,526 local regression checks passed; original reference transitions, lifetime handoff, separate-player controls, and new targeted tests exercised.
-- Public cross-account plugin distribution and live webhook event delivery remain unqualified; no claims of commercial superiority or unlimited hosting.
+The public plugin submission preparation documents platform prerequisites and real limitations. External plugin distribution requires directory review and a separate account test; private Site plugin sharing alone does not qualify. No personal saves or credentials are included.
 
-[Design and evidence](../reports/living_relationships.md) · [Native deployment guide](../integrations/sites/native/README.md).
+[Public pilot guide](../reports/public_pilot.md) · [Native Sites guide](../integrations/sites/native/README.md) · [Portable saves](../integrations/sites/native/PORTABLE-SAVES.md).
+
+Qualification: 1,536 Python tests passed (one dependency deprecation warning); the real MCP life cycle with generational handoff, 16 exact native checkpoints, browser onboarding contract, portable save controls, contextual-plan receipt, erasure controls and concurrent pilot limits passed. Public directory approval and a real second-account installation remain unverified.

@@ -25,7 +25,7 @@ async def smoke() -> None:
 
             tools = {tool.name: tool for tool in (await session.list_tools()).tools}
             assert set(tools) == {"show_life_card", "start_life", "play_one_year", "continue_as_heir", "choose_legacy",
-                                  "new_life", "resume_life", "recap_life", "answer_family_offer", "read_life_history", "relationship_contacts", "relationship_scene", "relationship_interact", "family_tree", "world_updates"}
+                                  "new_life", "resume_life", "recap_life", "answer_family_offer", "read_life_history", "relationship_contacts", "relationship_scene", "relationship_interact", "family_tree", "world_updates", "year_plan", "play_planned_year"}
             uri = tools["show_life_card"].meta["ui"]["resourceUri"]
             content = (await session.read_resource(uri)).contents[0]
             assert content.mimeType == "text/html;profile=mcp-app"
@@ -74,7 +74,7 @@ async def smoke() -> None:
             assert repeat.isError and await call("show_life_card") == resolved
             following = await call("play_one_year", revision=resolved["revision"], choice_id="family")
             assert following["year"] == resolved["year"] + 1
-            print(f"PASS: 15 MCP tools, {years} years, handoff to {heir['name']}, "
+            print(f"PASS: 17 MCP tools, {years} years, handoff to {heir['name']}, "
                   "share decision and rejected duplicate; heir continued another year.")
 
 

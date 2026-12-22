@@ -32,3 +32,16 @@ export async function inspectNative(checkpoint,target=null,topic="",operation="c
   const value=JSON.parse(out);if(value.error)throw new Error(value.error);return value;
  } finally {py.globals.delete("_aether_social_json");}
 }
+
+// The same authoritative engine derives the restored card, never a client.
+export async function validatePortable(checkpoint,revision){
+ const encoded=JSON.stringify([checkpoint,revision]);
+ if(new TextEncoder().encode(encoded).length>1500000)throw new Error("Portable save input exceeds the boundary");
+ boot??=init();const py=await boot;
+ py.globals.set("_aether_portable_json",encoded);
+ try{
+  const out=py.runPython("json.dumps(engine_case.validate_portable(*json.loads(_aether_portable_json)),ensure_ascii=False,separators=(',',':'))");
+  if(new TextEncoder().encode(out).length>200000)throw new Error("Portable card output limit");
+  return JSON.parse(out);
+ }finally{py.globals.delete("_aether_portable_json");}
+}

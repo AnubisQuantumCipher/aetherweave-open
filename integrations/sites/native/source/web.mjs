@@ -1,29 +1,148 @@
-export const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AetherWeave</title><style>:root{color-scheme:dark;--bg:#10151b;--fg:#e8edf4;--accent:#f3d68c}*{box-sizing:border-box}body{background:var(--bg);color:var(--fg);font:18px/1.6 system-ui;margin:0}main{max-width:760px;margin:auto;padding:32px 22px}h1{font-size:clamp(2.5rem,9vw,4.5rem);line-height:1.05;color:var(--accent);margin:.5em 0}.section{border:1px solid #354150;border-radius:16px;background:#18222c;padding:22px;margin:20px 0}a{color:#8cd9f3}button,input{font:inherit;border-radius:9px;padding:12px 16px;border:1px solid #54687b}button{color:#10151b;background:var(--accent);font-weight:600;cursor:pointer}button:disabled{opacity:.55;cursor:wait}input{max-width:100%;background:#111923;color:var(--fg)}#choices{display:flex;gap:10px;flex-wrap:wrap}#status{min-height:1.6em;color:#d5e4f2}small{color:#b4c5d6}p{white-space:pre-wrap}a:focus,button:focus,input:focus{outline:3px solid #8cd9f3;outline-offset:3px}</style><script src="/game.js" type="module"></script></head><body><main><small>A LIFE SIMULATION</small><h1>AetherWeave</h1><p>One life. Your decisions. A world that remembers.</p><section class="section" id="auth"><a href="/signin-with-chatgpt?return_to=/" target="_top">Sign in with ChatGPT to begin</a></section><section class="section" id="game" hidden><p id="status" role="status" aria-live="polite"></p><h2 id="name"></h2><p id="story"></p><div id="choices"></div><p><button id="refresh">Refresh life</button> <button id="contacts">Relationships</button> <button id="family">Family tree</button></p></section><p><small>Your world is tied to your authenticated account. Nothing happens until you choose. You can also use the AetherWeave plugin from ChatGPT where available.</small></p></main></body></html>`;
+export const page = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AetherWeave · A life that remembers</title>
+<style>
+:root{color-scheme:dark;--bg:#101820;--panel:#182631;--fg:#edf3f7;--muted:#b7c8d7;--accent:#f3d68c;--line:#465866}
+*{box-sizing:border-box}[hidden]{display:none!important}body{background:var(--bg);color:var(--fg);font:17px/1.55 system-ui;margin:0}
+main{max-width:800px;margin:auto;padding:clamp(18px,5vw,36px)}h1{font-size:clamp(2.4rem,10vw,4.5rem);line-height:1.05;color:var(--accent);margin:.3em 0}h2{font-size:1.6rem;line-height:1.2;margin-top:0}
+.section{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:clamp(16px,4vw,24px);margin:18px 0}p{overflow-wrap:anywhere}#story,#memories{white-space:pre-wrap}
+a{color:#9bdcf3}button,input,.button{font:inherit;border-radius:10px;padding:10px 14px;border:1px solid #718596;min-height:46px}button,.button{color:#101820;background:var(--accent);font-weight:650;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}button.secondary{background:#263a49;color:var(--fg)}button:disabled,input:disabled{opacity:.55;cursor:wait}input{width:100%;background:#111923;color:var(--fg)}button,a,input,summary{touch-action:manipulation}a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #9bdcf3;outline-offset:3px}
+#choices,#navigation,#start-options{display:flex;flex-wrap:wrap;gap:10px}#choices>button{flex:1 1 210px}.plan-choice{flex:1 1 100%;padding:12px 0;border-bottom:1px solid var(--line)}.plan-choice p{margin:0 0 8px}#navigation>button{flex:1 1 140px}#status{min-height:1.6em;color:var(--accent);overflow-wrap:anywhere}small,.muted{color:var(--muted)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}details{padding:4px 0}footer{border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><main><header><small>A CONVERSATIONAL LIFE SIMULATION · PLAYTEST</small><h1>AetherWeave</h1><p>One life. Your decisions. A world that remembers.</p></header>
+<noscript>This browser game needs JavaScript to load and save your fictional world.</noscript>
+<section class="section" id="auth" hidden><h2>Begin, then come back anytime</h2><p>Sign in with ChatGPT. Your fictional game lives in this Site, and you can return to the same world on another device using the same account.</p><p><a class="button" href="/signin-with-chatgpt?return_to=/" target="_top">Sign in with ChatGPT</a></p><p class="muted">Voluntary playtest for adults 18+. No installation or payment is requested by this browser game.</p></section>
+<section class="section" id="game" hidden><h2 id="name"></h2><p id="story"></p><section id="welcome" hidden><p>Grow up, build skills and careers, find relationships, and carry your choices across a family legacy. You decide when a year passes. Talking to characters and reading your history never advance time.</p><p>Fictional life events may include illness, grief, crime and financial difficulty. This is entertainment, not advice. Play only when you want to.</p>
+<div id="start-options"><button id="start">Start my life</button></div><details><summary>Advanced: choose a world seed</summary><label for="seed">World seed (0–999999)</label><input id="seed" type="number" min="0" max="999999" step="1" inputmode="numeric"><p><button class="secondary" id="start-seed">Start with this seed</button></p><small>The same starting seed can be used to replay an initial scenario. Your later decisions still matter.</small></details></section>
+<div id="choices"></div><details id="checkpoint" hidden><summary>My save · backup and restore</summary><p class="muted">Save files contain fictional world and decision history. Keep them private. Use the same engine version to restore. Import works only when this account has no existing life. Erasing your game deletes its active and paused lives from this playtest; export a backup first if you want to keep them.</p><button id="export-save" class="secondary" hidden>Download my save</button><div id="erase-save" hidden><label for="erase-confirm">Type ERASE MY WORLD to permanently erase this game from the active playtest</label><input id="erase-confirm" type="text" maxlength="20" autocomplete="off"><button id="erase" class="secondary">Erase my game</button></div><div id="import-save" hidden><label for="save-file">Restore a save file (up to 1.5 MB)</label><input id="save-file" type="file" accept=".json,application/json"><p><button id="restore" class="secondary">Restore selected file</button></p></div></details><p id="save-note" class="muted" hidden></p><nav id="navigation" aria-label="Game sections" hidden><button id="refresh" class="secondary">My life</button><button id="contacts" class="secondary">Relationships</button><button id="family" class="secondary">Family tree</button><button id="plan" class="secondary">Plan the year</button></nav></section>
+<p id="status" role="status" aria-live="polite">Checking your saved world…</p><button class="secondary" id="retry-read" hidden>Refresh saved world</button>
+<section class="section"><h2>Play in conversation, too</h2><p>If the AetherWeave plugin for this exact Site is connected in your ChatGPT account, open it and ask “Show my life” or speak to your Dot, where available. Both interfaces use the same Site-scoped save. If you do not have the plugin, you can still play here in your browser.</p><p class="muted">Sharing a Site does not itself share its plugin. Public plugin distribution is a separate approval process.</p></section>
+<footer><h2 id="help">Help &amp; playtest information</h2><details><summary>How does my game save?</summary><p>Your next revision saves only after the game engine completes a decision. If something interrupts a turn, refresh your life before acting again. When a pending decision appears, retry that exact decision, not a new one. If available, use the checkpoint export/import controls to keep or restore a copy; never publish someone else's save.</p></details>
+<details><summary>Privacy</summary><p>The hosted browser game uses the authenticated ChatGPT identity supplied by the Site to keep each player's world separate. The game stores fictional world data and decision history in the Site database. Do not enter real personal or confidential information into your fictional life or chat. ChatGPT account and platform data are separately governed by OpenAI's <a href="https://openai.com/policies/privacy-policy/" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</p></details>
+<details><summary>Playtest scope</summary><p>AetherWeave is experimental entertainment for adults, not a real person or a substitute for professional advice. You control when life advances. No real money, accounts, or relationships change because of a game decision. Availability and hosting limits depend on ChatGPT. No unlimited service or public plugin installation is promised by this playtest.</p></details>
+<p><small>For developers: <a href="https://github.com/AnubisQuantumCipher/aetherweave-open" target="_blank" rel="noopener noreferrer">Source and issue tracker</a>. Never post saves, account identifiers or credentials in public issues.</small></p></footer>
+</main><script src="/game.js" type="module"></script></body></html>`;
+
 export const script = `
-const $=id=>document.getElementById(id);let current=null,busy=false;
-async function call(name,args={}){
- const r=await fetch('/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,args})});
- if(r.status===401){$('auth').hidden=false;$('game').hidden=true;throw new Error('Please sign in.');}
+const $=id=>document.getElementById(id);
+let current=null,busy=false;
+const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]%1000000;
+function setBusy(value){busy=value;for(const b of document.querySelectorAll('button,input'))b.disabled=value;}
+$('seed').value=String(randomSeed());
+async function request(path,body){
+ const r=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(r.status===401){$('auth').hidden=false;$('game').hidden=true;$('retry-read').hidden=true;throw new Error('Sign in to load your world.');}
  const x=await r.json();if(!r.ok||!x.ok)throw new Error(x.error||'Request refused');
  $('auth').hidden=true;$('game').hidden=false;return x.result;
 }
-function action(label,name,args){const b=document.createElement('button');b.textContent=label;b.disabled=busy;b.onclick=()=>run(name,args);$('choices').append(b);}
-function render(result){current=result.card??result;$('choices').replaceChildren();$('name').textContent=current.stage==='start'?'Begin your story':current.name+' · age '+current.age+' · '+current.year;$('story').textContent=current.story??'Choose a starting seed to create a new life.';const rev=current.revision;
- if(result.pending){action('Retry pending decision','retry_pending',{job_id:result.pending.job_id});return;}
- if(current.stage==='start'){const i=document.createElement('input');i.type='number';i.min='0';i.max='999999';i.value=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000);i.setAttribute('aria-label','World seed');$('choices').append(i);const b=document.createElement('button');b.textContent='Start life';b.onclick=()=>{if(i.checkValidity())run('start_life',{seed:Number(i.value)});else i.reportValidity();};$('choices').append(b);return;}
+function call(name,args={}){return request('/play',{name,args});}
+function button(label,fn,secondary=false,container=$('choices')){const b=document.createElement('button');b.textContent=label;b.disabled=busy;if(secondary)b.className='secondary';b.onclick=fn;container.append(b);}
+function action(label,name,args){button(label,()=>run(name,args));}
+function resetSection(title,story){$('choices').replaceChildren();$('name').textContent=title;$('story').textContent=story;$('welcome').hidden=true;}
+function render(result){
+ current=result.card??result;
+ const first=current.stage==='start',pending=Boolean(result.pending);
+ resetSection(first?'Begin your story':current.name+' · age '+current.age+' · '+current.year,first?'Your account has no saved life. Start one when you are ready.':current.story??'');
+ $('navigation').hidden=first;$('contacts').hidden=first||pending;$('family').hidden=first||pending;$('plan').hidden=current.stage!=='playing'||pending;
+ $('checkpoint').hidden=pending;$('export-save').hidden=first||pending;$('import-save').hidden=!first||pending;$('erase-save').hidden=first||pending;
+ $('save-note').hidden=first;$('save-note').textContent=first?'':'Saved revision '+current.revision+' · Fictional world';
+ if(result.pending){$('story').textContent+='\\n\\nYour existing decision is pending. A retry cannot create another turn.';action('Retry pending decision','retry_pending',{job_id:result.pending.job_id});return;}
+ if(first){$('welcome').hidden=false;return;}
  const opts=current.legacy?.choices??current.favor?.choices??current.choices??[];
  const kind=current.stage==='legacy'?'choose_legacy':current.stage==='favor'?'answer_family_offer':'play_one_year';
- if(current.stage==='ended'){for(const h of current.heirs??[])action('Continue as '+(h.name??h.id),'continue_as_heir',{revision:rev,heir_id:h.id});}
- else for(const c of opts)if(typeof c.id==='string')action(c.label??c.id,kind,{revision:rev,choice_id:c.id});
- for(const p of current.paused??[])action('Resume '+p.name,'resume_life',{revision:rev,slot:p.slot});
- if(current.can_start_new)action('Pause and start a new life','new_life',{revision:rev});
+ if(current.stage==='ended'){for(const h of current.heirs??[])action('Continue as '+(h.name??h.id),'continue_as_heir',{revision:current.revision,heir_id:h.id});}
+ else for(const c of opts)if(typeof c.id==='string')action(c.label??c.id,kind,{revision:current.revision,choice_id:c.id});
+ for(const p of current.paused??[])action('Resume '+p.name,'resume_life',{revision:current.revision,slot:p.slot});
+ if(current.can_start_new)button('Pause and start a new life',()=>{if(busy)return;if(confirm('Pause this fictional life and begin a different one? You can resume the paused life later.'))run('new_life',{revision:current.revision,seed:randomSeed()});},true);
 }
-function renderContacts(data){$('choices').replaceChildren();$('name').textContent='Your relationships';$('story').textContent='Choose a known person to talk to. Talking never advances a year.';
- for(const c of data.contacts??[]){const b=document.createElement('button');b.textContent=c.name+(c.alive?'':' (remember)');b.onclick=()=>openScene(c.id);$('choices').append(b);}
+function renderContacts(data){
+ resetSection('Your relationships','Choose a known person to talk to. Talking never advances a year.');
+ for(const c of data.contacts??[])button(c.name+(c.alive?'':' (remember)'),()=>openScene(c.id));
+ if(!data.contacts?.length)$('story').textContent='No known contacts have been recorded yet.';
 }
-async function openScene(id,topic=''){try{const x=await call('relationship_scene',{target_id:id,topic});$('choices').replaceChildren();$('name').textContent=x.name;$('story').textContent=x.reply+'\n\n'+(x.memories??[]).map(m=>m.year+': '+m.description+' ['+m.scope+']').join('\n');const input=document.createElement('input');input.maxLength=200;input.placeholder='Ask about a memory';input.setAttribute('aria-label','Memory topic');$('choices').append(input);const find=document.createElement('button');find.textContent='Recall';find.onclick=()=>openScene(id,input.value);$('choices').append(find);for(const c of x.choices??[])action(c.label,'relationship_interact',{revision:x.revision,target_id:id,action:c.id,evidence:c.evidence});}catch(e){$('status').textContent=e.message;}}
-$('contacts').onclick=async()=>{try{renderContacts(await call('relationship_contacts'));}catch(e){$('status').textContent=e.message;}};
-$('family').onclick=async()=>{try{const f=await call('family_tree');const by=Object.fromEntries(f.nodes.map(n=>[n.id,n]));$('name').textContent='Family tree';$('story').textContent=f.nodes.map(n=>n.name+' · '+n.birth_year+'–'+(n.death_year??'living')).join('\\n')+'\\n\\n'+f.edges.map(e=>by[e.parent].name+' → '+by[e.child].name).join('\\n');$('choices').replaceChildren();for(const n of f.nodes)if(n.is_contact){const b=document.createElement('button');b.textContent='Talk to '+n.name;b.onclick=()=>openScene(n.id);$('choices').append(b);}}catch(e){$('status').textContent=e.message;}};
-async function run(name,args={}){if(busy)return;busy=true;for(const b of document.querySelectorAll('button'))b.disabled=true;$('status').textContent='Working…';try{const x=await call(name,args);const card=name==='show_life_card'?x:await call('show_life_card');busy=false;render(card);$('status').textContent=x.status==='pending'?'Not yet committed. Retry the existing decision.':'Saved world loaded.';}catch(e){$('status').textContent=e.message;busy=false;}finally{for(const b of document.querySelectorAll('button'))b.disabled=false;}}
-$('refresh').onclick=()=>run('show_life_card');run('show_life_card');
+function renderScene(x,id){
+ resetSection(x.name,x.reply+'\\n\\n'+(x.memories??[]).map(m=>m.year+': '+m.description+' ['+m.scope+']').join('\\n'));
+ const input=document.createElement('input');input.maxLength=200;input.placeholder='Ask about a memory';input.setAttribute('aria-label','Memory topic');input.disabled=busy;$('choices').append(input);
+ button('Recall memory',()=>openScene(id,input.value),true);
+ for(const c of x.choices??[])action(c.label,'relationship_interact',{revision:x.revision,target_id:id,action:c.id,evidence:c.evidence});
+}
+function renderPlan(x){
+ resetSection('Plan the year',x.warning??'Review the offered goals, then choose exactly one plan to advance one year.');
+ for(const c of x.choices??[]){
+  const section=document.createElement('article');section.className='plan-choice';$('choices').append(section);
+  const summary=document.createElement('p');summary.textContent=(c.reason??'')+(c.tradeoff?' — '+c.tradeoff:'');section.append(summary);
+  button(c.label,()=>{if(busy)return;if(confirm('Use this plan and advance one fictional year?'))run('play_planned_year',{revision:x.revision,plan_id:c.id});},false,section);
+ }
+ if(!x.choices?.length)$('story').textContent='No yearly plan is currently available.';
+}
+function openScene(id,topic=''){return read('relationship_scene',{target_id:id,topic},x=>renderScene(x,id));}
+function renderFamily(f){
+ const by=Object.fromEntries((f.nodes??[]).map(n=>[n.id,n]));
+ resetSection('Family tree',(f.nodes??[]).map(n=>n.name+' · '+n.birth_year+'–'+(n.death_year??'living')).join('\\n')+'\\n\\n'+(f.edges??[]).filter(e=>by[e.parent]&&by[e.child]).map(e=>by[e.parent].name+' → '+by[e.child].name).join('\\n'));
+ for(const n of f.nodes??[])if(n.is_contact)button('Talk to '+n.name,()=>openScene(n.id));
+}
+async function read(name,args,draw){
+ if(busy)return;setBusy(true);$('status').textContent='Reading your saved world…';$('retry-read').hidden=true;
+ try{draw(await call(name,args));$('status').textContent='Saved world loaded. No time advanced.';}
+ catch(e){$('status').textContent=e.message;$('retry-read').hidden=!$('auth').hidden;}
+ finally{setBusy(false);}
+}
+async function run(name,args={}){
+ if(busy)return;setBusy(true);$('status').textContent='Working…';$('retry-read').hidden=true;
+ try{
+  const x=await call(name,args);
+  const card=name==='show_life_card'?x:await call('show_life_card');
+  render(card);
+  $('status').textContent=card.pending||x.status==='pending'?'Not yet committed. Retry the existing decision.':name==='show_life_card'?'Saved world loaded.':'Decision committed. Your world is saved.';
+  if(name==='play_planned_year'&&!card.pending&&x.card?.plan_receipt){const p=x.card.plan_receipt;$('status').textContent+=' The planned year completed; observed changes reflect the whole simulation year.';}
+ }catch(e){
+  $('status').textContent=e.message+($('auth').hidden?' Refresh the saved world before making another decision.':'');
+  // Hide all possibly stale controls until a fresh authoritative read.
+  $('game').hidden=true;$('retry-read').hidden=!$('auth').hidden;
+ }finally{setBusy(false);}
+}
+
+$('export-save').onclick=async()=>{
+ if(busy||!current||current.stage==='start')return;setBusy(true);$('status').textContent='Preparing your save…';
+ try{
+  const x=await request('/save/export',{revision:current.revision});
+  if(x.format!=='aetherweave-save'||x.version!==1||x.revision!==current.revision)throw new Error('Unrecognized save format');
+  const url=URL.createObjectURL(new Blob([JSON.stringify(x)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='aetherweave-save-r'+x.revision+'.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);$('status').textContent='Your save file is ready to download. Keep it private.';
+ }catch(e){$('status').textContent=e.message;}
+ finally{setBusy(false);}
+};
+$('erase').onclick=async()=>{
+ if(busy||!current||current.stage==='start'||$('erase-confirm').value!=='ERASE MY WORLD'){$('status').textContent='Type ERASE MY WORLD exactly to confirm.';return;}
+ if(!confirm('Permanently erase this playtest account’s active and paused lives? Download your save first if you want to keep them.'))return;
+ setBusy(true);$('status').textContent='Erasing your game…';
+ try{const r=await request('/save/erase',{revision:current.revision,confirmation:'ERASE MY WORLD'});
+  if(r.status!=='erased')throw new Error('Erase not confirmed');
+  $('erase-confirm').value='';render(await call('show_life_card'));$('status').textContent='Your active game records have been erased.';
+ }catch(e){$('status').textContent=e.message+' Refresh before making another change.';$('game').hidden=true;$('retry-read').hidden=!$('auth').hidden;}
+ finally{setBusy(false);}
+};
+$('restore').onclick=async()=>{
+ if(busy||!current||current.stage!=='start')return;
+ const f=$('save-file').files?.[0];
+ if(!f||f.size===0||f.size>1500000){$('status').textContent='Choose a JSON save file no larger than 1.5 MB.';return;}
+ if(!confirm('Restore this fictional world into your empty account? The game will refuse to overwrite any existing life.'))return;
+ setBusy(true);$('status').textContent='Checking save and restoring…';$('retry-read').hidden=true;
+ try{
+  const x=JSON.parse(await f.text());
+  const result=await request('/save/import',x);
+  if(result.status!=='restored')throw new Error('Restore not confirmed');
+  render(await call('show_life_card'));
+  $('status').textContent='Restore complete. Your saved world is loaded.';
+ }catch(e){$('status').textContent=e.message+' Refresh the saved world before making another decision.';$('game').hidden=true;$('retry-read').hidden=!$('auth').hidden;}
+ finally{setBusy(false);}
+};
+$('contacts').onclick=()=>read('relationship_contacts',{},renderContacts);
+$('family').onclick=()=>read('family_tree',{},renderFamily);
+$('plan').onclick=()=>read('year_plan',{},renderPlan);
+$('refresh').onclick=()=>run('show_life_card');
+$('retry-read').onclick=()=>run('show_life_card');
+$('start').onclick=()=>run('start_life',{seed:randomSeed()});
+$('start-seed').onclick=()=>{const i=$('seed');if(i.value!==''&&i.checkValidity())run('start_life',{seed:Number(i.value)});else i.reportValidity();};
+run('show_life_card');
 `;

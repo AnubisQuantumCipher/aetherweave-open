@@ -25,7 +25,7 @@ for n,d in pins.items():
 worker=output/'worker'
 assets=worker/'assets';assets.mkdir(parents=True)
 registry=(src/'registry.mjs').read_text()
-for f in ('index.js','web.mjs','native-engine.mjs','registry.mjs'):shutil.copyfile(src/f,worker/f)
+for f in ('index.js','web.mjs','native-engine.mjs','registry.mjs','pilot-limits.mjs'):shutil.copyfile(src/f,worker/f)
 (worker/'dashboard.mjs').write_text('export const dashboard='+json.dumps((repo/'integrations/chatgpt/turn.html').read_text(),ensure_ascii=False)+';\n')
 modules={sha(raw['pyodide.asm.wasm']):raw['pyodide.asm.wasm']}
 for n in raw:
@@ -58,5 +58,6 @@ start=loader.index('function ye(e)');end=loader.index('s(ye,"getInstantiateWasmF
 loader=loader[:start]+'function ye(e){return function(imports,receive){const instance=new globalThis.WebAssembly.Instance(main,imports);receive(instance,main);return instance.exports}}'+loader[end:]
 loader='import {StaticWebAssembly as WebAssembly,assetFetch as fetch,main} from "./registry.mjs";\nimport _createPyodideModule from "./pyodide.asm.mjs";\nconst process=undefined;\nconst location=new URL("https://runtime.invalid/");\n'+loader
 (worker/'pyodide.mjs').write_text(loader)
-(output/'drizzle').mkdir();shutil.copyfile(src/'0000_players.sql',output/'drizzle/0000_players.sql')
+(output/'drizzle').mkdir()
+for path in sorted(src.glob('[0-9][0-9][0-9][0-9]_*.sql')):shutil.copyfile(path,output/'drizzle'/path.name)
 print('Built standalone native Worker:',worker)

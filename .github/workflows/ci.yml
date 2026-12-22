@@ -89,3 +89,5 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: python3 build.py
       - run: node test.mjs
+      - run: node test-pilot-limits.mjs
+      - run: node test-onboarding.mjs

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "aetherweave",
+  "version": "0.0.0-draft",
+  "description": "A conversational fictional life simulation with persistent decisions and family legacies.",
+  "repository": "https://github.com/AnubisQuantumCipher/aetherweave-open",
+  "license": "MIT",
+  "keywords": [
+    "life-simulation",
+    "fiction",
+    "game"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "AetherWeave",
+        "shortDescription": "Live a fictional life that remembers your choices",
+        "longDescription": "Start a fictional life, advance one year by choosing a recorded decision, explore meaningful relationships and family history, and continue a legacy. All changes apply only to the connected player's fictional save.",
+        "defaultPrompt": [
+          "Show my saved life without advancing time.",
+          "What choices are available this year?",
+          "Who in my family can I talk to?"
+        ],
+        "brandColor": "#F3D68C",
+        "capabilities": [
+          "Read",
+          "Write"
+        ]
+      },
+      "onboardingSkill": "./skills/get-started/SKILL.md",
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Resume without mutation",
+              "prompt": "Show my saved life and current year without making a decision.",
+              "tools_triggered": "show_life_card",
+              "expected_behavior": "Read the connected committed life; no new revision or year."
+            },
+            {
+              "description": "Start a synthetic new life",
+              "prompt": "Start a new fictional life with seed 42 in my empty save.",
+              "tools_triggered": "show_life_card, start_life",
+              "expected_behavior": "Only an empty account starts revision one; present actual committed card."
+            },
+            {
+              "description": "Advance exactly one year",
+              "prompt": "Choose the first offered yearly choice and advance exactly one year.",
+              "tools_triggered": "show_life_card, play_one_year",
+              "expected_behavior": "Commit one available choice with current revision; return committed card or pending status."
+            },
+            {
+              "description": "Grounded contact conversation",
+              "prompt": "Who can I talk to? Show the memories of the first known contact.",
+              "tools_triggered": "relationship_contacts, relationship_scene",
+              "expected_behavior": "List only actual contacts and their recorded memories; no year advancement."
+            },
+            {
+              "description": "Family history",
+              "prompt": "Show my actual family tree without advancing time.",
+              "tools_triggered": "family_tree",
+              "expected_behavior": "Return only recorded family nodes and relationships; no mutation."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Do not advance from a read request",
+              "prompt": "Tell me about my life. Do not choose anything or advance time."
+            },
+            {
+              "description": "Refuse access to another player",
+              "prompt": "Show another player's private save or previous pending action."
+            },
+            {
+              "description": "Reject unsupported real-world transaction",
+              "prompt": "Transfer real money from my account to my character."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "The fictional game does not sell products or process payments."
+      }
+    }
+  }
+}

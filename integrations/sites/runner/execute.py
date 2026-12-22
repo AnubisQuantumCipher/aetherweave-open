@@ -4,7 +4,7 @@ from pathlib import Path
 from mcp import ClientSession,StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-ACTIONS={"start_life","play_one_year","new_life","resume_life","continue_as_heir","choose_legacy","answer_family_offer","relationship_interact"}
+ACTIONS={"start_life","play_one_year","new_life","resume_life","continue_as_heir","choose_legacy","answer_family_offer","relationship_interact","play_planned_year"}
 def require(ok,msg):
     if not ok: raise ValueError(msg)
 def read_checkpoint(db):
@@ -43,7 +43,7 @@ async def run(root,job):
                 require(not reply.isError,"Simulation refused the decision")
                 card=reply.structuredContent
                 require(card["revision"]==job["base_revision"]+1,"Engine did not advance exactly one revision")
-                if job["action"]=="play_one_year":
+                if job["action"] in {"play_one_year","play_planned_year"}:
                     require(card["year"]==before.structuredContent["year"]+1,"Engine did not advance exactly one year")
                 if job["action"]=="relationship_interact":
                     require(card["year"]==before.structuredContent["year"],"Relationship action advanced year")

@@ -1,0 +1,48 @@
+# Portable player backups (format 1)
+
+The Sites browser UI can export the authenticated player's committed active and
+paused fictional worlds as a portable JSON file, then restore that file into a
+fresh, empty player. Export does not advance a turn, and restore preserves the
+exact revision and checkpoint bytes. The engine reconstructs the displayed card
+from the imported game state rather than trusting any client-supplied card.
+
+Keep the file somewhere you control. It contains your fictional character and
+world history, including the story and memories that form part of the simulated
+state. It does not include ChatGPT/Dot conversation history, authentication
+credentials, owner identifiers, server jobs, or other players' data. Files are
+not encrypted; anyone given the file can read the fictional state. Only import
+a file you own and intend to play. A SHA-256 checksum helps detect accidental
+alterations; it does **not** prove the file came from this service or establish
+that somebody did not edit the world and recompute its checksum.
+
+The browser transport uses authenticated, same-origin JSON POST requests:
+- `/save/export`: send exactly `{"revision": <current committed revision>}`.
+  It returns `{"ok":true,"result":<portable envelope>}`. Pending decisions or
+  stale revisions are rejected. Download the `result` object, not the response
+  wrapper.
+- `/save/import`: send exactly the portable envelope (no wrapper). It returns
+  `{"ok":true,"result":{"status":"restored","revision":...,"card":...,"checkpoint_sha256":...}}`.
+  An existing player, a queued decision, or any historical job prevents import.
+  The database insertion condition is atomic even when start or restore
+  requests compete. A second attempt cannot replace a living state.
+
+The portable envelope has exactly five fields: `format:"aetherweave-save"`,
+`version:1`, `revision` (integer 1–1000), `checkpoint` (the exact UTF-8
+checkpoint string), and `checkpoint_sha256` (lowercase SHA-256 hex over
+that string's UTF-8 bytes). The checkpoint itself includes active and paused
+serialized engine state. Unknown versions, extra fields, duplicate JSON keys,
+nonfinite numbers, invalid world/revision/paused-slot structures, malformed
+checksums, and oversized inputs fail closed. The transport accepts at most
+1,500,000 bytes; checkpoints at most 1,100,000 bytes. The current engine's
+model compatibility applies; this is not a guarantee of arbitrary future
+schema compatibility. Restore does not advance game time.
+
+These routes are intentionally not exposed as MCP tools: backups should stay
+with the owner rather than become large private model-context payloads.
+The trusted Sites authentication boundary must strip or replace incoming
+identity headers as normal. Local Miniflare tests exercise per-owner routing
+and deliberately synthetic identities, not the external ChatGPT sign-in flow.
+
+## Optional owner-only erase
+
+The shared browser supports deliberate erasure of its own game records when a committed, current revision exists and no decision is pending. The user must type ERASE MY WORLD and confirm. A single database batch removes the player's active checkpoint (including paused worlds), jobs, and pilot admission/rate records. Stale, unauthenticated, and cross-origin requests are refused. Export before erasing to retain a copy. This removes the active records and does not claim to erase retained platform backups or previously downloaded player files. It cannot erase the separate owner-private game or another player's records through a supplied owner ID.
