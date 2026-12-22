@@ -1,0 +1,96 @@
+# AetherWeave locations catalog — data-driven city/town registry used by
+# TravelAgent for optional relocation rolls and by income/cost rules.
+#
+# Each entry is one Location consumed by aetherweave.models.location.Location.
+# Loader pattern mirrors data/event_catalog.yaml: yaml.safe_load → pydantic
+# Location model with extra="forbid" → lru_cached tuple.
+#
+# Fields:
+#   id                 unique string id; "hometown" is the default protagonist
+#                      anchor and MUST be present so create_initial_world
+#                      starts find a matching registry entry.
+#   name               display name surfaced in narration + UI.
+#   type               coarse classifier — "town", "city", "metro", "village".
+#                      Free-form for now; TravelAgent treats it informationally.
+#   opportunity_score  0..1 — higher means a relocation here bumps income /
+#                      career upside. TravelAgent only considers candidates
+#                      whose score is STRICTLY GREATER than the current
+#                      location, so the upgrade ladder is monotone.
+#   cost_of_living     0..10 — informational; income agents may scale rent +
+#                      consumption against this. Defaults to 1.0 (hometown
+#                      baseline).
+
+version: 1
+locations:
+
+  - id: hometown
+    name: Hometown
+    type: town
+    opportunity_score: 0.40
+    cost_of_living: 1.00
+
+  - id: riverbend
+    name: Riverbend
+    type: town
+    opportunity_score: 0.45
+    cost_of_living: 1.05
+
+  - id: ashford
+    name: Ashford
+    type: city
+    opportunity_score: 0.55
+    cost_of_living: 1.30
+
+  - id: northgate
+    name: Northgate
+    type: city
+    opportunity_score: 0.60
+    cost_of_living: 1.45
+
+  - id: portmore
+    name: Portmore
+    type: city
+    opportunity_score: 0.65
+    cost_of_living: 1.55
+
+  - id: silverhill
+    name: Silverhill
+    type: city
+    opportunity_score: 0.68
+    cost_of_living: 1.70
+
+  - id: clearwater
+    name: Clearwater
+    type: metro
+    opportunity_score: 0.72
+    cost_of_living: 1.85
+
+  - id: vantage
+    name: Vantage
+    type: metro
+    opportunity_score: 0.78
+    cost_of_living: 2.05
+
+  - id: meridian
+    name: Meridian
+    type: metro
+    opportunity_score: 0.82
+    cost_of_living: 2.25
+
+  - id: highmoor
+    name: Highmoor
+    type: metro
+    opportunity_score: 0.85
+    cost_of_living: 2.40
+
+  - id: aurelia
+    name: Aurelia
+    type: metro
+    opportunity_score: 0.90
+    cost_of_living: 2.70
+
+  - id: capitol
+    name: Capitol
+    type: metro
+    opportunity_score: 0.95
+    cost_of_living: 3.00

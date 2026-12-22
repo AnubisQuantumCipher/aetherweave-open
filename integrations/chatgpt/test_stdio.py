@@ -1,0 +1,82 @@
+"""End-to-end checks over the real MCP stdio transport."""
+
+import asyncio
+import os
+import sys
+from pathlib import Path
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+
+async def smoke() -> None:
+    script = Path(__file__).with_name("server.py")
+    async with stdio_client(
+        StdioServerParameters(command=sys.executable, args=[str(script)], env=dict(os.environ))
+    ) as (receive, send):
+        async with ClientSession(receive, send) as session:
+            await session.initialize()
+
+            async def call(name: str, **args):
+                result = await session.call_tool(name, args)
+                assert not result.isError, result
+                assert result.structuredContent is not None, result
+                return result.structuredContent
+
+            tools = {tool.name: tool for tool in (await session.list_tools()).tools}
+            assert set(tools) == {"show_life_card", "start_life", "play_one_year", "continue_as_heir", "choose_legacy",
+                                  "new_life", "resume_life", "recap_life", "answer_family_offer", "read_life_history"}
+            uri = tools["show_life_card"].meta["ui"]["resourceUri"]
+            content = (await session.read_resource(uri)).contents[0]
+            assert content.mimeType == "text/html;profile=mcp-app"
+            assert "One life. A world that goes on." in content.text
+            assert (await call("show_life_card"))["stage"] == "start"
+            state = await call("start_life", seed=100)
+            assert (await call("start_life", seed=999)) == state
+            original = state
+            bad = await session.call_tool("play_one_year", {
+                "revision": state["revision"], "choice_id": "invent-child",
+            })
+            assert bad.isError and await call("show_life_card") == state
+            assert any(option["id"] == "social" for option in state["choices"])
+            state = await call("play_one_year", revision=state["revision"], choice_id="social")
+            assert state["year"] == original["year"] + 1
+            assert "Social decision" in state["story"] or "spend time with friends and family" in state["story"]
+            retry = await session.call_tool("play_one_year", {
+                "revision": original["revision"], "choice_id": "social",
+            })
+            assert retry.isError and await call("show_life_card") == state
+            years = 1
+            for _ in range(105):
+                if state["stage"] == "ended":
+                    break
+                state = await call("play_one_year", revision=state["revision"], choice_id="family")
+                years += 1
+            assert state["stage"] == "ended" and state["heirs"], state
+            heir = state["heirs"][0]
+            successor = await call("continue_as_heir", revision=state["revision"], heir_id=heir["id"])
+            assert successor["name"] == heir["name"] and successor["year"] == state["year"]
+            assert successor["stage"] == "legacy"
+            assert successor["legacy"]["parent_name"] == state["name"]
+            assert successor["legacy"]["inherited_cents"] > 0
+            assert {c["id"] for c in successor["legacy"]["choices"]} == {"keep", "share"}
+            assert (await call("show_life_card")) == successor
+            premature = await session.call_tool("play_one_year", {
+                "revision": successor["revision"], "choice_id": "drift",
+            })
+            assert premature.isError and await call("show_life_card") == successor
+            resolved = await call("choose_legacy", revision=successor["revision"], choice_id="share")
+            assert resolved["stage"] == "playing" and resolved["year"] == successor["year"]
+            assert "Their trust in you rose" in resolved["story"]
+            repeat = await session.call_tool("choose_legacy", {
+                "revision": successor["revision"], "choice_id": "share",
+            })
+            assert repeat.isError and await call("show_life_card") == resolved
+            following = await call("play_one_year", revision=resolved["revision"], choice_id="family")
+            assert following["year"] == resolved["year"] + 1
+            print(f"PASS: 10 MCP tools, {years} years, handoff to {heir['name']}, "
+                  "share decision and rejected duplicate; heir continued another year.")
+
+
+if __name__ == "__main__":
+    asyncio.run(smoke())

@@ -1,0 +1,9 @@
+dist/
+.openai/hosting.json
+worker/index.js
+__pycache__/
+*.sqlite
+*.pem
+*.key
+.env
+.env.*

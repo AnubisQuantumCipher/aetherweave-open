@@ -1,0 +1,120 @@
+"""Run a real MCP restart, handoff, competing-client retry, and callback."""
+
+import argparse
+import asyncio
+import json
+from contextlib import asynccontextmanager
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+from continuity import SessionStore
+
+
+@asynccontextmanager
+async def client(path):
+    script = Path(__file__).with_name("server.py")
+    env = dict(os.environ, AETHERWEAVE_ALPHA_DB=str(path))
+    async with stdio_client(StdioServerParameters(command=sys.executable, args=[str(script)], env=env)) as (r, w):
+        async with ClientSession(r, w) as s:
+            await s.initialize()
+
+            async def call(name, error=False, **args):
+                answer = await s.call_tool(name, args)
+                assert bool(answer.isError) == error, (name, answer)
+                return answer.structuredContent
+            yield call
+
+
+async def main(path, *, stop_at_offer=False):
+    async with client(path) as a:
+        state = await a("start_life", seed=100)
+        while state["stage"] != "ended" and state["revision"] < 105:
+            state = await a("play_one_year", revision=state["revision"], choice_id="family")
+        assert state["heirs"], state
+        state = await a("continue_as_heir", revision=state["revision"], heir_id=state["heirs"][0]["id"])
+        assert state["stage"] == "legacy"
+    # The first process is closed. A fresh transport must see the exact state.
+    async with client(path) as b, client(path) as c:
+        assert state == await b("show_life_card") == await c("show_life_card")
+        assert (await b("recap_life"))["revision"] == state["revision"]
+        attempts = await asyncio.gather(
+            b("choose_legacy", revision=state["revision"], choice_id="share"),
+            c("choose_legacy", revision=state["revision"], choice_id="share"),
+            return_exceptions=True,
+        )
+        assert sum(isinstance(a, dict) for a in attempts) == 1, attempts
+        state = await b("show_life_card")
+        store = SessionStore(str(path))
+        with store.session() as disk:
+            assert disk.favor is not None
+            original_year = disk.world.event_log[disk.favor.cause].year
+        for _ in range(8):
+            if state["stage"] != "playing":
+                break
+            state = await c("play_one_year", revision=state["revision"], choice_id="family")
+        assert state["stage"] == "favor", state
+        assert state["year"] >= original_year + 3
+        recap = await b("recap_life")
+        assert recap["offer"] == state["favor"]
+        history = await b("read_life_history", year=state["year"], person=state["favor"]["sibling"])
+        assert history["time_resolution"] == "year"
+        assert history["revision"] == state["revision"]
+        assert any(e["title"] == "A sibling remembers" and e["cause"]["year"] == original_year
+                   for e in history["events"])
+        assert not (await b("read_life_history", person="No Such Fictional Person"))["events"]
+        assert recap["reason"] == state["favor"]["reason"]
+        assert recap["reason"]["year"] == original_year
+        assert "from the inheritance" in recap["reason"]["description"]
+        await c("play_one_year", error=True, revision=state["revision"], choice_id="drift")
+        assert await b("show_life_card") == state
+    if stop_at_offer:
+        async with client(path) as demo:
+            assert await demo("show_life_card") == state
+            print(json.dumps({"fictional_scene": await demo("recap_life"), "offer": state["favor"]}))
+        return
+    async with client(path) as switch:
+        revision = state["revision"]
+        fresh = await switch("new_life", revision=revision)
+        assert fresh["favor"] is None and fresh["legacy"] is None
+        restored = await switch("resume_life", revision=revision + 1, slot=revision)
+        assert restored == dict(state, revision=revision + 2, paused=restored["paused"])
+        assert await switch("read_life_history", year=state["year"], person=state["favor"]["sibling"]) == dict(history, revision=revision + 2)
+        state = restored
+    # Restart again while the offer is open; accept advances no time.
+    async with client(path) as d:
+        assert await d("show_life_card") == state
+        with store.session() as disk:
+            h, s = disk.favor.heir_id, disk.favor.sibling_id
+            amount = disk.favor.cents / 100
+            before = [disk.world.characters[k].finances.liquid_savings for k in (h,s)]
+        result = await d("answer_family_offer", revision=state["revision"], choice_id="accept")
+        assert result["stage"] == "playing" and result["year"] == state["year"]
+        await d("answer_family_offer", error=True, revision=state["revision"], choice_id="accept")
+        with store.session() as disk:
+            after = [disk.world.characters[k].finances.liquid_savings for k in (h,s)]
+            assert abs(after[0]-before[0]-amount) < 0.00001
+            assert abs(after[1]-before[1]+amount) < 0.00001
+            assert disk.world.event_log[-1].cause_id == state["favor"]["reason"]["event_index"]
+        follow = await d("play_one_year", revision=result["revision"], choice_id="family")
+        assert follow["year"] == result["year"] + 1
+        print(f"PASS: MCP restarts and offer restoration, same save on two clients, one gift despite retries; "
+              f"{state['name']}'s sibling gave a traceable offer in {state['year']} for an act "
+              f"in {original_year}. Accept did not advance time; next turn advanced one year.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--demo-db", type=Path, help="New private save for the seeded demo scene")
+    args = parser.parse_args()
+    if args.demo_db:
+        if args.demo_db.exists():
+            parser.error("Refusing to overwrite an existing demo save.")
+        asyncio.run(main(args.demo_db, stop_at_offer=True))
+    else:
+        with TemporaryDirectory() as folder:
+            asyncio.run(main(Path(folder) / "fictional-life.sqlite"))

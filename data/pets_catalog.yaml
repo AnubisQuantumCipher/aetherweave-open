@@ -1,0 +1,49 @@
+# AetherWeave pets catalog — companion animal species reference.
+#
+# Each entry is one species PetsAgent can draw from when a protagonist
+# adopts. Lifespan is in human years (median, not max — by design the
+# agent rolls death once age > lifespan). Adoption weight biases the
+# species mix; loyal cuddly species are more common than exotics.
+#
+# Style: short familiar species name, plausible lifespan, evocative
+# default names the agent shuffles between. Designer-add new species
+# here without touching code.
+
+version: 1
+species:
+
+  - id: dog
+    species: dog
+    lifespan_years: 13
+    adoption_weight: 3.0
+    default_names: [Bandit, Luna, Cooper, Sadie, Max, Daisy]
+
+  - id: cat
+    species: cat
+    lifespan_years: 15
+    adoption_weight: 3.0
+    default_names: [Mittens, Oliver, Salem, Willow, Jasper, Nori]
+
+  - id: rabbit
+    species: rabbit
+    lifespan_years: 9
+    adoption_weight: 1.0
+    default_names: [Clover, Pepper, Hazel, Biscuit]
+
+  - id: parrot
+    species: parrot
+    lifespan_years: 35
+    adoption_weight: 0.6
+    default_names: [Mango, Echo, Captain, Iris]
+
+  - id: hamster
+    species: hamster
+    lifespan_years: 3
+    adoption_weight: 1.2
+    default_names: [Nibbles, Pip, Coco, Squeak]
+
+  - id: turtle
+    species: turtle
+    lifespan_years: 40
+    adoption_weight: 0.4
+    default_names: [Shelly, Kappa, Atlas, Drift]

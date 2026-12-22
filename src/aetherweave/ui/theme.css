@@ -1,0 +1,129 @@
+/* AetherWeave dark mythic palette.
+   bg #0f0c1a, fg #e8e1d0, accent gold #c5a26f, deep indigo #2d2553,
+   teal positive #5fb89f, crimson loss #c25b5b, amber opportunity #d9a45a,
+   lavender psych #a89cd9. */
+
+Screen {
+    background: #0f0c1a;
+    color: #e8e1d0;
+}
+
+Header {
+    background: #2d2553;
+    color: #c5a26f;
+    text-style: bold;
+}
+
+Footer {
+    background: #2d2553;
+    color: #c5a26f;
+}
+
+Static#portrait {
+    background: #0f0c1a;
+    color: #c5a26f;
+    border: round #2d2553;
+    padding: 1 2;
+    text-style: bold;
+}
+
+Static#vitals {
+    background: #0f0c1a;
+    color: #5fb89f;
+    border: round #2d2553;
+    padding: 1 2;
+}
+
+Static#narrative {
+    background: #0f0c1a;
+    color: #a89cd9;
+    border: round #c5a26f;
+    padding: 1 2;
+    /* Fill the centre column. Static#narrative was clipping mid-word
+       at the bottom of the pane after a fast-forward; using 1fr lets
+       the box grow with the column, and overflow-y:auto adds a
+       scrollbar when the prose still overflows on small terminals. */
+    height: 1fr;
+    overflow-y: auto;
+}
+
+TextArea#log {
+    background: #0f0c1a;
+    color: #e8e1d0;
+    border: round #2d2553;
+    /* Min-height so the scrollback during fast-forward stays readable —
+       Textual's TextArea otherwise collapses to a single visible row on
+       very tall narrative payloads. */
+    min-height: 6;
+}
+
+/* Auxiliary classes used by event styling. */
+.event-positive    { color: #5fb89f; }
+.event-loss        { color: #c25b5b; }
+.event-opportunity { color: #d9a45a; }
+.event-psych       { color: #a89cd9; }
+
+/* OCEAN radar pinned to the left rail. Height is bounded so the
+   Braille canvas (11 rows) renders fully without pushing the log
+   off-screen on small terminals. */
+OceanRadar#ocean-radar {
+    background: #0f0c1a;
+    color: #a89cd9;
+    border: round #2d2553;
+    height: 13;
+    padding: 0 1;
+    content-align: center middle;
+}
+
+/* Sparklines in the centre rail. Two short rows is enough to make
+   the trend legible without crowding the narrative panel. */
+LifeSparkline#sparkline-vitality {
+    background: #0f0c1a;
+    border: round #2d2553;
+    height: 3;
+}
+LifeSparkline#sparkline-vitality > .sparkline--max-color { color: #5fb89f; }
+LifeSparkline#sparkline-vitality > .sparkline--min-color { color: #5fb89f 30%; }
+
+LifeSparkline#sparkline-stress {
+    background: #0f0c1a;
+    border: round #2d2553;
+    height: 3;
+}
+LifeSparkline#sparkline-stress > .sparkline--max-color { color: #c25b5b; }
+LifeSparkline#sparkline-stress > .sparkline--min-color { color: #c25b5b 30%; }
+
+/* Fame sparkline mirrors the vitality/stress band but in the gold accent
+   so the three timelines stack legibly. */
+FameSparkline#sparkline-fame {
+    background: #0f0c1a;
+    border: round #2d2553;
+    height: 3;
+}
+FameSparkline#sparkline-fame > .sparkline--max-color { color: #c5a26f; }
+FameSparkline#sparkline-fame > .sparkline--min-color { color: #c5a26f 30%; }
+
+/* Right-rail context tabs sit under the existing #context Static. */
+ContextTabs#context-tabs {
+    background: #0f0c1a;
+    border: round #2d2553;
+    height: 14;
+}
+
+/* AchievementToast lives under the log as a one-shot banner. Auto-height
+   so a missing subtitle collapses cleanly. */
+AchievementToast#achievement-toast {
+    background: #0f0c1a;
+    color: #c5a26f;
+    border: round #c5a26f;
+    height: auto;
+    padding: 0 1;
+}
+
+/* Footer-style storyteller status: single-line indicator. */
+StorytellerStatus#storyteller-status {
+    background: #2d2553;
+    color: #c5a26f;
+    height: 1;
+    padding: 0 1;
+}

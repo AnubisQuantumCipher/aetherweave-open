@@ -1,0 +1,94 @@
+# AetherWeave hobbies catalog — recreational pursuits the HobbiesAgent
+# can draw from when a protagonist picks up a new pastime.
+#
+# Each entry is one hobby template consumed by HobbiesAgent. Pattern
+# mirrors data/pets_catalog.yaml: yaml.safe_load -> pydantic
+# HobbyTemplate model with extra="forbid" -> lru_cached tuple.
+#
+# Fields:
+#   id              stable string id; persisted on Character.hobbies
+#   name            short human-readable label
+#   skill_tag       which skill axis this hobby touches (informational)
+#   trait_affinity  Big Five / custom axis biasing pick weighting
+#                   (one of: openness, conscientiousness, extraversion,
+#                            agreeableness, neuroticism, ambition,
+#                            risk_tolerance, traditionalism, curiosity)
+#   stress_relief   per-tick stress shave at engagement=1.0; 0..0.05.
+#
+# Design: 10+ entries spanning trait axes so trait-weighted picking
+# produces a non-degenerate selection across personality profiles.
+
+version: 1
+hobbies:
+
+  - id: painting
+    name: Painting
+    skill_tag: art
+    trait_affinity: openness
+    stress_relief: 0.04
+
+  - id: gardening
+    name: Gardening
+    skill_tag: horticulture
+    trait_affinity: conscientiousness
+    stress_relief: 0.035
+
+  - id: chess
+    name: Chess
+    skill_tag: strategy
+    trait_affinity: conscientiousness
+    stress_relief: 0.02
+
+  - id: hiking
+    name: Hiking
+    skill_tag: outdoors
+    trait_affinity: openness
+    stress_relief: 0.045
+
+  - id: cooking
+    name: Cooking
+    skill_tag: culinary
+    trait_affinity: agreeableness
+    stress_relief: 0.03
+
+  - id: reading
+    name: Reading
+    skill_tag: literature
+    trait_affinity: openness
+    stress_relief: 0.025
+
+  - id: woodworking
+    name: Woodworking
+    skill_tag: craft
+    trait_affinity: conscientiousness
+    stress_relief: 0.04
+
+  - id: dance
+    name: Dance
+    skill_tag: movement
+    trait_affinity: extraversion
+    stress_relief: 0.04
+
+  - id: photography
+    name: Photography
+    skill_tag: visual
+    trait_affinity: curiosity
+    stress_relief: 0.03
+
+  - id: martial_arts
+    name: Martial Arts
+    skill_tag: combat
+    trait_affinity: risk_tolerance
+    stress_relief: 0.045
+
+  - id: music
+    name: Music
+    skill_tag: performance
+    trait_affinity: openness
+    stress_relief: 0.05
+
+  - id: volunteering
+    name: Volunteering
+    skill_tag: service
+    trait_affinity: agreeableness
+    stress_relief: 0.035

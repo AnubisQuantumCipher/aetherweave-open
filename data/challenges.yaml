@@ -1,0 +1,125 @@
+# AetherWeave challenge modes — data-driven life starts.
+#
+# Each entry is one Challenge consumed by aetherweave.simulation.challenges.
+# Loader pattern mirrors data/legacy_ribbons.yaml: yaml.safe_load → pydantic
+# Challenge model with extra="forbid" → lru_cached tuple.
+#
+# init_overrides is a small DSL applied AFTER create_initial_world(seed) so
+# every challenge inherits the same deterministic protagonist + social-circle
+# seeding. Supported keys (unknown keys fail closed — typos raise on load):
+#
+#   wealth_proxy           float 0..1 — values_alignment['wealth_proxy']
+#   reputation.<axis>      float -1..1 — axis ∈ {legal,social,professional,
+#                                                  fulfillment,criminal_record}
+#   trait_bias.<field>     float -2..2 added to protagonist.traits.<field>
+#                          (clamped to model bounds)
+#   values_alignment.<k>   float 0..1 — overwrite values_alignment[k]
+#   starting_year          int — overwrite WorldState.current_year (Late Start)
+#   macro_seed             list of records — pre-seeded WorldState.macro_events
+#                          (Plague Era preloads a recent pandemic so the
+#                          protagonist lives through the aftermath)
+#   world_econ_mood        float -0.9..0.9 — overwrite WorldState.world_econ_mood
+#
+# success_hints is free-form prose surfaced in the CLI / TUI selector to give
+# the operator a flavor goal. Never read by the engine.
+
+version: 1
+challenges:
+
+  - id: rags_to_riches
+    title: Rags to Riches
+    description: Born with nothing. Make something.
+    init_overrides:
+      wealth_proxy: 0.05
+      reputation.professional: -0.2
+      reputation.social: -0.1
+      trait_bias.ambition: 0.8
+      trait_bias.conscientiousness: 0.4
+    success_hints: |
+      Climb from near-zero wealth to a stable career and lasting reputation.
+      Target: end-of-life wealth_proxy >= 0.7 and a clean criminal record.
+
+  - id: born_to_privilege
+    title: Born to Privilege
+    description: Inherited wealth, name, and expectations. Don't squander it.
+    init_overrides:
+      wealth_proxy: 0.9
+      reputation.professional: 0.3
+      reputation.social: 0.4
+      trait_bias.openness: 0.3
+      trait_bias.conscientiousness: -0.2
+    success_hints: |
+      Hold the line: end of life with wealth_proxy still >= 0.7, no jail time,
+      and at least one child who inherits a stable lineage.
+
+  - id: quiet_life
+    title: Quiet Life
+    description: No drama. No ambition. Just contentment.
+    init_overrides:
+      wealth_proxy: 0.45
+      trait_bias.ambition: -0.8
+      trait_bias.neuroticism: -0.3
+      values_alignment.stability: 0.85
+      values_alignment.achievement: 0.2
+    success_hints: |
+      Live a long, low-volatility life — minimal career changes, lasting
+      marriage, vitality preserved past 75. The Steady Anchor ribbon awaits.
+
+  - id: stormy_genius
+    title: Stormy Genius
+    description: Brilliant, volatile, and unable to sit still.
+    init_overrides:
+      wealth_proxy: 0.35
+      trait_bias.openness: 1.2
+      trait_bias.neuroticism: 0.9
+      trait_bias.curiosity: 1.0
+      trait_bias.conscientiousness: -0.3
+      trait_bias.risk_tolerance: 0.7
+    success_hints: |
+      Convert turbulence into output: collect multiple career pivots while
+      keeping mental_stability above 35 and a meaningful relationship intact.
+
+  - id: shadow_past
+    title: Shadow Past
+    description: A criminal record before the story even begins.
+    init_overrides:
+      wealth_proxy: 0.2
+      reputation.criminal_record: -0.45
+      reputation.legal: -0.3
+      reputation.social: -0.25
+      trait_bias.risk_tolerance: 0.5
+      trait_bias.agreeableness: -0.3
+    success_hints: |
+      Earn the Crooked Survivor ribbon: live past 60 and keep the record from
+      sliding further negative, or rebuild reputation.social above 0.0.
+
+  - id: plague_era
+    title: Plague Era
+    description: Born into a world still recovering from a pandemic.
+    init_overrides:
+      wealth_proxy: 0.3
+      world_econ_mood: -0.55
+      macro_seed:
+        - kind: pandemic
+          mood_shift: -0.4
+          duration_hint: 3
+          year_offset: -2
+        - kind: recession
+          mood_shift: -0.35
+          duration_hint: 3
+          year_offset: -1
+    success_hints: |
+      Macro chaos is loaded — recession ripples are already in flight. Survive
+      childhood and reach a stable career by 35.
+
+  - id: late_start
+    title: Late Start
+    description: The clock has already run. Make the back half count.
+    init_overrides:
+      wealth_proxy: 0.4
+      starting_year_offset: 35
+      trait_bias.ambition: 0.6
+      trait_bias.conscientiousness: 0.5
+    success_hints: |
+      Protagonist begins mid-life. Late Bloomer ribbon territory — make a
+      second-act career pivot land, or reach 75 with vitality above 70.

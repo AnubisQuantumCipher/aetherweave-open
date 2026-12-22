@@ -1,0 +1,126 @@
+# AetherWeave crime catalog — designer-authored offense table.
+#
+# Each entry shapes one possible criminal incident. The CrimeAgent rolls a
+# low-probability gate each year (modulated by conscientiousness +
+# fulfillment reputation), and on hit picks a weighted entry whose
+# age range covers the protagonist's current age.
+#
+# Fields per entry:
+#   id              stable identifier (no duplicates allowed)
+#   kind            short label written onto CrimeRecord.kind
+#   severity        0..1 — how morally/legally severe (Pydantic-clamped)
+#   age_min/max     eligibility window (inclusive)
+#   caught_p        0..1 — probability the crime ends in arrest
+#   sentence_years  prison years if caught (0 for fines/misdemeanors)
+#   weight          relative likelihood among eligible entries (default 1.0)
+
+version: 1
+crimes:
+
+  - id: petty_theft
+    kind: petty theft
+    severity: 0.15
+    age_min: 12
+    age_max: 80
+    caught_p: 0.35
+    sentence_years: 0
+    weight: 2.0
+
+  - id: shoplifting
+    kind: shoplifting
+    severity: 0.10
+    age_min: 12
+    age_max: 70
+    caught_p: 0.40
+    sentence_years: 0
+    weight: 2.5
+
+  - id: vandalism
+    kind: vandalism
+    severity: 0.20
+    age_min: 12
+    age_max: 40
+    caught_p: 0.30
+    sentence_years: 0
+    weight: 1.5
+
+  - id: bar_brawl
+    kind: assault (bar brawl)
+    severity: 0.35
+    age_min: 18
+    age_max: 55
+    caught_p: 0.45
+    sentence_years: 1
+    weight: 1.5
+
+  - id: dui
+    kind: driving under the influence
+    severity: 0.40
+    age_min: 18
+    age_max: 80
+    caught_p: 0.55
+    sentence_years: 0
+    weight: 1.8
+
+  - id: tax_fraud
+    kind: tax fraud
+    severity: 0.50
+    age_min: 25
+    age_max: 75
+    caught_p: 0.25
+    sentence_years: 2
+    weight: 1.2
+
+  - id: burglary
+    kind: burglary
+    severity: 0.55
+    age_min: 16
+    age_max: 55
+    caught_p: 0.50
+    sentence_years: 4
+    weight: 1.0
+
+  - id: embezzlement
+    kind: embezzlement
+    severity: 0.60
+    age_min: 25
+    age_max: 65
+    caught_p: 0.40
+    sentence_years: 5
+    weight: 0.8
+
+  - id: aggravated_assault
+    kind: aggravated assault
+    severity: 0.70
+    age_min: 18
+    age_max: 55
+    caught_p: 0.60
+    sentence_years: 7
+    weight: 0.6
+
+  - id: armed_robbery
+    kind: armed robbery
+    severity: 0.80
+    age_min: 18
+    age_max: 50
+    caught_p: 0.65
+    sentence_years: 10
+    weight: 0.4
+
+  - id: arson
+    kind: arson
+    severity: 0.85
+    age_min: 16
+    age_max: 60
+    caught_p: 0.55
+    sentence_years: 12
+    weight: 0.3
+
+  - id: homicide
+    kind: homicide
+    severity: 0.98
+    age_min: 18
+    age_max: 70
+    caught_p: 0.75
+    sentence_years: 25
+    weight: 0.15

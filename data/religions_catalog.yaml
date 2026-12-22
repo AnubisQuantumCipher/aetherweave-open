@@ -1,0 +1,55 @@
+# AetherWeave religions catalog — faith identities consulted by ReligionAgent.
+#
+# Each entry is one Religion (see src/aetherweave/models/religion.py).
+# Loaded once per ReligionAgent via yaml.safe_load + pydantic strict
+# validation, cached as a tuple. Same shape as the other data/*.yaml
+# catalogs (event_catalog, legacy_ribbons, aspirations_catalog).
+#
+# Fields:
+#   id                  stable string id; persisted on Character.religion_id
+#   name                player-facing label
+#   devotion_required   in [0.0, 1.0]; advisory tier — higher = more demanding
+#   tags                free-form tag list (used by future analytics + memoirs)
+#
+# Design: 6+ entries spanning a wide tradition range so the at-18 choice
+# is non-degenerate. Secular protagonists are modeled by religion_id=None;
+# the catalog itself never carries a "no religion" entry — that's the
+# absence-of-choice, not a faith.
+
+version: 1
+religions:
+
+  - id: catholicism
+    name: Catholicism
+    devotion_required: 0.55
+    tags: [christianity, ritual, sacramental]
+
+  - id: protestantism
+    name: Protestantism
+    devotion_required: 0.45
+    tags: [christianity, scripture, congregational]
+
+  - id: islam
+    name: Islam
+    devotion_required: 0.65
+    tags: [abrahamic, daily_prayer, fasting]
+
+  - id: judaism
+    name: Judaism
+    devotion_required: 0.55
+    tags: [abrahamic, tradition, sabbath]
+
+  - id: hinduism
+    name: Hinduism
+    devotion_required: 0.5
+    tags: [dharmic, polytheist, festival]
+
+  - id: buddhism
+    name: Buddhism
+    devotion_required: 0.5
+    tags: [dharmic, contemplative, monastic]
+
+  - id: spiritual_unaffiliated
+    name: Spiritual but Unaffiliated
+    devotion_required: 0.3
+    tags: [eclectic, personal, syncretic]

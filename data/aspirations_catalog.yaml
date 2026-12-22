@@ -1,0 +1,219 @@
+# AetherWeave aspirations catalog — Sims-style multi-year personal goals,
+# now as ordered MILESTONE TREES.
+#
+# Each entry is one AspirationTemplate consumed by AspirationsAgent.
+# Pattern mirrors data/legacy_ribbons.yaml: yaml.safe_load → pydantic
+# AspirationTemplate model with extra="forbid" → lru_cached tuple.
+#
+# Fields:
+#   id                     stable string id; persisted on Character.aspirations
+#   title                  short evocative phrase shown to the player
+#   target_tag             single-bar fallback tag (used only when an
+#                          aspiration has NO milestones). Kept reachable.
+#   required_count         single-bar fallback threshold.
+#   trait_match            which TraitVector axis biases selection at age 16
+#   required_skill_floor   optional {skill_name: floor 0..10}; withholds
+#                          progress until met.
+#   milestones             ORDERED sub-goals. Each {id, title, target_tag,
+#                          required_count}. The agent walks them in sequence
+#                          (milestone N+1 gated behind N) and completes the
+#                          aspiration when the last is reached. Every
+#                          milestone target_tag is a tag a real agent emits
+#                          so the ladder is reachable by construction:
+#                            skill_milestone   SkillLadderAgent (any skill up)
+#                            creative_success  skill domains writing/painting/
+#                                              music/photography
+#                            study_milestone   skill domains programming/
+#                                              research/chess
+#                            athletic_milestone skill domains fitness/climbing
+#                            leadership        skill domains public_speaking/
+#                                              negotiation
+#                            cultural          CulturalEventAgent
+#                            move              TravelAgent relocations
+#                            new_tie           SocialAgent
+#                            marriage / birth  FamilyAgent
+#                            promo             CareerAgent
+#                            volunteer         VolunteerAgent
+#   reward_trait           optional {axis: delta} applied ONCE on full
+#                          completion (clamped to [-2, 2]) — the terminal
+#                          reward of the long arc.
+
+version: 1
+aspirations:
+
+  - id: master_craft
+    title: Master a Craft
+    target_tag: skill_milestone
+    required_count: 14
+    trait_match: conscientiousness
+    reward_trait:
+      conscientiousness: 0.15
+    milestones:
+      - {id: craft_breakthrough, title: First Breakthrough, target_tag: skill_milestone, required_count: 2}
+      - {id: craft_journeyman, title: Journeyman, target_tag: skill_milestone, required_count: 5}
+      - {id: craft_recognized, title: Recognized Talent, target_tag: skill_milestone, required_count: 9}
+      - {id: craft_master, title: Master of the Craft, target_tag: skill_milestone, required_count: 14}
+
+  - id: bestselling_author
+    title: Bestselling Author
+    target_tag: creative_success
+    required_count: 7
+    trait_match: openness
+    required_skill_floor:
+      writing: 4.0
+    reward_trait:
+      openness: 0.15
+    milestones:
+      - {id: author_voice, title: Found My Voice, target_tag: creative_success, required_count: 2}
+      - {id: author_published, title: Published, target_tag: creative_success, required_count: 4}
+      - {id: author_acclaimed, title: Acclaimed, target_tag: creative_success, required_count: 7}
+
+  - id: serial_entrepreneur
+    title: Serial Entrepreneur
+    target_tag: promo
+    required_count: 6
+    trait_match: ambition
+    reward_trait:
+      ambition: 0.15
+    milestones:
+      - {id: ent_first_win, title: First Venture, target_tag: promo, required_count: 1}
+      - {id: ent_scaling, title: Scaling Up, target_tag: promo, required_count: 3}
+      - {id: ent_mogul, title: Mogul, target_tag: promo, required_count: 6}
+
+  - id: lifelong_scholar
+    title: Lifelong Scholar
+    target_tag: study_milestone
+    required_count: 10
+    trait_match: curiosity
+    reward_trait:
+      curiosity: 0.15
+    milestones:
+      - {id: scholar_student, title: Devoted Student, target_tag: study_milestone, required_count: 3}
+      - {id: scholar_expert, title: Subject Expert, target_tag: study_milestone, required_count: 7}
+      - {id: scholar_sage, title: Sage, target_tag: study_milestone, required_count: 10}
+
+  - id: pillar_of_community
+    title: Pillar of the Community
+    target_tag: volunteer
+    required_count: 12
+    trait_match: agreeableness
+    reward_trait:
+      agreeableness: 0.15
+    milestones:
+      - {id: comm_helping_hand, title: Lending a Hand, target_tag: volunteer, required_count: 2}
+      - {id: comm_fixture, title: Community Fixture, target_tag: volunteer, required_count: 6}
+      - {id: comm_pillar, title: Pillar of the Community, target_tag: volunteer, required_count: 12}
+
+  - id: world_traveler
+    title: World Traveler
+    target_tag: move
+    required_count: 6
+    trait_match: openness
+    reward_trait:
+      openness: 0.1
+      curiosity: 0.1
+    milestones:
+      - {id: travel_first, title: First Departure, target_tag: move, required_count: 1}
+      - {id: travel_seasoned, title: Seasoned Wanderer, target_tag: move, required_count: 3}
+      - {id: travel_citizen, title: Citizen of the World, target_tag: move, required_count: 6}
+
+  - id: family_legacy
+    title: Build a Family Legacy
+    target_tag: birth
+    required_count: 3
+    trait_match: traditionalism
+    reward_trait:
+      agreeableness: 0.1
+      traditionalism: 0.1
+    milestones:
+      - {id: fam_married, title: Married, target_tag: marriage, required_count: 1}
+      - {id: fam_first_child, title: First Child, target_tag: birth, required_count: 1}
+      - {id: fam_growing, title: A Growing Family, target_tag: birth, required_count: 3}
+
+  - id: athletic_peak
+    title: Reach the Athletic Peak
+    target_tag: athletic_milestone
+    required_count: 6
+    trait_match: conscientiousness
+    required_skill_floor:
+      fitness: 6.0
+    reward_trait:
+      conscientiousness: 0.1
+    milestones:
+      - {id: ath_training, title: In Training, target_tag: athletic_milestone, required_count: 2}
+      - {id: ath_competitor, title: Competitor, target_tag: athletic_milestone, required_count: 4}
+      - {id: ath_peak, title: Peak Form, target_tag: athletic_milestone, required_count: 6}
+
+  - id: social_butterfly
+    title: Social Butterfly
+    target_tag: new_tie
+    required_count: 15
+    trait_match: extraversion
+    reward_trait:
+      extraversion: 0.15
+    milestones:
+      - {id: soc_first_circle, title: First Circle, target_tag: new_tie, required_count: 3}
+      - {id: soc_connected, title: Well-Connected, target_tag: new_tie, required_count: 8}
+      - {id: soc_hub, title: Social Hub, target_tag: new_tie, required_count: 15}
+
+  - id: thrill_seeker
+    title: Thrill Seeker
+    target_tag: move
+    required_count: 5
+    trait_match: risk_tolerance
+    reward_trait:
+      risk_tolerance: 0.15
+    milestones:
+      - {id: thrill_first_leap, title: First Leap, target_tag: move, required_count: 1}
+      - {id: thrill_restless, title: Restless Spirit, target_tag: move, required_count: 3}
+      - {id: thrill_untamed, title: Untamed, target_tag: move, required_count: 5}
+
+  - id: inner_peace
+    title: Find Inner Peace
+    target_tag: cultural
+    required_count: 10
+    trait_match: neuroticism
+    reward_trait:
+      neuroticism: -0.2
+    milestones:
+      - {id: peace_stillness, title: Moments of Stillness, target_tag: cultural, required_count: 3}
+      - {id: peace_practice, title: A Steady Practice, target_tag: cultural, required_count: 6}
+      - {id: peace_equanimity, title: Equanimity, target_tag: cultural, required_count: 10}
+
+  - id: civic_leader
+    title: Civic Leader
+    target_tag: promo
+    required_count: 5
+    trait_match: ambition
+    reward_trait:
+      ambition: 0.1
+      extraversion: 0.1
+    milestones:
+      - {id: civic_first_rung, title: First Rung, target_tag: promo, required_count: 1}
+      - {id: civic_rising, title: Rising Voice, target_tag: promo, required_count: 3}
+      - {id: civic_leadership, title: Trusted Leader, target_tag: leadership, required_count: 3}
+
+  - id: arts_patron
+    title: Patron of the Arts
+    target_tag: cultural
+    required_count: 10
+    trait_match: openness
+    reward_trait:
+      openness: 0.1
+    milestones:
+      - {id: arts_first_gallery, title: First Gallery, target_tag: cultural, required_count: 2}
+      - {id: arts_regular, title: Regular Patron, target_tag: cultural, required_count: 5}
+      - {id: arts_pillar, title: Pillar of the Scene, target_tag: cultural, required_count: 10}
+
+  - id: wealth_builder
+    title: Build Lasting Wealth
+    target_tag: promo
+    required_count: 7
+    trait_match: ambition
+    reward_trait:
+      ambition: 0.1
+      conscientiousness: 0.1
+    milestones:
+      - {id: wealth_first_raise, title: First Raise, target_tag: promo, required_count: 1}
+      - {id: wealth_climbing, title: Climbing, target_tag: promo, required_count: 4}
+      - {id: wealth_secure, title: Secure for Life, target_tag: promo, required_count: 7}

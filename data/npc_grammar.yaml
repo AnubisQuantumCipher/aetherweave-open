@@ -1,0 +1,114 @@
+# AetherWeave background-NPC history grammar.
+#
+# A Caves-of-Qud-style replacement grammar paired with a tiny state
+# machine. Loaded by procedural/grammars.py; produces one-or-two-sentence
+# backstories for crowd NPCs without burning LLM budget.
+#
+# Two halves:
+#
+# 1. ``grammar`` — dict[str, list[str]]. Each value is a list of
+#    candidate strings, each candidate may contain {placeholder} tokens
+#    that recursively resolve against other keys. Terminal candidates
+#    contain no braces. The engine refuses cycles and fails closed if
+#    a placeholder is undefined (so a YAML typo can never ship as
+#    "raised in the {unknown_place}").
+#
+# 2. ``state_machine`` — start state + transitions. Each transition is
+#    (next_state, event_template). The engine walks N steps from
+#    ``start``, picks one transition per step uniformly, and renders
+#    the event_template through the grammar. Composed in order they
+#    become the NPC backstory.
+
+version: 1
+
+grammar:
+  # ----- name fragments (cheap secondary NPCs; not a substitute for
+  # procedural/names.py — these are evocative noun-phrases, not names).
+  honorific:
+    - "old"
+    - "young"
+    - "wandering"
+    - "stubborn"
+    - "soft-spoken"
+    - "iron-handed"
+
+  # ----- place fragments.
+  place:
+    - "the river docks"
+    - "a dust-bowl farm"
+    - "a clockmaker's loft"
+    - "the canal city"
+    - "an orchard valley"
+    - "the foundry quarter"
+    - "a coastal trawler town"
+
+  region:
+    - "{place} far to the north"
+    - "{place} downriver"
+    - "{place} across the marshes"
+    - "{place}"
+
+  # ----- profession / role nouns.
+  trade:
+    - "carter"
+    - "shipwright"
+    - "scrivener"
+    - "midwife"
+    - "tinker"
+    - "ferrier"
+    - "lamplighter"
+
+  # ----- early-life events.
+  early_life:
+    - "grew up in {region}"
+    - "was orphaned young and raised by a {honorific} {trade}"
+    - "ran away from {place} as a child"
+    - "apprenticed under a {honorific} {trade}"
+    - "spent the first years on the road with travelling kin"
+    - "learned to read late, in the back of a {trade}'s shop"
+
+  # ----- career events.
+  career:
+    - "made a steady living as a {trade}"
+    - "rose to foreman over a crew of {trade}s"
+    - "drifted between trades, never settling"
+    - "saved enough to open a small shop in {place}"
+    - "took a long contract that kept them away for years"
+    - "built a quiet reputation among the {trade}s of {place}"
+
+  # ----- tragedy events.
+  tragedy:
+    - "lost a sibling in a winter that came too hard"
+    - "was burned out of {place} and started again with nothing"
+    - "buried a child before the child could walk"
+    - "watched a partner sail away and never return"
+    - "took an injury that left one hand weak forever"
+    - "fell into debt to a {honorific} {trade} and paid it off slowly"
+
+  # ----- redemption events.
+  redemption:
+    - "found family again among the {trade}s of {place}"
+    - "raised an orphaned cousin to adulthood"
+    - "paid off the last debt and slept easy for the first time"
+    - "made peace with a {honorific} {trade} they once wronged"
+    - "came home to {place} after years away"
+    - "passed the trade on to an apprentice and stepped back"
+
+state_machine:
+  start: early_life
+  # next-state + event-template (template is a grammar key — picked
+  # uniformly from that key's candidate list at render time).
+  transitions:
+    early_life:
+      - ["career", "early_life"]
+      - ["tragedy", "early_life"]
+    career:
+      - ["career", "career"]
+      - ["tragedy", "career"]
+      - ["redemption", "career"]
+    tragedy:
+      - ["redemption", "tragedy"]
+      - ["career", "tragedy"]
+    redemption:
+      - ["redemption", "redemption"]
+      - ["career", "redemption"]

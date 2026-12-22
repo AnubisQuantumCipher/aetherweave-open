@@ -1,0 +1,172 @@
+# AetherWeave occupations catalog — career reference data.
+#
+# Each entry is one Occupation consumed by CareerCatalogExpansionAgent.
+# Pattern mirrors data/pets_catalog.yaml: yaml.safe_load → pydantic
+# Occupation model with extra="forbid" → lru_cached tuple.
+#
+# Fields:
+#   id        stable lowercase snake_case identifier
+#   title     human-readable occupation name
+#   sector    broad employment sector (one of: tech, healthcare, education,
+#             trades, hospitality, finance, legal, public_safety,
+#             transportation, media, science, sales, design, government,
+#             agriculture, real_estate, marketing)
+#   income    median annual income in USD (30000 .. 300000)
+#   prestige  social-prestige score in [0.0, 1.0]
+#
+# Design: 25 entries spanning income brackets and prestige tiers so
+# downstream catalog consumers (future CareerAgent expansion, narrative
+# weaver flavor) can pick from a representative range.
+
+version: 1
+occupations:
+
+  - id: software_engineer
+    title: Software Engineer
+    sector: tech
+    income: 140000
+    prestige: 0.72
+
+  - id: doctor
+    title: Physician
+    sector: healthcare
+    income: 250000
+    prestige: 0.95
+
+  - id: teacher
+    title: Teacher
+    sector: education
+    income: 55000
+    prestige: 0.60
+
+  - id: electrician
+    title: Electrician
+    sector: trades
+    income: 65000
+    prestige: 0.45
+
+  - id: chef
+    title: Chef
+    sector: hospitality
+    income: 58000
+    prestige: 0.55
+
+  - id: accountant
+    title: Accountant
+    sector: finance
+    income: 78000
+    prestige: 0.55
+
+  - id: lawyer
+    title: Lawyer
+    sector: legal
+    income: 165000
+    prestige: 0.88
+
+  - id: nurse
+    title: Registered Nurse
+    sector: healthcare
+    income: 82000
+    prestige: 0.75
+
+  - id: mechanic
+    title: Auto Mechanic
+    sector: trades
+    income: 48000
+    prestige: 0.30
+
+  - id: social_worker
+    title: Social Worker
+    sector: public_safety
+    income: 52000
+    prestige: 0.55
+
+  - id: pilot
+    title: Airline Pilot
+    sector: transportation
+    income: 200000
+    prestige: 0.82
+
+  - id: journalist
+    title: Journalist
+    sector: media
+    income: 58000
+    prestige: 0.50
+
+  - id: professor
+    title: University Professor
+    sector: education
+    income: 110000
+    prestige: 0.90
+
+  - id: salesperson
+    title: Salesperson
+    sector: sales
+    income: 62000
+    prestige: 0.30
+
+  - id: designer
+    title: Graphic Designer
+    sector: design
+    income: 60000
+    prestige: 0.50
+
+  - id: dentist
+    title: Dentist
+    sector: healthcare
+    income: 180000
+    prestige: 0.85
+
+  - id: paramedic
+    title: Paramedic
+    sector: public_safety
+    income: 50000
+    prestige: 0.65
+
+  - id: librarian
+    title: Librarian
+    sector: education
+    income: 56000
+    prestige: 0.50
+
+  - id: scientist
+    title: Research Scientist
+    sector: science
+    income: 105000
+    prestige: 0.85
+
+  - id: architect
+    title: Architect
+    sector: design
+    income: 95000
+    prestige: 0.75
+
+  - id: manager
+    title: Operations Manager
+    sector: finance
+    income: 105000
+    prestige: 0.60
+
+  - id: farmer
+    title: Farmer
+    sector: agriculture
+    income: 45000
+    prestige: 0.40
+
+  - id: real_estate_agent
+    title: Real Estate Agent
+    sector: real_estate
+    income: 72000
+    prestige: 0.45
+
+  - id: financial_advisor
+    title: Financial Advisor
+    sector: finance
+    income: 115000
+    prestige: 0.65
+
+  - id: marketing_manager
+    title: Marketing Manager
+    sector: marketing
+    income: 130000
+    prestige: 0.60

@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  test:
+    name: tests (py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python }}
+
+      - name: Sync dependencies
+        run: uv sync --extra mcp --extra viz
+
+      - name: Full test suite
+        run: uv run pytest -q
+
+      - name: SSOT property invariants
+        run: uv run pytest tests/property/test_coherence_invariants.py -q
+
+      - name: Headless sim smoke (deterministic)
+        run: uv run aetherweave sim --lives 2 --years 30 --seed 1729
+
+      - name: Strategy harness smoke
+        run: >-
+          uv run python -m scripts.sim_harness
+          --lives 5 --seed 123 --strategies family,career,balanced
+
+      - name: MCP server self-check
+        run: >-
+          uv run python -c "from aetherweave import mcp_server;
+          names = mcp_server._tool_names();
+          assert 'play_turn' in names and 'get_canonical' in names, names;
+          print(f'{len(names)} MCP tools registered')"
+
+  sites-bridge:
+    name: Sites bridge (isolated synthetic world)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: uv sync --locked --extra sites
+      - name: Verify local MCP transport and Sites engine bridge
+        shell: bash
+        run: |
+          export PATH="$PWD/.venv/bin:$PATH"
+          export PYTHONPATH="$PWD/src"
+          python -B integrations/chatgpt/test_stdio.py
+          python -B integrations/chatgpt/test_legacy.py
+          python -B integrations/chatgpt/test_lives.py
+          python -B integrations/chatgpt/test_continuity.py
+          node integrations/chatgpt/test_card.mjs
+          cd integrations/sites
+          node configure.mjs appgprj_ci "$RUNNER_TEMP/aetherweave-test-key"
+          bash scripts/build.sh
+          node scripts/validate-artifact.mjs
+          node test-bridge.mjs ../.. "$RUNNER_TEMP/aetherweave-test-key/signing-key.pem"

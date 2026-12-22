@@ -1,0 +1,250 @@
+"""WorldState, Event, ActionIntent, YearResult, and root simulation state."""
+from __future__ import annotations
+
+from typing import Any, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from .aspirations import Aspiration
+from .career import CareerState
+from .crime import CrimeRecord
+from .education import EducationRecord
+from .emotion import EmotionVector
+from .finances import FinancesState
+from .history import WorldHistory
+from .health import HealthState
+from .hobbies import Hobby
+from .location import Location
+from .news import NewsItem
+from .pets import Pet
+from .clocks import Clock
+from .relationships import RelationshipGraph
+from .reputation import ReputationVector
+from .secrets import Hook, Secret
+from .skill_progress import SkillProgress
+from .substance import SubstanceHabit
+from .traits import TraitVector
+
+
+class Memory(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    year: int
+    text: str
+    valence: float = 0.0  # -1..1
+    tags: list[str] = Field(default_factory=list)
+    salience: float = 1.0
+    embedding: Optional[list[float]] = None
+    involved: list[str] = Field(default_factory=list)
+
+
+class Character(BaseModel):
+    """Both protagonist and NPCs. Full persistent sheet."""
+
+    model_config = ConfigDict(strict=True, extra="forbid", validate_assignment=True)
+
+    id: str
+    name: str
+    birth_year: int
+    death_year: Optional[int] = None
+    is_protagonist: bool = False
+    traits: TraitVector = Field(default_factory=TraitVector)
+    health: HealthState = Field(default_factory=HealthState)
+    career: CareerState = Field(default_factory=CareerState)
+    reputation: ReputationVector = Field(default_factory=ReputationVector)
+    skills: dict[str, float] = Field(default_factory=dict)  # name -> level 0-10
+    memories: list[Memory] = Field(default_factory=list)
+    values_alignment: dict[str, float] = Field(default_factory=lambda: {"family": 0.5, "achievement": 0.5, "freedom": 0.5, "stability": 0.5})
+    goals: list[str] = Field(default_factory=list)
+    coping_traits: list[str] = Field(default_factory=list)
+    # Append-only record of psychological coping traits the protagonist
+    # has RECOVERED from (shed via sustained therapy + low stress). The
+    # CopingCascadeAgent appends here the year a trait is shed; the
+    # phoenix ribbon + recovery narrative read it. Distinct from
+    # ``coping_traits`` (currently-carried) so the arc break→cost→recovery
+    # is fully reconstructable from structured state.
+    shed_coping_traits: list[str] = Field(default_factory=list)
+    # Habituation ledger — what the protagonist actually DID, counted from
+    # deeds (events), independent of declared intent. Keys are behavioral
+    # axes (cruelty, kindness, violence, deceit, courage, diligence,
+    # indulgence); values are lifetime counts. Distinct from ``karma`` (the
+    # authored moral tally that decays): habituation is a permanent record
+    # of pattern-of-behavior — LLtQ's "AFFECTED BY CRUELTY". HabituationAgent
+    # owns it; ribbons + the tombstone epitaph read the dominant axis.
+    habituation: dict[str, int] = Field(default_factory=dict)
+    # Psyche ledger — the INNER parallel to habituation. Where habituation
+    # records what you DID, psyche records what PULLED at you: each year the
+    # InnerVoiceAgent tallies which inner voice (Ambition, Dread, the
+    # Bottle, the bloodline, a ghost...) was loudest. Over a life it answers
+    # "who ruled you from the inside." Keyed by voice id; the tombstone +
+    # ribbons read the dominant register.
+    psyche: dict[str, int] = Field(default_factory=dict)
+    # Quality-Based Narrative qualities (Fallen London-style). Named numeric
+    # variables that storylet events GATE on and GRANT — "street_cred",
+    # "made", "reformed", etc. Distinct from aspirations (event-count
+    # progress), habituation (deed counts), and secrets (kompromat): a
+    # quality is a one-shot narrative token the storylet engine reads to
+    # unlock branching multi-year arcs. EventCurator owns grants; the
+    # has_quality / quality_count_min ribbon operators read them.
+    qualities: dict[str, int] = Field(default_factory=dict)
+    aspirations: list[Aspiration] = Field(default_factory=list)
+    # Running moral-karma tally accumulated from authored player actions.
+    # Positive = altruistic / honest / sacrificing; negative = harmful /
+    # deceitful / exploitative. Decays slowly toward 0 each tick so a
+    # saint can sin (and recover) and a sinner can genuinely repent.
+    # Read by mortality.py for a hazard-ratio bias and by event_curator
+    # for valence weighting.
+    karma: float = Field(default=0.0, ge=-100.0, le=100.0)
+    # Fog of Self — the PERCEPTION parallel to the truth ledgers. Where
+    # habituation/psyche/karma record who the protagonist IS, self_image
+    # records who they BELIEVE they are, on a few normalized [0,1] axes
+    # (warmth, control, virtue). FogOfSelfAgent is the ONLY writer: each
+    # year it floats self_image toward a self-flattering projection of the
+    # truth, biased upward by psychological defendedness (low mental
+    # stability + active coping + a guilty conscience). The gap between
+    # self_image and truth IS the fog — surfaced via compute_self_fog and
+    # read by the perception-channel consequences (therapy gate, biased
+    # recall, muted inner voice). Empty until the agent first runs.
+    self_image: dict[str, float] = Field(default_factory=dict)
+    criminal_history: list[CrimeRecord] = Field(default_factory=list)
+    education_record: EducationRecord = Field(default_factory=EducationRecord)
+    fame_score: float = Field(default=0.0, ge=0.0, le=1.0)
+    finances: FinancesState = Field(default_factory=FinancesState)
+    hobbies: list[Hobby] = Field(default_factory=list)
+    location_id: str = "hometown"
+    # Append-only history of every distinct location the protagonist has
+    # lived at, in the order moves landed. The TravelAgent (organic
+    # relocation) and the authored-move classifier both push onto this
+    # list. Read by the_globetrotter / world_traveler ribbons so
+    # "travel" gates on actual relocations, not on career titles.
+    location_id_history: list[str] = Field(default_factory=list)
+    pets: list[Pet] = Field(default_factory=list)
+    religion_id: Optional[str] = None
+    skills_ladder: dict[str, SkillProgress] = Field(default_factory=dict)
+    substances: list[SubstanceHabit] = Field(default_factory=list)
+    # Infamy / underground-cred axis, distinct from public fame_score.
+    # Used by dark_crime / mafia / cult pattern modules.
+    notoriety: float = Field(default=0.0, ge=-1.0, le=1.0)
+    political_office: Optional[str] = None
+    mafia_rank: Optional[str] = None
+    cult_followers: int = Field(default=0, ge=0, le=10_000_000)
+    mental_illnesses: list[str] = Field(default_factory=list)
+    body_mods: list[str] = Field(default_factory=list)
+    gender_identity: Optional[str] = None
+    military_service: Optional[str] = None
+    lifestyle_path: Optional[str] = None
+    paranormal_marks: list[str] = Field(default_factory=list)
+    # Idempotency latch for AchievementNotifierAgent. Each ribbon id is
+    # appended exactly once, the year its predicate first passes; persisted
+    # through save/load so a re-load doesn't re-emit the achievement Event.
+    # The legacy postmortem screen reads ribbons independently of this set.
+    earned_ribbons: list[str] = Field(default_factory=list)
+    # 7-axis Plutchik emotion vector — fast-moving mood state distinct
+    # from stress_load (load accumulator) and mental_stability (long-arc
+    # cognitive coherence). Each axis ∈ [0,1]; decays exponentially per
+    # year (EmotionAgent owns the update); read by dating/therapy/social/
+    # crime agents to gate behaviors. Default = all zeros (neutral).
+    emotions: "EmotionVector" = Field(default_factory=lambda: EmotionVector())
+
+
+class Event(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    year: int
+    category: Literal["health", "career", "social", "family", "world", "chaos", "decision"]
+    title: str
+    description: str
+    impacts: dict[str, float] = Field(default_factory=dict)
+    involved: list[str] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
+    ripple_horizon: int = 3
+    # Provenance — answers "where did this event come from?" for audit /
+    # debugging (e.g. autoplay sneaking convictions onto NPCs with no trail).
+    # 'legacy'           — pre-provenance saves load with this default
+    # 'authored'         — author_event tool emitted it
+    # 'autoplay'         — background catch-up loop
+    # 'agent:<name>'     — Director-registered agent
+    # 'rule:<source>'    — core_rules_tick inline (curator, mortality)
+    # 'cascade:<idx>'    — ripple/consequence spawned by a prior event
+    origin: str = "legacy"
+    # event_log index of the originating Event when this is a cascade.
+    cause_id: Optional[int] = None
+
+
+def tag_origin(event: Event, origin: str, cause_id: Optional[int] = None) -> Event:
+    """Return a new Event with provenance fields set. Does not mutate input."""
+    return event.model_copy(update={"origin": origin, "cause_id": cause_id})
+
+
+class ActionIntent(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    category: str  # "career", "family", "risk", "health", "social", "move", "custom", ...
+    description: str
+    intensity: float = Field(default=1.0, ge=0.0, le=2.0)
+    targets: list[str] = Field(default_factory=list)
+
+
+class YearResult(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    year: int
+    narrative: str = ""
+    events: list[Event] = Field(default_factory=list)
+    deltas: dict[str, Any] = Field(default_factory=dict)
+    new_choices: list[dict[str, Any]] = Field(default_factory=list)
+    ui_highlights: list[str] = Field(default_factory=list)
+    death_occurred: bool = False
+
+
+class WorldState(BaseModel):
+    """The single source of truth passed around (or snapshotted)."""
+
+    model_config = ConfigDict(strict=True, extra="forbid", validate_assignment=True)
+
+    seed: int
+    current_year: int
+    world_econ_mood: float = 0.0  # -1..1
+    location: str = "hometown"
+    protagonist_id: str
+    characters: dict[str, Character] = Field(default_factory=dict)
+    graph: RelationshipGraph = Field(default_factory=RelationshipGraph)
+    event_log: list[Event] = Field(default_factory=list)
+    active_ripples: list[dict[str, Any]] = Field(default_factory=list)
+    macro_events: list[dict[str, Any]] = Field(default_factory=list)
+    storyteller_bias: dict[str, Any] = Field(default_factory=dict)
+    schema_version: int = 1
+    locations: dict[str, Location] = Field(default_factory=dict)
+    news_feed: list[NewsItem] = Field(default_factory=list)
+    pandemic_state: Optional[dict[str, Any]] = None
+    # Leverage layer (CK3-style kompromat). ``secrets`` are hidden facts
+    # about characters (v1: the protagonist's uncaught crimes); ``hooks``
+    # are leverage one character holds over another because they know a
+    # secret. SecretsAgent owns the derive → discover → use → expire
+    # lifecycle. Both are append-mostly; exposure latches on the Secret.
+    secrets: list[Secret] = Field(default_factory=list)
+    hooks: list[Hook] = Field(default_factory=list)
+    # Visible ticking countdowns (Citizen Sleeper / Blades clocks). A pure
+    # DREAD LAYER the player can SEE approaching — ClockAgent derives them
+    # from world state and ticks them; they never own a consequence (biology
+    # owns mortality, finances own bankruptcy), only make the deadline
+    # legible. World-level so they never collide with character ledgers.
+    active_clocks: list["Clock"] = Field(default_factory=list)
+    # Background life progression. When enabled, the LaunchAgent ticks
+    # lives forward every autoplay_tick_minutes and the MCP catch-up
+    # middleware tops up any missed time on read. paused_at freezes the
+    # world without losing accumulated catch-up budget on resume.
+    autoplay_enabled: bool = False
+    autoplay_tick_minutes: int = Field(default=15, ge=1, le=1440)
+    last_autoplay_at: Optional[int] = None
+    last_viewed_at: Optional[int] = None
+    paused_at: Optional[int] = None
+    # Pre-simulated world history — the named figures, civilizational
+    # events, and three-generation ancestry that predate the protagonist.
+    # Generated once at create_initial_world and carried for the life of
+    # the world (and across continue_as_child — the lineage persists).
+    # Optional so legacy saves without a prehistory load cleanly.
+    world_history: Optional["WorldHistory"] = None
+
+    def protagonist(self) -> Character:
+        return self.characters[self.protagonist_id]

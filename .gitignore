@@ -1,0 +1,55 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+*.egg
+
+# Virtual environments
+.venv
+.venv*/
+venv/
+env/
+
+# uv / lock (keep uv.lock, ignore local)
+uv.lock.bak
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# AetherWeave runtime (user data — never commit)
+.aetherweave/
+*.aetherweave/
+aetherweave_data/
+saves/
+exports/
+
+# Test / harness artifacts
+.coverage
+htmlcov/
+.pytest_cache/
+.ruff_cache/
+sim_reports/
+*.pkl
+*.snapshot
+
+# LLM / local model caches (if any)
+ollama/
+.litellm/
+__pycache__/
+
+# Temporary / debug
+tmp/
+temp/
+*.log
+debug_*.json
+trace_*.jsonl

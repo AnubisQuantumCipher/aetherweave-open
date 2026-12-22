@@ -1,0 +1,71 @@
+# AetherWeave substance catalog — coping-trait-driven substance taxonomy.
+#
+# SubstanceAgent currently spawns habits via _COPING_TO_SUBSTANCE in
+# code; this catalog documents the canonical substances available, the
+# coping trait that gravitates to each, and the per-substance crisis
+# vitality cost so a future data-driven version of the agent can lift
+# everything here without touching the class.
+#
+# Schema (per entry):
+#   id: stable kebab-case identifier
+#   substance: short label written onto SubstanceHabit.substance
+#   coping_trait: trait that seeds this habit (matches Character.coping_traits)
+#   spawn_prob_per_year: per-year probability the trait spawns the habit
+#   stress_to_severity_scale: per-tick severity drift = stress_load * this
+#   crisis_threshold: severity above this emits a crisis event
+#   crisis_vitality_impact: vitality delta applied on crisis
+#   therapy_relief: therapy-event-driven per-tick severity decrease
+#   tags: free-form classifiers for downstream curators
+
+version: 1
+substances:
+
+  - id: alcohol
+    substance: alcohol
+    coping_trait: drunkard
+    spawn_prob_per_year: 0.20
+    stress_to_severity_scale: 0.01
+    crisis_threshold: 0.7
+    crisis_vitality_impact: -3.0
+    therapy_relief: 0.05
+    tags: [depressant, legal, social]
+
+  - id: stimulants
+    substance: stimulants
+    coping_trait: workaholic
+    spawn_prob_per_year: 0.20
+    stress_to_severity_scale: 0.012
+    crisis_threshold: 0.7
+    crisis_vitality_impact: -3.5
+    therapy_relief: 0.05
+    tags: [stimulant, performance, prescription]
+
+  - id: nicotine
+    substance: nicotine
+    coping_trait: drunkard
+    spawn_prob_per_year: 0.10
+    stress_to_severity_scale: 0.008
+    crisis_threshold: 0.8
+    crisis_vitality_impact: -2.0
+    therapy_relief: 0.04
+    tags: [stimulant, legal, chronic]
+
+  - id: cannabis
+    substance: cannabis
+    coping_trait: isolated
+    spawn_prob_per_year: 0.05
+    stress_to_severity_scale: 0.007
+    crisis_threshold: 0.75
+    crisis_vitality_impact: -2.5
+    therapy_relief: 0.05
+    tags: [depressant, mixed-legal, social]
+
+  - id: opioids
+    substance: opioids
+    coping_trait: drunkard
+    spawn_prob_per_year: 0.03
+    stress_to_severity_scale: 0.015
+    crisis_threshold: 0.6
+    crisis_vitality_impact: -5.0
+    therapy_relief: 0.04
+    tags: [depressant, prescription, high-risk]

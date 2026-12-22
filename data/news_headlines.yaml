@@ -1,0 +1,132 @@
+# AetherWeave world-news headlines — flavor catalog read by NewsAgent.
+#
+# Each entry seeds one NewsItem appended to ``WorldState.news_feed``
+# each year. Headlines are templated; NewsAgent renders ``{year}``
+# (and any future placeholders) at append time. Pure flavor — no
+# mechanical impact on the protagonist; NarrativeWeaver reads the
+# recent feed for atmosphere.
+#
+# valence is in [-1, 1]. Positive headlines bias upward when
+# ``world_econ_mood > 0``; negative ones bias when mood < 0. A
+# baseline neutral pool keeps the rotation from feeling monotone.
+#
+# Designer-add new headlines here without touching code.
+
+version: 1
+headlines:
+
+  # ---------------- POSITIVE (valence > 0) ----------------
+
+  - id: boom_markets_rally
+    template: "{year}: Markets rally on broad-based earnings beat."
+    valence: 0.7
+    tags: [econ, boom, markets]
+
+  - id: tech_breakthrough
+    template: "{year}: New compute architecture promises decade of gains."
+    valence: 0.6
+    tags: [tech, breakthrough]
+
+  - id: peace_accord
+    template: "{year}: Regional peace accord ends long-running dispute."
+    valence: 0.8
+    tags: [world, peace, diplomacy]
+
+  - id: medical_breakthrough
+    template: "{year}: Clinical trials hint at breakthrough therapy."
+    valence: 0.65
+    tags: [health, science]
+
+  - id: cultural_renaissance
+    template: "{year}: Small-city arts revival draws national attention."
+    valence: 0.45
+    tags: [culture, arts]
+
+  - id: housing_unlock
+    template: "{year}: Zoning reform unlocks affordable housing wave."
+    valence: 0.5
+    tags: [econ, housing]
+
+  - id: green_milestone
+    template: "{year}: Renewables crossed a generational milestone."
+    valence: 0.55
+    tags: [energy, climate]
+
+  - id: education_gains
+    template: "{year}: National literacy gains reverse a decade-long slide."
+    valence: 0.5
+    tags: [education]
+
+  # ---------------- NEUTRAL (valence ~ 0) ----------------
+
+  - id: census_results
+    template: "{year}: Census release reshapes legislative districts."
+    valence: 0.0
+    tags: [politics, demographics]
+
+  - id: spaceprobe_update
+    template: "{year}: Distant probe transmits first calibration frames."
+    valence: 0.15
+    tags: [science, space]
+
+  - id: weather_pattern_shift
+    template: "{year}: Forecasters flag long-term weather pattern shift."
+    valence: -0.1
+    tags: [climate, weather]
+
+  - id: language_revival
+    template: "{year}: A near-extinct language gains official status."
+    valence: 0.2
+    tags: [culture, language]
+
+  - id: infrastructure_audit
+    template: "{year}: Federal audit catalogs aging infrastructure."
+    valence: -0.1
+    tags: [policy, infrastructure]
+
+  - id: scandal_lowstakes
+    template: "{year}: Mid-tier scandal dominates a slow news cycle."
+    valence: -0.15
+    tags: [politics, scandal]
+
+  # ---------------- NEGATIVE (valence < 0) ----------------
+
+  - id: recession_layoffs
+    template: "{year}: Layoff announcements ripple across sectors."
+    valence: -0.7
+    tags: [econ, recession]
+
+  - id: market_correction
+    template: "{year}: Sharp market correction wipes out a year of gains."
+    valence: -0.6
+    tags: [econ, markets]
+
+  - id: pandemic_wave
+    template: "{year}: A new illness strains public-health systems."
+    valence: -0.75
+    tags: [health, pandemic]
+
+  - id: distant_conflict
+    template: "{year}: Distant conflict reshapes global supply chains."
+    valence: -0.65
+    tags: [world, war, conflict]
+
+  - id: natural_disaster
+    template: "{year}: Catastrophic storm flattens a coastal region."
+    valence: -0.7
+    tags: [disaster, climate]
+
+  - id: political_crisis
+    template: "{year}: Political crisis grinds the capital to a halt."
+    valence: -0.55
+    tags: [politics, crisis]
+
+  - id: cyberattack_wave
+    template: "{year}: Coordinated cyberattacks disrupt critical services."
+    valence: -0.5
+    tags: [tech, security, crisis]
+
+  - id: inequality_report
+    template: "{year}: New report charts widening inequality."
+    valence: -0.45
+    tags: [econ, inequality]

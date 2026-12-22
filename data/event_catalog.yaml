@@ -1,0 +1,874 @@
+# AetherWeave event catalog — data-driven flavor + impacts.
+#
+# Each entry is one EventTemplate. Loader / curator live in
+# src/aetherweave/simulation/events.py. Description may reference
+# {name} and {age} format placeholders. age_max=120 means any age.
+#
+# Trait gates compare against TraitVector fields directly. Trait fields
+# are roughly in [-2, 2]; positive values mean above-neutral, so a gate
+# of risk_tolerance_min: 0.5 means "noticeably risk-tolerant".
+#
+# Impacts apply to HealthState (vitality, stress_load, mental_stability,
+# trauma_load) and CareerState (human_capital, performance_score) through
+# the engine. Engine clamps via setters.
+
+version: 2
+events:
+
+  # ---------------- CHILDHOOD (0-12) ----------------
+
+  - id: childhood_first_friend
+    category: social
+    title: Made a best friend
+    description: "{name} found someone who laughed at the same jokes."
+    age_min: 4
+    age_max: 12
+    valence: 0.55
+    tags: [social, childhood, friendship]
+    base_weight: 1.2
+    impacts: {mental_stability: 4.0, stress_load: -0.04}
+    ripple_horizon: 6
+
+  - id: childhood_bullied
+    category: social
+    title: Bullied at school
+    description: "A rough patch at school left {name} dreading mornings."
+    age_min: 6
+    age_max: 14
+    valence: -0.65
+    tags: [social, childhood, trauma]
+    base_weight: 1.0
+    impacts: {mental_stability: -6.0, stress_load: 0.12, trauma_load: 0.08}
+    ripple_horizon: 8
+
+  - id: childhood_found_passion
+    category: decision
+    title: Found a passion
+    description: "{name} discovered something that genuinely lit them up."
+    age_min: 6
+    age_max: 16
+    valence: 0.7
+    tags: [identity, growth, childhood]
+    base_weight: 1.1
+    impacts: {mental_stability: 5.0, human_capital: 3.0}
+    ripple_horizon: 0
+
+  - id: childhood_minor_accident
+    category: health
+    title: Fell off the bike
+    description: "Nothing broken, but {name} learned that gravity is honest."
+    age_min: 5
+    age_max: 14
+    valence: -0.2
+    tags: [health, childhood, accident]
+    base_weight: 0.9
+    impacts: {vitality: -4.0}
+    ripple_horizon: 2
+
+  - id: childhood_pet_arrived
+    category: family
+    title: A pet joined the family
+    description: "A scruffy companion changed the shape of every afternoon."
+    age_min: 5
+    age_max: 14
+    valence: 0.45
+    tags: [family, childhood, companionship]
+    base_weight: 0.9
+    impacts: {mental_stability: 3.5, stress_load: -0.03}
+    ripple_horizon: 8
+
+  - id: childhood_moved_schools
+    category: world
+    title: Moved to a new school
+    description: "Strange hallways, new faces — {name} had to start over."
+    age_min: 6
+    age_max: 14
+    valence: -0.25
+    tags: [world, childhood, transition]
+    base_weight: 0.8
+    impacts: {stress_load: 0.08, mental_stability: -3.0}
+    ripple_horizon: 4
+
+  - id: childhood_won_contest
+    category: career
+    title: Won a school contest
+    description: "{name} took home a ribbon — small in size, huge in meaning."
+    age_min: 7
+    age_max: 14
+    valence: 0.6
+    tags: [achievement, childhood]
+    base_weight: 0.85
+    impacts: {human_capital: 2.0, mental_stability: 3.0}
+    ripple_horizon: 4
+
+  - id: childhood_parent_attention
+    category: family
+    title: A parent showed up
+    description: "A parent took the day off and was actually present."
+    age_min: 4
+    age_max: 14
+    valence: 0.5
+    tags: [family, childhood, bonding]
+    base_weight: 0.9
+    impacts: {mental_stability: 4.0, stress_load: -0.05}
+    ripple_horizon: 6
+
+  # ---------------- ADOLESCENCE (13-19) ----------------
+
+  - id: teen_first_heartbreak
+    category: social
+    title: First heartbreak
+    description: "{name} learned that hearts can echo for months."
+    age_min: 13
+    age_max: 19
+    valence: -0.55
+    tags: [social, romance, growth]
+    base_weight: 1.1
+    impacts: {mental_stability: -7.0, stress_load: 0.1, trauma_load: 0.05}
+    ripple_horizon: 5
+
+  - id: teen_grew_clique
+    category: social
+    title: Found a chosen circle
+    description: "A handful of weird kids became {name}'s people."
+    age_min: 13
+    age_max: 19
+    valence: 0.55
+    tags: [social, identity, friendship]
+    base_weight: 1.0
+    impacts: {mental_stability: 5.0, stress_load: -0.05}
+    ripple_horizon: 8
+
+  - id: teen_academic_breakthrough
+    category: career
+    title: Academic breakthrough
+    description: "Something finally clicked, and the grades caught up."
+    age_min: 13
+    age_max: 19
+    trait_gates: {conscientiousness_min: 0.2}
+    valence: 0.5
+    tags: [career, education, achievement]
+    base_weight: 0.9
+    impacts: {human_capital: 5.0, mental_stability: 3.0}
+    ripple_horizon: 10
+
+  - id: teen_minor_brush_law
+    category: chaos
+    title: A brush with the law
+    description: "A reckless choice almost became a record. {name} got lucky."
+    age_min: 14
+    age_max: 19
+    trait_gates: {risk_tolerance_min: 0.4}
+    valence: -0.45
+    tags: [chaos, decision, growth]
+    base_weight: 0.7
+    impacts: {stress_load: 0.15, mental_stability: -4.0}
+    ripple_horizon: 6
+
+  - id: teen_lost_grandparent
+    category: family
+    title: Lost a grandparent
+    description: "A familiar voice on the phone went quiet for good."
+    age_min: 10
+    age_max: 22
+    valence: -0.55
+    tags: [family, loss, grief]
+    base_weight: 0.9
+    impacts: {mental_stability: -6.0, trauma_load: 0.08}
+    ripple_horizon: 5
+
+  - id: teen_creative_project
+    category: decision
+    title: Shipped a creative project
+    description: "{name} finished a thing and showed it to the world."
+    age_min: 13
+    age_max: 22
+    trait_gates: {openness_min: 0.3}
+    valence: 0.55
+    tags: [creative, identity, achievement]
+    base_weight: 0.85
+    impacts: {mental_stability: 4.0, human_capital: 2.5}
+    ripple_horizon: 0
+
+  # ---------------- YOUNG ADULT (18-30) ----------------
+
+  - id: ya_college_acceptance
+    category: career
+    title: College acceptance
+    description: "An envelope arrived and the next four years changed shape."
+    age_min: 17
+    age_max: 22
+    valence: 0.65
+    tags: [career, education, milestone]
+    base_weight: 1.0
+    impacts: {human_capital: 6.0, mental_stability: 4.0}
+    ripple_horizon: 12
+
+  - id: ya_college_rejection
+    category: career
+    title: College rejection
+    description: "Plan A folded. {name} had to redraw the map."
+    age_min: 17
+    age_max: 22
+    valence: -0.5
+    tags: [career, education, setback]
+    base_weight: 0.9
+    impacts: {mental_stability: -5.0, stress_load: 0.12}
+    ripple_horizon: 6
+
+  - id: ya_first_real_job
+    category: career
+    title: First real job
+    description: "{name} traded freedom for a paycheck and a lanyard."
+    age_min: 18
+    age_max: 28
+    valence: 0.4
+    tags: [career, milestone]
+    base_weight: 1.1
+    impacts: {human_capital: 4.0, stress_load: 0.05}
+    ripple_horizon: 8
+
+  - id: ya_first_apartment
+    category: world
+    title: First apartment of their own
+    description: "Empty walls, a mattress on the floor, total sovereignty."
+    age_min: 18
+    age_max: 28
+    valence: 0.5
+    tags: [world, independence, milestone]
+    base_weight: 0.95
+    impacts: {mental_stability: 4.0, stress_load: 0.04}
+    ripple_horizon: 4
+
+  - id: ya_big_move
+    category: world
+    title: Big move to a new city
+    description: "{name} packed a car and bet on a new skyline."
+    age_min: 18
+    age_max: 32
+    trait_gates: {openness_min: 0.3}
+    valence: 0.4
+    tags: [world, transition, growth]
+    base_weight: 0.85
+    impacts: {stress_load: 0.12, human_capital: 3.0, mental_stability: 2.0}
+    ripple_horizon: 8
+
+  - id: ya_lost_parent
+    category: family
+    title: Lost a parent
+    description: "The phone call came on an ordinary morning."
+    age_min: 18
+    age_max: 55
+    valence: -0.85
+    tags: [family, loss, grief, trauma]
+    base_weight: 0.6
+    impacts: {mental_stability: -14.0, trauma_load: 0.22, stress_load: 0.18}
+    ripple_horizon: 12
+
+  - id: ya_serious_relationship
+    category: social
+    title: Got serious with someone
+    description: "{name} and another person started building a shared grammar."
+    age_min: 18
+    age_max: 35
+    valence: 0.6
+    tags: [social, romance, bonding]
+    base_weight: 1.0
+    impacts: {mental_stability: 5.0, stress_load: -0.05}
+    ripple_horizon: 8
+
+  - id: ya_friend_betrayal
+    category: social
+    title: A friend betrayed trust
+    description: "Someone close said the unsayable thing behind {name}'s back."
+    age_min: 18
+    age_max: 65
+    valence: -0.55
+    tags: [social, loss, trauma]
+    base_weight: 0.7
+    impacts: {mental_stability: -6.0, trauma_load: 0.1}
+    ripple_horizon: 6
+
+  - id: ya_health_scare
+    category: health
+    title: A health scare
+    description: "A test came back ambiguous. {name} sat in waiting rooms."
+    age_min: 22
+    age_max: 60
+    valence: -0.5
+    tags: [health, fear]
+    base_weight: 0.7
+    impacts: {vitality: -6.0, stress_load: 0.18, mental_stability: -4.0}
+    ripple_horizon: 4
+
+  - id: ya_traveled_abroad
+    category: decision
+    title: Traveled abroad alone
+    description: "{name} ate strange food and got marvelously lost."
+    age_min: 18
+    age_max: 40
+    trait_gates: {openness_min: 0.3, risk_tolerance_min: 0.2}
+    valence: 0.6
+    tags: [decision, growth, world]
+    base_weight: 0.8
+    impacts: {mental_stability: 5.0, human_capital: 2.0}
+    ripple_horizon: 0
+
+  - id: ya_volunteered
+    category: social
+    title: Volunteered for a cause
+    description: "{name} gave Saturdays to something larger than themselves."
+    age_min: 16
+    age_max: 75
+    trait_gates: {agreeableness_min: 0.2}
+    valence: 0.4
+    tags: [social, identity, meaning]
+    base_weight: 0.7
+    impacts: {mental_stability: 4.0, stress_load: -0.04}
+    ripple_horizon: 4
+
+  # ---------------- MIDLIFE (28-55) ----------------
+
+  - id: mid_promotion
+    category: career
+    title: Career promotion
+    description: "After years of quiet work, the title finally caught up."
+    age_min: 28
+    age_max: 60
+    trait_gates: {ambition_min: 0.1}
+    valence: 0.65
+    tags: [career, achievement]
+    base_weight: 1.0
+    impacts: {human_capital: 6.0, performance_score: 0.08, mental_stability: 4.0}
+    ripple_horizon: 6
+
+  - id: mid_laid_off
+    category: career
+    title: Laid off
+    description: "The reorg slide had {name}'s name on it."
+    age_min: 22
+    age_max: 65
+    valence: -0.7
+    tags: [career, setback]
+    base_weight: 0.7
+    impacts: {stress_load: 0.22, mental_stability: -8.0, human_capital: -2.0}
+    ripple_horizon: 6
+
+  - id: mid_started_business
+    category: career
+    title: Started a business
+    description: "{name} signed a lease and bet on themselves."
+    age_min: 25
+    age_max: 60
+    trait_gates: {risk_tolerance_min: 0.4, ambition_min: 0.2}
+    valence: 0.5
+    tags: [career, decision, identity]
+    base_weight: 0.7
+    impacts: {stress_load: 0.2, human_capital: 5.0, mental_stability: 2.0}
+    ripple_horizon: 12
+
+  - id: mid_marriage
+    category: family
+    title: Got married
+    description: "{name} stood under a string of lights and meant every word."
+    age_min: 20
+    age_max: 65
+    valence: 0.7
+    tags: [family, milestone, bonding]
+    base_weight: 0.7
+    impacts: {mental_stability: 8.0, stress_load: -0.05}
+    ripple_horizon: 15
+
+  - id: mid_divorce
+    category: family
+    title: Divorced
+    description: "Two signatures undid a decade in an afternoon."
+    age_min: 25
+    age_max: 70
+    valence: -0.7
+    tags: [family, loss, transition]
+    base_weight: 0.5
+    impacts: {mental_stability: -10.0, stress_load: 0.22, trauma_load: 0.12}
+    ripple_horizon: 10
+
+  - id: mid_parent_ill
+    category: family
+    title: A parent fell ill
+    description: "{name} started keeping a hospital bag by the door."
+    age_min: 25
+    age_max: 65
+    valence: -0.6
+    tags: [family, caregiving, stress]
+    base_weight: 0.8
+    impacts: {stress_load: 0.18, mental_stability: -5.0}
+    ripple_horizon: 6
+
+  - id: mid_reflection
+    category: decision
+    title: Midlife reflection
+    description: "{name} sat alone in the kitchen and audited the whole story."
+    age_min: 35
+    age_max: 55
+    valence: 0.1
+    tags: [decision, identity, growth]
+    base_weight: 0.85
+    impacts: {mental_stability: 2.0, stress_load: 0.06}
+    ripple_horizon: 0
+
+  - id: mid_career_pivot
+    category: career
+    title: Pivoted careers
+    description: "{name} walked away from a working thing to chase a truer one."
+    age_min: 30
+    age_max: 55
+    trait_gates: {openness_min: 0.3, risk_tolerance_min: 0.3}
+    valence: 0.45
+    tags: [career, decision, growth]
+    base_weight: 0.75
+    impacts: {human_capital: 3.0, stress_load: 0.15, mental_stability: 3.0}
+    ripple_horizon: 8
+
+  - id: mid_published_work
+    category: career
+    title: Published meaningful work
+    description: "Something {name} made was read, quoted, argued over."
+    age_min: 25
+    age_max: 75
+    trait_gates: {openness_min: 0.3, conscientiousness_min: 0.2}
+    valence: 0.6
+    tags: [career, achievement, identity]
+    base_weight: 0.55
+    impacts: {human_capital: 5.0, mental_stability: 5.0}
+    ripple_horizon: 8
+
+  - id: mid_mentor_arrived
+    category: career
+    title: Found a real mentor
+    description: "Someone older, smarter, and kind started returning emails."
+    age_min: 20
+    age_max: 55
+    valence: 0.55
+    tags: [career, social, growth]
+    base_weight: 0.7
+    impacts: {human_capital: 4.0, mental_stability: 3.0}
+    ripple_horizon: 6
+
+  - id: mid_burnout
+    category: health
+    title: Hit burnout
+    description: "The engine ran on fumes for too long and finally seized."
+    age_min: 28
+    age_max: 60
+    valence: -0.65
+    tags: [health, career, stress]
+    base_weight: 0.75
+    impacts: {stress_load: 0.25, mental_stability: -10.0, vitality: -5.0}
+    ripple_horizon: 4
+
+  - id: mid_close_friend_left
+    category: social
+    title: A close friend moved away
+    description: "Coffee shop chairs sat one short for a while."
+    age_min: 20
+    age_max: 70
+    valence: -0.35
+    tags: [social, loss]
+    base_weight: 0.7
+    impacts: {mental_stability: -4.0}
+    ripple_horizon: 4
+
+  # ---------------- LATE (45+) ----------------
+
+  - id: late_retirement_choice
+    category: career
+    title: Faced the retirement choice
+    description: "{name} considered what to do with the next chapter."
+    age_min: 55
+    age_max: 75
+    valence: 0.2
+    tags: [career, decision, milestone]
+    base_weight: 1.0
+    impacts: {stress_load: 0.05, mental_stability: 2.0}
+    ripple_horizon: 8
+
+  - id: late_grandchild
+    category: family
+    title: Became a grandparent
+    description: "{name} held something small and felt the timeline shift."
+    age_min: 45
+    age_max: 90
+    valence: 0.7
+    tags: [family, milestone, bonding]
+    base_weight: 0.7
+    impacts: {mental_stability: 7.0, stress_load: -0.05}
+    ripple_horizon: 15
+
+  - id: late_chronic_diagnosis
+    category: health
+    title: Received a chronic diagnosis
+    description: "The doctor used a noun {name} would have to live with."
+    age_min: 45
+    age_max: 110
+    valence: -0.6
+    tags: [health, chronic]
+    base_weight: 0.85
+    impacts: {vitality: -10.0, stress_load: 0.18, mental_stability: -5.0}
+    ripple_horizon: 12
+
+  - id: late_recognition
+    category: career
+    title: Community recognition
+    description: "A small crowd applauded for a long-quiet body of work."
+    age_min: 50
+    age_max: 95
+    valence: 0.55
+    tags: [career, milestone, identity]
+    base_weight: 0.65
+    impacts: {mental_stability: 6.0, stress_load: -0.04}
+    ripple_horizon: 5
+
+  - id: late_regret_reckoning
+    category: decision
+    title: Reckoned with old regrets
+    description: "{name} wrote a letter that had been due for thirty years."
+    age_min: 55
+    age_max: 100
+    valence: 0.2
+    tags: [decision, identity, growth]
+    base_weight: 0.75
+    impacts: {mental_stability: 4.0, trauma_load: -0.06}
+    ripple_horizon: 0
+
+  - id: late_lost_partner
+    category: family
+    title: Lost a partner
+    description: "The house got louder by being too quiet."
+    age_min: 45
+    age_max: 110
+    valence: -0.85
+    tags: [family, loss, grief, trauma]
+    base_weight: 0.55
+    impacts: {mental_stability: -16.0, trauma_load: 0.25, vitality: -6.0}
+    ripple_horizon: 10
+
+  - id: late_returned_to_hobby
+    category: decision
+    title: Returned to an old hobby
+    description: "{name} dusted off something they'd loved at twenty."
+    age_min: 50
+    age_max: 100
+    valence: 0.45
+    tags: [decision, identity, joy]
+    base_weight: 0.75
+    impacts: {mental_stability: 4.0, stress_load: -0.04}
+    ripple_horizon: 0
+
+  - id: late_quiet_satisfaction
+    category: decision
+    title: A quiet, satisfied year
+    description: "Not much happened, and that turned out to be a gift."
+    age_min: 35
+    age_max: 110
+    valence: 0.3
+    tags: [decision, stability]
+    base_weight: 1.2
+    impacts: {mental_stability: 3.0, stress_load: -0.04}
+    ripple_horizon: 0
+
+  # ---------------- CHAOS (any) ----------------
+
+  - id: chaos_lottery_win
+    category: chaos
+    title: Won a small lottery
+    description: "A scratched-off ticket turned into a small windfall."
+    age_min: 18
+    age_max: 110
+    valence: 0.6
+    tags: [chaos, luck, finance]
+    base_weight: 0.25
+    impacts: {mental_stability: 4.0, stress_load: -0.03}
+    ripple_horizon: 4
+
+  - id: chaos_car_accident
+    category: chaos
+    title: Survived a car accident
+    description: "{name} walked away, but the car didn't."
+    age_min: 16
+    age_max: 95
+    valence: -0.65
+    tags: [chaos, health, accident, trauma]
+    base_weight: 0.4
+    impacts: {vitality: -12.0, trauma_load: 0.15, stress_load: 0.15}
+    ripple_horizon: 4
+
+  - id: chaos_scandal
+    category: chaos
+    title: Got caught in a scandal
+    description: "An old story resurfaced and the timing was awful."
+    age_min: 22
+    age_max: 90
+    valence: -0.7
+    tags: [chaos, social, reputation]
+    base_weight: 0.3
+    impacts: {mental_stability: -8.0, stress_load: 0.22}
+    ripple_horizon: 8
+
+  - id: chaos_war_local
+    category: world
+    title: War touched the town
+    description: "Distant news became close news, then daily news."
+    age_min: 10
+    age_max: 110
+    valence: -0.8
+    tags: [world, chaos, trauma]
+    base_weight: 0.25
+    impacts: {mental_stability: -10.0, trauma_load: 0.18, stress_load: 0.2}
+    ripple_horizon: 12
+
+  - id: chaos_natural_disaster
+    category: world
+    title: Lived through a natural disaster
+    description: "Wind or water rearranged the neighborhood overnight."
+    age_min: 5
+    age_max: 110
+    valence: -0.65
+    tags: [world, chaos, trauma]
+    base_weight: 0.35
+    impacts: {mental_stability: -7.0, trauma_load: 0.12, stress_load: 0.18, vitality: -3.0}
+    ripple_horizon: 6
+
+  - id: chaos_market_crash
+    category: world
+    title: A market crash hit
+    description: "The numbers in {name}'s accounts shrank in a single week."
+    age_min: 22
+    age_max: 95
+    valence: -0.55
+    tags: [world, chaos, finance]
+    base_weight: 0.45
+    impacts: {stress_load: 0.16, mental_stability: -5.0}
+    ripple_horizon: 6
+
+  - id: chaos_unexpected_inheritance
+    category: chaos
+    title: Unexpected inheritance
+    description: "A distant relative remembered {name} in their will."
+    age_min: 18
+    age_max: 95
+    valence: 0.5
+    tags: [chaos, family, finance, luck]
+    base_weight: 0.3
+    impacts: {mental_stability: 3.0, stress_load: -0.04}
+    ripple_horizon: 6
+
+  - id: chaos_pandemic_year
+    category: world
+    title: A pandemic year
+    description: "The world stayed home and time turned to syrup."
+    age_min: 5
+    age_max: 110
+    valence: -0.55
+    tags: [world, chaos]
+    base_weight: 0.3
+    impacts: {stress_load: 0.15, mental_stability: -5.0}
+    ripple_horizon: 4
+
+  - id: chaos_random_kindness
+    category: social
+    title: A stranger's kindness
+    description: "Someone {name} would never see again changed a Tuesday."
+    age_min: 5
+    age_max: 110
+    valence: 0.4
+    tags: [chaos, social, joy]
+    base_weight: 0.85
+    impacts: {mental_stability: 3.0, stress_load: -0.03}
+    ripple_horizon: 2
+
+  # ---------------- DECISION / FILLER (any) ----------------
+
+  - id: decision_quit_smoking
+    category: health
+    title: Quit a bad habit
+    description: "{name} put it down and didn't pick it back up."
+    age_min: 18
+    age_max: 80
+    trait_gates: {conscientiousness_min: 0.2}
+    valence: 0.5
+    tags: [health, decision, growth]
+    base_weight: 0.55
+    impacts: {vitality: 5.0, mental_stability: 3.0, stress_load: -0.06}
+    ripple_horizon: 8
+
+  - id: decision_started_exercising
+    category: health
+    title: Started exercising seriously
+    description: "{name} found a rhythm and kept it for a whole year."
+    age_min: 14
+    age_max: 85
+    valence: 0.5
+    tags: [health, decision, discipline]
+    base_weight: 0.7
+    impacts: {vitality: 6.0, mental_stability: 4.0, stress_load: -0.05}
+    ripple_horizon: 4
+
+  - id: decision_therapy_start
+    category: health
+    title: Started therapy
+    description: "{name} sat in a chair every week and slowly told the truth."
+    age_min: 16
+    age_max: 95
+    valence: 0.4
+    tags: [health, mental, growth]
+    base_weight: 0.6
+    impacts: {mental_stability: 6.0, trauma_load: -0.08, stress_load: -0.05}
+    ripple_horizon: 4
+
+  - id: decision_made_amends
+    category: social
+    title: Made amends with someone
+    description: "A long fence got mended over a single hard conversation."
+    age_min: 18
+    age_max: 110
+    valence: 0.5
+    tags: [social, growth, forgiveness]
+    base_weight: 0.6
+    impacts: {mental_stability: 5.0, trauma_load: -0.05}
+    ripple_horizon: 4
+
+  - id: decision_set_a_boundary
+    category: social
+    title: Set a real boundary
+    description: "{name} said the difficult no and survived it."
+    age_min: 14
+    age_max: 110
+    valence: 0.4
+    tags: [social, growth, identity]
+    base_weight: 0.7
+    impacts: {mental_stability: 3.0, stress_load: -0.06}
+    ripple_horizon: 3
+
+  - id: world_neighborhood_changed
+    category: world
+    title: The neighborhood changed
+    description: "Old storefronts went dark; new ones opened in their place."
+    age_min: 10
+    age_max: 110
+    valence: -0.15
+    tags: [world, transition]
+    base_weight: 1.0
+    impacts: {mental_stability: -1.5}
+    ripple_horizon: 2
+
+  - id: world_tech_shift
+    category: world
+    title: A technology shift arrived
+    description: "{name} had to relearn things they thought they knew."
+    age_min: 18
+    age_max: 95
+    valence: -0.1
+    tags: [world, career, transition]
+    base_weight: 0.85
+    impacts: {stress_load: 0.06, human_capital: 1.5}
+    ripple_horizon: 3
+
+  - id: health_minor_illness
+    category: health
+    title: A week of being sick
+    description: "{name} burned through tissues and bad daytime TV."
+    age_min: 0
+    age_max: 120
+    valence: -0.2
+    tags: [health, minor]
+    base_weight: 1.5
+    impacts: {vitality: -3.0, stress_load: 0.05}
+    ripple_horizon: 1
+
+  - id: career_steady_raise
+    category: career
+    title: A steady raise
+    description: "{name}'s paycheck nudged up; no fanfare, just relief."
+    age_min: 20
+    age_max: 70
+    valence: 0.35
+    tags: [career, finance]
+    base_weight: 1.0
+    impacts: {human_capital: 2.0, stress_load: -0.04}
+    ripple_horizon: 2
+
+  - id: social_quiet_year
+    category: social
+    title: A quietly social year
+    description: "Dinners, walks, a few good conversations — that was enough."
+    age_min: 5
+    age_max: 110
+    valence: 0.25
+    tags: [social, stability]
+    base_weight: 1.2
+    impacts: {mental_stability: 2.0, stress_load: -0.03}
+    ripple_horizon: 1
+
+  # Wealth-gated. wealth_gate_min compares against
+  # simulation.events.wealth_proxy(liquid_savings) — a 0..10 band where
+  # each $1M of liquid savings adds one unit, capped at 10. 5.0 means
+  # at least $5M in cash; the protagonist's paper wealth (real estate,
+  # depreciating assets) does NOT count toward this gate by design.
+  - id: world_featured_in_forbes
+    category: world
+    title: Featured in Forbes
+    description: "Forbes profiled {name} — the kind of glossy spread that compounds opportunities and resentments in equal measure."
+    age_min: 30
+    age_max: 90
+    wealth_gate_min: 5.0
+    valence: 0.45
+    tags: [world, finance, prestige, fame]
+    base_weight: 0.4
+    impacts: {human_capital: 2.5, mental_stability: 1.0, stress_load: 0.05}
+    ripple_horizon: 5
+
+  # ─── Quality-Based Storylet arc: the underworld ladder ──────────────
+  # A Staircase arc (Fallen London structure). Each rung GRANTS the
+  # quality the next rung GATES on, so a risk-tolerant protagonist who
+  # keeps brushing the underworld climbs it over years. Demonstrates the
+  # QBN engine end-to-end with reachable trait/quality gates.
+  - id: storylet_first_hustle
+    category: chaos
+    title: A first hustle
+    description: "{name} runs a small grift and gets away clean. Something clicks — and it doesn't let go."
+    age_min: 16
+    age_max: 70
+    trait_gates: {risk_tolerance_min: 0.4}
+    valence: -0.1
+    tags: [storylet, underworld, decision]
+    base_weight: 1.6
+    grants_qualities: {street_cred: 1}
+    arc: underworld_ladder
+    ripple_horizon: 3
+
+  - id: storylet_known_face
+    category: chaos
+    title: A known face
+    description: "Word travels in the wrong rooms. {name} is becoming a name people lower their voices around."
+    age_min: 18
+    age_max: 80
+    quality_gates: {street_cred: 1}
+    valence: -0.1
+    tags: [storylet, underworld, social]
+    base_weight: 2.2
+    grants_qualities: {street_cred: 1, connected: 1}
+    arc: underworld_ladder
+    ripple_horizon: 3
+
+  - id: storylet_the_offer
+    category: chaos
+    title: The offer
+    description: "Someone with real weight sits {name} down. The ladder, it turns out, has a top — and a price."
+    age_min: 20
+    age_max: 85
+    quality_gates: {connected: 1, street_cred: 2}
+    valence: 0.0
+    tags: [storylet, underworld, opportunity]
+    base_weight: 2.6
+    grants_qualities: {made: 1}
+    arc: underworld_ladder
+    ripple_horizon: 5

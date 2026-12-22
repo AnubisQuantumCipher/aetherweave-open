@@ -1,0 +1,750 @@
+# AetherWeave legacy ribbons — data-driven postmortem accolades.
+#
+# Each entry is one Ribbon evaluated by LegacyAgent.evaluate against the
+# final WorldState + the run's YearResult log. A ribbon is "earned" when
+# every key in its ``criteria`` map evaluates True. Criteria are simple
+# scalar predicates; the full vocabulary lives in agents/legacy.py
+# (_OPERATORS). Unknown criteria fail closed so a typo never silently
+# hands the player an unearned ribbon.
+#
+# Style: short evocative title, single-sentence description. We want a
+# postmortem to feel like a wall of medals — many possible, only a few
+# earned per life. Designer-add new ribbons here without touching code.
+
+version: 1
+ribbons:
+
+  - id: steady_anchor
+    title: The Steady Anchor
+    description: A long, family-rooted life — generations leaned on this one.
+    criteria:
+      final_age_min: 75
+      children_min: 2
+      marriage_years_min: 30
+      top_value: family
+
+  - id: quiet_risk_taker
+    title: Quiet Risk-Taker
+    description: Took bold turns and lived to tell about them — quietly.
+    criteria:
+      final_age_min: 65
+      risk_events_min: 3
+      criminal_record_max: 0.1
+
+  - id: brief_comet
+    title: Brief Comet
+    description: Burned bright and ended early — left a mark out of proportion to the years.
+    # career_events_min relaxed 2 -> 1: a short life rarely accumulates two
+    # career history entries (career milestones land late) so the original
+    # gate made the ribbon unreachable. One milestone-class event still
+    # honors the "burned bright" framing.
+    criteria:
+      final_age_max: 40
+      career_events_min: 1
+
+  - id: family_tree
+    title: Family Tree
+    description: A patriarch or matriarch — children, and likely their children, carry on.
+    # FamilyAgent caps the realism band at 0-3 children (effective per-year
+    # prob ~0.18 over a 23-year fertile window). Three children sits at the
+    # ceiling; tightened to 2 so non-family strategies can still earn it.
+    criteria:
+      final_age_min: 70
+      children_min: 2
+
+  - id: crooked_survivor
+    title: Crooked Survivor
+    description: Bent the rules, paid in pieces, and outlasted the consequences.
+    # No event currently carries the "crime" tag; the only legal-axis
+    # mover is "scandal" (~0.056 per hit on legal, 0 on criminal_record).
+    # Re-anchored to risk_events_min + low social rep, which is the
+    # closest reachable proxy for "bent the rules and survived".
+    criteria:
+      final_age_min: 60
+      risk_events_min: 3
+      reputation_social_max: 0.05
+
+  - id: lonely_legend
+    title: Lonely Legend
+    description: Towering professional record, threadbare personal one.
+    criteria:
+      final_age_min: 60
+      career_events_min: 6
+      reputation_social_max: 0.1
+
+  - id: late_bloomer
+    title: Late Bloomer
+    description: Found a second act and made it count.
+    criteria:
+      final_age_min: 70
+      career_events_min: 4
+      peak_vitality_min: 75
+
+  - id: iron_constitution
+    title: Iron Constitution
+    description: Reached the long horizon with the body almost untouched.
+    # Lives crossing 80 routinely accumulate 3-5 chronic conditions
+    # (late_chronic_diagnosis fires age_min:45 and ripples compound).
+    # final_age_min eased 80 -> 75 and chronic_conditions_max eased 0 -> 1
+    # so "almost untouched" reads as "long-lived with at most one chronic"
+    # — still a rare shape, but reachable.
+    criteria:
+      final_age_min: 75
+      chronic_conditions_max: 1
+      peak_vitality_min: 90
+
+  - id: marathon_run
+    title: The Marathon
+    description: Outlived the actuarial table.
+    # Mortality alpha lowered from 0.085 to 0.080 in 2026-06-02 audit
+    # pass — the tail now occasionally reaches mid-80s. Threshold set
+    # at 85 (matches the cohort tail) so it still demands a long-tail
+    # life, not a guaranteed earn.
+    criteria:
+      final_age_min: 85
+
+  - id: clean_record
+    title: Clean Record
+    description: A life without a single legal stain.
+    # Legal axis defaults to 0.0 and only moves on scandal events
+    # (which subtract). reputation_legal_min: 0.3 was unreachable. Held
+    # legal at >=0 (clean) and added a long-life gate so the ribbon
+    # honors its name without demanding a positive legal score the
+    # engine can't grant.
+    criteria:
+      final_age_min: 60
+      reputation_legal_min: 0.0
+      criminal_record_max: 0.05
+
+  - id: chronic_burden
+    title: Through the Storms
+    description: Carried lasting illness for decades and still made a life of it.
+    criteria:
+      final_age_min: 65
+      chronic_conditions_min: 2
+
+  - id: cut_short
+    title: Cut Short
+    description: A life ended before its arc could close.
+    # Mortality lam0 lifted from 5e-5 to 7e-5 in 2026-06-02 audit pass,
+    # but even with the wider tail the minimum cohort lifespan lands in
+    # the high 30s (accident pathway needs age<25 + no chronics — narrow).
+    # Threshold widened 28 -> 40 so a young accident-death life earns
+    # both this and brief_comet (overlap is the intended wall-of-medals).
+    criteria:
+      final_age_max: 40
+
+  - id: peak_vigor
+    title: Peak Vigor
+    description: Hit a vitality apex few ever reach.
+    criteria:
+      peak_vitality_min: 95
+
+  - id: long_marriage
+    title: The Long Marriage
+    description: One partnership, four decades deep.
+    criteria:
+      marriage_years_min: 40
+
+  - id: serial_pivoter
+    title: Serial Pivoter
+    description: Refused to settle — chapter after chapter, new title, new turn.
+    # Original criterion (career_events_min: 8) counted *every* career
+    # log entry — including the seven "flat" entries a solo founder
+    # accumulates while staying in the same role for eight straight
+    # years. That handed Serial Pivoter to lives that never pivoted.
+    # Replaced with the structural signal: at least two CareerAgent
+    # ``pivot`` outcomes (real sector switches), three distinct
+    # occupation titles held over the career, and a non-trivial
+    # career-event floor so a single hire+pivot doesn't trip it.
+    criteria:
+      career_events_min: 4
+      distinct_occupations_min: 3
+      career_pivots_min: 2
+
+  - id: founder_of_lines
+    title: Founder of Lines
+    description: Many children, many threads to follow.
+    # FamilyAgent ceiling is ~3 children even for a max-orientation life;
+    # 4 was unreachable. Tightened to 3 so the ribbon still demands the
+    # ceiling outcome but isn't structurally barred.
+    criteria:
+      children_min: 3
+
+  - id: solitary_seeker
+    title: Solitary Seeker
+    description: Walked light through the world — no spouse, no children, just the road.
+    criteria:
+      final_age_min: 55
+      children_max: 0
+      marriage_years_max: 0
+
+  - id: freedom_first
+    title: Freedom First
+    description: Self-direction over everything else — and it showed.
+    # `top_value: freedom` is unreachable today: the engine only nudges
+    # values_alignment["family"] (engine.py:146) — no path writes
+    # "freedom". Re-anchored on reachable signals that match the spirit:
+    # a long life, several risk-coded events (self-direction), no
+    # marriage commitment (chose the road), and no children (held the
+    # door open). The 4-event minimum keeps the gate above background.
+    criteria:
+      final_age_min: 50
+      risk_events_min: 4
+      marriage_years_max: 0
+      children_max: 0
+
+  - id: builder_of_things
+    title: Builder of Things
+    description: Achievement-driven from start to finish.
+    criteria:
+      final_age_min: 50
+      top_value: achievement
+      career_events_min: 4
+
+  - id: anchor_of_calm
+    title: Anchor of Calm
+    description: Stability above all — and the people around them felt it.
+    # `top_value: stability` is unreachable (only "family" gets nudged
+    # by the engine). Re-anchored on a reachable stability signature:
+    # long life + decent social rep + low chronic burden, which is what
+    # "the people around them felt it" actually looks like in the data.
+    criteria:
+      final_age_min: 50
+      reputation_social_min: 0.05
+      chronic_conditions_max: 1
+
+  - id: scholar_path
+    title: The Scholar
+    description: A long, study-heavy life — credentials stacked, conscience clean.
+    # Academic archetype. High career-event count + fulfillment signal
+    # + spotless legal axis. TODO(skills): once skills.exponential lands
+    # we should gate on a high-skill ceiling instead of career_events.
+    criteria:
+      final_age_min: 65
+      career_events_min: 5
+      reputation_fulfillment_min: 0.05
+      criminal_record_max: 0.05
+
+  - id: hero_of_the_hour
+    title: Hero of the Hour
+    description: Stepped into harm's way and the town still talks about it.
+    # Hero archetype. Risk-event exposure with intact social standing
+    # — the lifeguard / first-responder shape. Social rep stays modest
+    # because the engine rarely pushes social above ~0.1.
+    criteria:
+      final_age_min: 45
+      risk_events_min: 4
+      reputation_social_min: 0.05
+      criminal_record_max: 0.1
+
+  - id: idle_drifter
+    title: Idle Drifter
+    description: Decades passed; the resume stayed thin.
+    # Lazy archetype. Reached middle age without picking up career
+    # milestones — at most one history entry, zero pivots, light on
+    # chronic burden (didn't work hard enough to break).
+    criteria:
+      final_age_min: 50
+      career_events_min: 0
+      career_pivots_min: 0
+      chronic_conditions_max: 2
+
+  - id: the_globetrotter
+    title: The Globetrotter
+    description: Many cities, many close calls — and still here.
+    # Globetrotter archetype. Now gated on actual distinct locations
+    # (Character.location_id_history) instead of the old career-title
+    # proxy that handed the ribbon to lifelong-Silverhill protagonists
+    # who merely changed jobs. distinct_locations_min:3 requires three
+    # *different* places lived. The risk + long-life floor remain.
+    criteria:
+      final_age_min: 55
+      distinct_locations_min: 3
+      risk_events_min: 3
+
+  - id: scandal_magnet
+    title: Scandal Magnet
+    description: The headlines wrote themselves.
+    # Scandalous / Lustful archetype. Heavy social-rep damage + a
+    # criminal-record fingerprint, but lived long enough to wear the
+    # reputation. Reaches the unreachable corner of social <=  -0.05.
+    criteria:
+      final_age_min: 40
+      reputation_social_max: -0.05
+      criminal_record_min: 0.1
+
+  - id: black_sheep
+    title: Black Sheep
+    description: The family told the children not to mention them.
+    # Black Sheep archetype. Estranged-from-clan signature: long life,
+    # no marriage, no children, social rep underwater. Distinct from
+    # solitary_seeker by leaning on negative social rather than neutral.
+    criteria:
+      final_age_min: 50
+      marriage_years_max: 0
+      children_max: 0
+      reputation_social_max: -0.02
+
+  - id: the_survivor
+    title: The Survivor
+    description: Outlasted illness, accidents, and the odds.
+    # Survivor archetype. Long life despite carrying chronic illness
+    # AND surviving multiple risk-coded events — the "should not be here
+    # but is" shape. Distinct from chronic_burden by adding risk events.
+    criteria:
+      final_age_min: 70
+      chronic_conditions_min: 2
+      risk_events_min: 2
+
+  - id: generational_root
+    title: Generational Root
+    description: Long marriage, full house — a clan started here.
+    # Generational / Fertile-with-stability archetype. Combines the
+    # marriage-floor of long_marriage with the children-ceiling of
+    # founder_of_lines — stricter than either alone.
+    criteria:
+      final_age_min: 65
+      marriage_years_min: 35
+      children_min: 3
+
+  - id: nine_lives
+    title: Nine Lives
+    description: Crossed into the actuarial tail.
+    # Long-Lived archetype, distinct from marathon_run (>=85). 92 sits
+    # at the extreme tail of the current Gompertz curve (alpha 0.080,
+    # lam0 7e-5) — earned by the rare cohort survivor.
+    criteria:
+      final_age_min: 92
+
+  - id: fertile
+    title: The Fertile
+    description: Children-first life — the house was always full.
+    # BitLife "Fertile" archetype. Distinct from founder_of_lines
+    # (children_min:3 alone) by adding the family-value gate: this is
+    # the parent whose entire orientation was children, not just the
+    # statistical outcome. children_min:3 sits at the FamilyAgent
+    # ceiling so both ribbons earn together when family is also top.
+    criteria:
+      children_min: 3
+      top_value: family
+
+  - id: cat_lady
+    title: Cat Lady
+    description: Solitary, soft-spoken, surrounded by quiet company.
+    # BitLife "Cat Lady" archetype. No pet system exists yet, so we
+    # proxy on the lived-alone signature: long single life, no kids,
+    # no marriage, social rep flat-to-mild — the framing only earns
+    # when the rest of the life reads "kept to herself with company".
+    # TODO(pets): once a pet/companion component lands, gate on
+    # pet_count_min instead of (or alongside) the solitude proxy.
+    criteria:
+      final_age_min: 55
+      children_max: 0
+      marriage_years_max: 0
+      reputation_social_max: 0.05
+
+  - id: pet_whisperer
+    title: Pet Whisperer
+    description: Animals always came first — and people noticed.
+    # BitLife "Pet Lover" archetype. Without a pet component we proxy
+    # on the family-orientation + warm-social signature: someone who
+    # nurtures (family value) and was well-regarded (social rep) over
+    # a long life, with no criminal record. The narrative seasoning
+    # later can lean on the proxy when this ribbon earns.
+    # TODO(pets): replace the family proxy with pet_bond_min once the
+    # pet relationship layer lands.
+    criteria:
+      final_age_min: 50
+      top_value: family
+      reputation_social_min: 0.05
+      criminal_record_max: 0.05
+
+  - id: world_traveler
+    title: World Traveler
+    description: A passport thick with stamps and stories from every continent.
+    # BitLife "World Traveler" archetype. Now gated on actual distinct
+    # locations lived (Character.location_id_history) — distinct from
+    # the_globetrotter by demanding deeper breadth (4 distinct cities)
+    # AND no risk-event signature, the curious-traveler shape rather
+    # than the hazardous-job shape.
+    criteria:
+      final_age_min: 60
+      distinct_locations_min: 4
+      criminal_record_max: 0.05
+
+  - id: soulmate
+    title: Soulmate
+    description: One love, one life — the partnership outlasted everything else.
+    # BitLife "Soulmate" archetype. Stricter than long_marriage (40y
+    # alone) and distinct from generational_root (35y + 3 kids): the
+    # marriage anchor is 45+ years AND at least one shared child, but
+    # children aren't the headline. This is the deep-pair-bond shape.
+    criteria:
+      marriage_years_min: 45
+      children_min: 1
+      final_age_min: 65
+
+  - id: loaded
+    title: Loaded
+    description: A career that paid — and kept paying.
+    # BitLife "Loaded" archetype. No peak-finances operator exists, so
+    # we proxy on the long achievement-oriented career: deep history,
+    # achievement as top value, mid-late life. This earns alongside
+    # builder_of_things when the career also produced a fortune.
+    # TODO(finances): once a peak_finances_min operator lands (gating
+    # on FinancesState.net_worth or annual_income peak), swap the
+    # career-events proxy for the true wealth gate.
+    criteria:
+      final_age_min: 55
+      career_events_min: 6
+      top_value: achievement
+
+  - id: mediocre
+    title: The Mediocre
+    description: Middling everything — average years, average days, average end.
+    # BitLife "Mediocre" anti-archetype. The hard part is gating on
+    # *absence* of every extreme: middling lifespan (50-75), at least
+    # one career milestone but zero pivots, at most one child, light
+    # chronic burden, and social rep pinned to the [-0.05, +0.05] band
+    # (achieved via the min+max pair the operator pair already
+    # supports). Reachable but rare — most lives drift toward one
+    # extreme on at least one axis.
+    criteria:
+      final_age_min: 50
+      final_age_max: 75
+      career_events_min: 1
+      career_pivots_min: 0
+      children_max: 1
+      chronic_conditions_max: 1
+      reputation_social_min: -0.05
+      reputation_social_max: 0.05
+
+  - id: unlucky
+    title: The Unlucky
+    description: Tragedy after tragedy — and the end came early.
+    # BitLife "Unlucky" archetype. Multiple risk-coded events plus a
+    # chronic-illness floor plus an early exit — the "everything that
+    # could go wrong did" shape. Stricter than cut_short (just early)
+    # and the_survivor (long-lived despite risk): unlucky is when the
+    # risk *won*.
+    criteria:
+      final_age_max: 60
+      risk_events_min: 5
+      chronic_conditions_min: 2
+
+  - id: heart_of_gold
+    title: Heart of Gold
+    description: Warm to everyone — and the social ledger says so.
+    # BitLife "Heart of Gold" archetype. Strong positive social rep
+    # over a long life with a clean legal record and at least mild
+    # fulfillment — the "kind person everyone liked" shape. No OCEAN
+    # agreeableness operator exists yet, so social-rep is the closest
+    # outward signal we can read.
+    # TODO(ocean): gate on traits.agreeableness_min once an OCEAN
+    # operator family lands — the social-rep proxy misclassifies the
+    # quiet-but-kind variant.
+    criteria:
+      final_age_min: 60
+      reputation_social_min: 0.1
+      reputation_fulfillment_min: 0.05
+      criminal_record_max: 0.05
+
+  - id: late_career_bloomer
+    title: Late Career Bloomer
+    description: The best chapter opened after the hair turned gray.
+    # Distinct from existing `late_bloomer` (which gates on peak
+    # vitality at age 70+): this is the *career* timing variant. A
+    # long life with a deep, fulfilling career arc — the proxy for
+    # "best year landed late". Without a year-of-peak-event operator
+    # we lean on cumulative career history + fulfillment + long life.
+    # TODO(career-timing): once an op like
+    # best_career_year_age_min lands (gating on the latest career
+    # history entry's year - birth_year), replace the proxy with it.
+    criteria:
+      final_age_min: 70
+      career_events_min: 5
+      reputation_fulfillment_min: 0.05
+
+  - id: iron_will
+    title: Iron Will
+    description: Broke, healed, came back — more than once.
+    # BitLife "Iron Will" / mental-resilience archetype. No mental-
+    # break counter exists in the current health model, so we proxy
+    # on survived-trauma + chronic-burden + neutral-or-positive
+    # fulfillment: the protagonist took multiple risk-coded hits AND
+    # carries a chronic condition AND emerged not crushed. Distinct
+    # from the_survivor (long life + chronic + risk:2) by demanding
+    # both higher risk exposure (3) and a non-negative fulfillment
+    # floor — the survivor lived through it; iron will lived past it.
+    # TODO(mental-health): once a mental_breaks_min operator counts
+    # explicit psychiatric crises, swap the risk_events proxy.
+    criteria:
+      final_age_min: 60
+      risk_events_min: 3
+      chronic_conditions_min: 1
+      reputation_fulfillment_min: 0.0
+
+  - id: rage_quit
+    title: Rage Quit
+    description: Burned the whole house down on the way out — and they died furious.
+    # Player died with ANGER as the dominant emotion + high total
+    # emotional load. Needs the protagonist actually lived a decade,
+    # so a tantrum-fueled three-year-old's vector doesn't count.
+    criteria:
+      final_age_min: 18
+      dominant_emotion_at_death: anger
+      emotion_total_min: 1.0
+
+  - id: contentment_at_dusk
+    title: Contentment at Dusk
+    description: Made peace with their life — and the vector knew it.
+    # Joy dominant at death + above-mean total intensity. The Sims 4
+    # 'satisfied at the end' archetype, scored from structured state
+    # rather than the storyteller's vibes.
+    criteria:
+      final_age_min: 50
+      dominant_emotion_at_death: joy
+      emotion_total_min: 0.8
+
+  - id: emotional_rollercoaster
+    title: Emotional Rollercoaster
+    description: Felt everything, all the time, until the end.
+    # Total L1 across the 7 axes very high at death — the kind of
+    # life where mood swung hard and never settled.
+    criteria:
+      final_age_min: 25
+      emotion_total_min: 2.0
+
+
+  - id: phoenix
+    title: Phoenix
+    description: Fell apart, did the work, and came back whole.
+    # Recovered from at least one psychological coping trait. Mid-life
+    # eligible — fires the year a coping trait is shed, so the player
+    # sees the comeback while it's happening.
+    criteria:
+      shed_coping_min: 1
+
+  - id: married_to_the_work
+    title: Married to the Work
+    description: The corner office cost everyone else.
+    # The workaholic tradeoff cashed out: still carrying the workaholic
+    # coping trait at the end, lived a full life, and the social ledger
+    # came up empty. reputation_social_max is a _max bound so this is
+    # honestly a death-time verdict (postmortem).
+    criteria:
+      has_coping_trait: workaholic
+      final_age_min: 55
+      reputation_social_max: 0.0
+
+  - id: unbroken
+    title: Unbroken
+    description: Decades of pressure, and never once came apart.
+    # Lived to 70+ having NEVER acquired a psychological coping trait
+    # (coping_traits_max: 0) AND never had to recover from one
+    # (shed_coping_max: 0). Both _max bounds → postmortem-only, which is
+    # correct: "never broke" can only be confirmed at the end.
+    criteria:
+      final_age_min: 70
+      coping_traits_max: 0
+      shed_coping_max: 0
+
+  - id: the_past_caught_up
+    title: The Past Caught Up
+    description: A buried sin clawed its way back into the daylight.
+    # A secret was exposed at least once. Mid-life eligible — fires the
+    # year exposure lands, so the reckoning is recognized as it happens.
+    criteria:
+      secret_exposed_min: 1
+
+  - id: skeletons_in_the_closet
+    title: Skeletons in the Closet
+    description: Carried more than one buried truth, and kept them down.
+    # Lived a full life (55+) still sitting on at least two UNEXPOSED
+    # secrets — got away with it, and took the rest to the grave.
+    criteria:
+      final_age_min: 55
+      secrets_buried_min: 2
+      secret_exposed_max: 0
+
+  - id: nothing_to_hide
+    title: Nothing to Hide
+    description: Reached the end with an empty closet — no secret ever kept.
+    # Lived to 70+ having NEVER held a secret (none buried, none exposed).
+    # Both _max bounds → postmortem-only, which is correct: "never had a
+    # skeleton" is a death-time verdict.
+    criteria:
+      final_age_min: 70
+      secrets_buried_max: 0
+      secret_exposed_max: 0
+
+  - id: the_completionist
+    title: The Completionist
+    description: Set a long arc and saw it all the way through.
+    # Fully achieved at least one milestone-tree aspiration. Mid-life
+    # eligible — fires the year the final milestone lands.
+    criteria:
+      aspirations_achieved_min: 1
+
+  - id: renaissance_soul
+    title: Renaissance Soul
+    description: More than one life's work, in a single life.
+    # Two or more aspirations fully achieved.
+    criteria:
+      aspirations_achieved_min: 2
+
+  - id: ever_reaching
+    title: Ever Reaching
+    description: Always climbing toward the next rung, whatever it cost.
+    # Reached at least eight aspiration milestones across the life — the
+    # mark of a driven, goal-shaped existence even short of full completion.
+    criteria:
+      milestones_completed_min: 8
+
+  - id: old_blood
+    title: Old Blood
+    description: The family name opened doors long before they did.
+    # Descended from a notable historical figure (set at birth by the
+    # pre-simulated world history). lineage_notability_min triggers it.
+    criteria:
+      lineage_notability_min: 0.01
+
+  - id: self_made
+    title: Self-Made
+    description: No name to inherit — built the whole thing from nothing.
+    # Humble origins (no notable lineage) AND saw a long-arc goal through.
+    # lineage_notability_max: 0 → postmortem-gated, which fits a life verdict.
+    criteria:
+      lineage_notability_max: 0.0
+      final_age_min: 40
+      aspirations_achieved_min: 1
+
+  - id: the_kind
+    title: The Kind
+    description: Showed up for people, again and again — by deed, not word.
+    # Read from the habituation ledger (what was DONE): >= 8 kind acts.
+    criteria:
+      kindness_min: 8
+
+  - id: the_diligent
+    title: The Diligent
+    description: Out-worked the room every year of a long working life.
+    criteria:
+      diligence_min: 20
+
+  - id: the_cruel
+    title: The Cruel
+    description: Left a trail of deliberate harm that no epitaph can soften.
+    # A shadow ribbon — earned by cruel DEEDS regardless of stated intent
+    # or where the karma needle finally settled.
+    criteria:
+      cruelty_min: 3
+
+  - id: marked_by_violence
+    title: Marked by Violence
+    description: Reached for force too often, and it left its mark.
+    criteria:
+      violence_min: 3
+
+  - id: the_driven
+    title: The Driven
+    description: Some engine never let them rest — and it showed.
+    # The inner voice that ruled the most years was a 'driven' one
+    # (the Climber, the Engine, the Seeker).
+    criteria:
+      dominant_register: driven
+
+  - id: the_haunted
+    title: The Haunted
+    description: Ruled from the inside by blood and ghosts they never chose.
+    criteria:
+      dominant_register: haunted
+
+  - id: at_war_within
+    title: At War Within
+    description: Pulled hard in two directions, over and over, for a lifetime.
+    # Many years of loud, opposed inner voices.
+    criteria:
+      inner_conflict_min: 5
+
+  - id: quiet_mind
+    title: Quiet Mind
+    description: Lived long and was, mostly, at peace with the voices.
+    # A long life with at most one inner reckoning — a settled inner life.
+    # inner_conflict_max → postmortem-gated, which fits a life verdict.
+    criteria:
+      final_age_min: 70
+      inner_conflict_max: 1
+
+  - id: made_man
+    title: Made
+    description: Climbed the underworld ladder to the very top rung.
+    # Terminal quality of the underworld_ladder storylet arc (QBN).
+    criteria:
+      has_quality: made
+
+  - id: storyteller_arc
+    title: A Life of Chapters
+    description: Travelled deep into the world's branching stories.
+    # Held several distinct QBN qualities — a life that went down many arcs.
+    criteria:
+      quality_count_min: 3
+
+  - id: borrowed_time
+    title: Borrowed Time
+    description: Lived for years with the clock running, and kept living anyway.
+    # Faced at least one critical countdown (a "borrowed time" clock from a
+    # grave diagnosis) and reached a real age regardless.
+    criteria:
+      final_age_min: 55
+      clocks_faced_min: 1
+
+  - id: know_thyself
+    title: Know Thyself
+    description: Lived a long life and never lied to themselves about it.
+    # A long life that ended inside the clear-eyed band (Fog of Self < 0.10)
+    # — the self-image stayed faithful to the truth ledgers to the very end.
+    # Threshold calibrated to the lived fog distribution (~25% of long lives).
+    criteria:
+      final_age_min: 60
+      self_fog_max: 0.10
+
+  - id: stranger_to_themselves
+    title: A Stranger to Themselves
+    description: Lived a whole life and never quite met the person living it.
+    # Died deeply self-deluded — a wide gap between who they believed they
+    # were and who the deeds, the stress, and the conscience say they were.
+    # Calibrated to the genuinely-deluded tail (~12% of lives past 45).
+    criteria:
+      final_age_min: 45
+      self_fog_min: 0.25
+
+  - id: misunderstood
+    title: Misunderstood
+    description: The world made up its mind about them, and it was wrong.
+    # Died with the room's consensus read sitting far from the truth — widely
+    # misjudged by the people around them. Calibrated to the misread tail
+    # (~8% of lives past 45; the misperceptions are otherwise gentle).
+    criteria:
+      final_age_min: 45
+      read_divergence_min: 0.12
+
+  - id: truly_known
+    title: Truly Known
+    description: Someone, at least, saw them exactly as they were.
+    # At least one witness knew the protagonist with high confidence AND read
+    # them accurately — the rare gift of being seen clearly by someone close.
+    criteria:
+      peak_read_confidence_min: 0.7
+      closest_read_gap_max: 0.12
+
+  - id: master_of_perception
+    title: Master of Perception
+    description: The room thought better of them than the truth deserved.
+    # The consensus read lands NET more favorably than the deeds, stress, and
+    # record warrant — they worked the room. Rare: the warmth halo usually
+    # cancels against fear, so net flattery is a genuine achievement (~6%).
+    criteria:
+      final_age_min: 40
+      perception_flattery_min: 0.0

@@ -1,0 +1,122 @@
+# AetherWeave cultural events catalog — joyful periodic cultural moments.
+#
+# CulturalEventAgent rolls a per-tick chance and, on a hit, picks one
+# entry from this list weighted by valence and filtered by age. The
+# resulting Event lands in the year's log as a small positive social
+# bump (mental_stability +1.5, stress_load -0.04). The catalog is
+# strictly extra="forbid" via the agent's CulturalEventSpec, so a typo
+# here surfaces at load time, not at runtime.
+#
+# Fields:
+#   id        stable string id (kebab-case; unique across the catalog)
+#   title     human-readable Event.title; lands verbatim on the Event
+#   valence   weight for the weighted pick AND a soft "joyfulness" cue
+#             in the 0.2 .. 0.6 band; higher = more likely + cheerier
+#   tags      list[str]; copied verbatim to the emitted Event.tags
+#   age_min   inclusive lower age bound for the event (>= 0)
+#   age_max   inclusive upper age bound (<= 120; 120 is "ageless")
+#
+# Style: 12+ entries spanning music, sport, theater, and community
+# rituals so the agent's weighted pick is non-degenerate across the
+# full lifespan.
+
+version: 1
+events:
+
+  - id: rock-concert
+    title: Rock concert night
+    valence: 0.55
+    tags: [cultural, music, concert]
+    age_min: 14
+    age_max: 75
+
+  - id: symphony-evening
+    title: Symphony evening
+    valence: 0.45
+    tags: [cultural, music, classical]
+    age_min: 18
+    age_max: 110
+
+  - id: jazz-club
+    title: Late jazz club set
+    valence: 0.5
+    tags: [cultural, music, jazz]
+    age_min: 18
+    age_max: 90
+
+  - id: festival-weekend
+    title: Summer festival weekend
+    valence: 0.6
+    tags: [cultural, festival, music]
+    age_min: 16
+    age_max: 60
+
+  - id: stadium-derby
+    title: Local derby at the stadium
+    valence: 0.55
+    tags: [cultural, sport, stadium]
+    age_min: 8
+    age_max: 80
+
+  - id: marathon-cheer
+    title: Cheering the city marathon
+    valence: 0.4
+    tags: [cultural, sport, community]
+    age_min: 6
+    age_max: 95
+
+  - id: shakespeare-night
+    title: Shakespeare in the park
+    valence: 0.45
+    tags: [cultural, theater, classic]
+    age_min: 14
+    age_max: 110
+
+  - id: indie-play
+    title: Indie black-box play
+    valence: 0.4
+    tags: [cultural, theater, indie]
+    age_min: 16
+    age_max: 80
+
+  - id: museum-opening
+    title: Museum opening night
+    valence: 0.35
+    tags: [cultural, art, museum]
+    age_min: 10
+    age_max: 110
+
+  - id: street-parade
+    title: Street parade with the neighborhood
+    valence: 0.5
+    tags: [cultural, festival, community]
+    age_min: 3
+    age_max: 110
+
+  - id: film-premiere
+    title: Opening-night film premiere
+    valence: 0.4
+    tags: [cultural, film, premiere]
+    age_min: 12
+    age_max: 100
+
+  - id: poetry-slam
+    title: Poetry slam at the cafe
+    valence: 0.35
+    tags: [cultural, poetry, indie]
+    age_min: 14
+    age_max: 90
+
+  - id: dance-show
+    title: Contemporary dance showcase
+    valence: 0.4
+    tags: [cultural, dance, theater]
+    age_min: 10
+    age_max: 95
+
+  - id: comedy-club
+    title: Comedy club night
+    valence: 0.5
+    tags: [cultural, comedy, social]
+    age_min: 18
+    age_max: 85

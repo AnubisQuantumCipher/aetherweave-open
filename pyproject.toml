@@ -1,0 +1,77 @@
+[project]
+name = "aetherweave"
+version = "0.6.0"
+description = "AetherWeave: Sovereign Life Simulator — a deeply emergent, local-first life simulation game with structured-state SSOT, 44 specialist agents, and multi-client MCP."
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "AetherWeave Contributors"}]
+requires-python = ">=3.11"
+dependencies = [
+    "textual>=0.80",
+    "pydantic>=2.7",
+    "rich>=13",
+    "platformdirs>=4",
+    "python-dateutil>=2.9",
+    "numpy>=1.26",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+llm = ["openai>=1.0"]
+viz = ["matplotlib>=3.8"]
+web = ["textual-serve>=1.0"]
+mcp = ["mcp>=1.0", "httpx>=0.27"]
+sites = ["mcp>=1.0", "httpx>=0.27", "cryptography>=42"]
+
+[project.scripts]
+aetherweave = "aetherweave.cli:main"
+aetherweave-web = "aetherweave.web_entrypoint:main"
+aetherweave-mcp = "aetherweave.mcp_server:main"
+aetherweave-mcp-launchd = "aetherweave.mcp_launchd:main"
+aetherweave-autoplay = "aetherweave.autoplay_entrypoint:main"
+aetherweave-autoplay-launchd = "aetherweave.autoplay_launchd:main"
+
+[project.urls]
+Homepage = "https://github.com/AnubisQuantumCipher/aetherweave-open"
+Repository = "https://github.com/AnubisQuantumCipher/aetherweave-open"
+
+[tool.uv]
+dev-dependencies = [
+    "ruff>=0.6",
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "hypothesis>=6.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+select = ["E", "F", "I", "UP", "B", "SIM", "C4"]
+ignore = ["E501", "B008"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+markers = [
+    "slow: marks tests as slow (deselect with -m 'not slow')",
+    "sim: full life simulation harness tests",
+    "integration: integration tests",
+    "property: hypothesis-based property tests for pure rules",
+]
+addopts = "-ra -q --strict-markers"
+asyncio_mode = "auto"
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}

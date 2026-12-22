@@ -1,0 +1,112 @@
+# AetherWeave skills catalog — concrete skill ladders the SkillLadderAgent
+# can seed onto a young protagonist and grow over a lifetime.
+#
+# Each entry is one SkillCatalogEntry consumed by SkillLadderAgent. Pattern
+# mirrors data/aspirations_catalog.yaml: yaml.safe_load -> pydantic model
+# with extra="forbid" -> lru_cached tuple.
+#
+# Fields:
+#   id              stable string id; persisted as the SkillProgress.skill
+#                   key on Character.skills_ladder AND mirrored into the
+#                   legacy Character.skills[name] -> float surface.
+#   name            short human-readable label for narrative surfaces.
+#   ceiling         per-skill mastery ceiling, 0..10. Determines how high a
+#                   lifetime of practice can reasonably push this skill;
+#                   athletic skills cap lower than intellectual ones because
+#                   the body imposes a ceiling that the mind does not.
+#   learning_rate   per-tick fraction of the remaining gap closed, 0..1.
+#                   Calibrated against data/aspirations_catalog.yaml so a
+#                   skill linked to a 6-required-count aspiration can
+#                   plausibly mature within a 20-year arc.
+#   trait_affinity  TraitVector axis that biases catalog seeding at the
+#                   age-8 pick. Higher axis value -> higher selection
+#                   weight. One of: openness, conscientiousness,
+#                   extraversion, agreeableness, neuroticism, ambition,
+#                   risk_tolerance, traditionalism, curiosity.
+
+version: 1
+skills:
+
+  - id: programming
+    name: Programming
+    ceiling: 9.5
+    learning_rate: 0.07
+    trait_affinity: openness
+
+  - id: music
+    name: Music
+    ceiling: 9.0
+    learning_rate: 0.06
+    trait_affinity: openness
+
+  - id: writing
+    name: Writing
+    ceiling: 9.0
+    learning_rate: 0.06
+    trait_affinity: openness
+
+  - id: painting
+    name: Painting
+    ceiling: 9.0
+    learning_rate: 0.05
+    trait_affinity: openness
+
+  - id: fitness
+    name: Fitness
+    ceiling: 8.0
+    learning_rate: 0.08
+    trait_affinity: conscientiousness
+
+  - id: craft
+    name: Craft
+    ceiling: 9.0
+    learning_rate: 0.06
+    trait_affinity: conscientiousness
+
+  - id: cooking
+    name: Cooking
+    ceiling: 9.0
+    learning_rate: 0.07
+    trait_affinity: conscientiousness
+
+  - id: public_speaking
+    name: Public Speaking
+    ceiling: 9.0
+    learning_rate: 0.07
+    trait_affinity: extraversion
+
+  - id: negotiation
+    name: Negotiation
+    ceiling: 9.0
+    learning_rate: 0.06
+    trait_affinity: extraversion
+
+  - id: gardening
+    name: Gardening
+    ceiling: 8.5
+    learning_rate: 0.05
+    trait_affinity: agreeableness
+
+  - id: research
+    name: Research
+    ceiling: 9.5
+    learning_rate: 0.05
+    trait_affinity: curiosity
+
+  - id: chess
+    name: Chess
+    ceiling: 9.5
+    learning_rate: 0.05
+    trait_affinity: curiosity
+
+  - id: climbing
+    name: Climbing
+    ceiling: 8.0
+    learning_rate: 0.07
+    trait_affinity: risk_tolerance
+
+  - id: photography
+    name: Photography
+    ceiling: 9.0
+    learning_rate: 0.06
+    trait_affinity: openness
