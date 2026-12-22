@@ -19,12 +19,13 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from aetherweave.catalogs import catalog_path
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 _DEFAULT_GRAMMAR_PATH = (
-    Path(__file__).resolve().parents[3] / "data" / "npc_grammar.yaml"
+    catalog_path("npc_grammar.yaml")
 )
 
 # Cap on nested expansion depth — a candidate may reference other keys

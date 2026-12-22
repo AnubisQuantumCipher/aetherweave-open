@@ -86,26 +86,9 @@ def _congruence(traits: TraitVector, ev: Event) -> float:
 
 
 class StressAgent(AgentBase):
-    """Owns the trait-congruence stress economy and the mental-break gate.
-
-    Holds a small instance-level streak counter ``_high_streak`` keyed by
-    year so a replay of the same world produces the same break year. The
-    counter is wiped between Director instances — Phase 1 deliberately
-    does not persist it across saves; a fresh load starts the streak
-    detection from the next high-stress tick.
-    """
+    """Owns stress and a bounded streak persisted on the character."""
 
     name = "stress"
-
-    def __init__(self, name: str | None = None) -> None:
-        super().__init__(name)
-        # year -> stress_load AT END of that year's tick. Used purely
-        # for streak detection; the authoritative value lives on
-        # ``Character.health.stress_load``.
-        self._stress_by_year: dict[int, float] = {}
-        # Tracks years we've already issued a break for, so the same
-        # streak can't fire two breaks back-to-back.
-        self._break_years: set[int] = set()
 
     def tick(self, world: WorldState, year: int, rng_factory: RngFactory) -> list[Event]:
         prot = world.protagonist()
@@ -127,10 +110,14 @@ class StressAgent(AgentBase):
             new_stress = max(0.0, min(1.0, new_stress))
 
         prot.health.stress_load = new_stress
-        self._stress_by_year[year] = new_stress
+        health = prot.health
+        if health.stress_last_year != year:
+            previous = health.stress_streak if health.stress_last_year == year - 1 else 0
+            health.stress_streak = min(_BREAK_STREAK, previous + 1) if new_stress > _BREAK_THRESHOLD else 0
+            health.stress_last_year = year
 
         events: list[Event] = []
-        if self._streak_hit(year) and year not in self._break_years:
+        if health.stress_streak == _BREAK_STREAK and health.stress_last_break_year != year:
             rng = rng_factory("stress")
             coping = rng.choice(_COPING_CHOICES)
             # Dedup: a recurring break that lands the SAME coping trait
@@ -140,7 +127,7 @@ class StressAgent(AgentBase):
             # shed. A break that lands a NEW trait still adds it.
             if coping not in prot.coping_traits:
                 prot.coping_traits.append(coping)
-            self._break_years.add(year)
+            health.stress_last_break_year = year
             events.append(Event(
                 year=year,
                 category="health",
@@ -153,15 +140,5 @@ class StressAgent(AgentBase):
                 ripple_horizon=2, origin="agent:stress",
             ))
         return events
-
-    def _streak_hit(self, year: int) -> bool:
-        """True iff stress_load was > _BREAK_THRESHOLD for this and the
-        previous two years (a 3-tick streak)."""
-        for offset in range(_BREAK_STREAK):
-            recorded = self._stress_by_year.get(year - offset)
-            if recorded is None or recorded <= _BREAK_THRESHOLD:
-                return False
-        return True
-
 
 __all__ = ["StressAgent"]

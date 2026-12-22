@@ -319,18 +319,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "sim":
         if args.strategies:
-            # Strategy harness path. --lives becomes lives per strategy so a
-            # caller can dial cohort size without re-specifying the harness CLI.
-            # ``scripts/`` lives at the repo root (outside ``src/``) so it stays
-            # out of the published wheel. Resolve it from the installed package
-            # path and prepend to sys.path on demand so this works whether the
-            # CLI is invoked from the venv shim or via ``python -m``.
-            import sys as _sys
-            _repo_root = Path(__file__).resolve().parents[2]
-            if (_repo_root / "scripts" / "sim_harness.py").exists():
-                if str(_repo_root) not in _sys.path:
-                    _sys.path.insert(0, str(_repo_root))
-            from scripts.sim_harness import run_harness
+            from aetherweave.catalogs import diagnostics_module
+            run_harness = diagnostics_module("sim_harness").run_harness
             names = [s.strip() for s in args.strategies.split(",") if s.strip()]
             print(
                 f"Strategy harness: {len(names)} strategies x {args.lives} lives x "
@@ -365,15 +355,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "audit":
-        # Same on-demand sys.path graft we use for `sim --strategies`: the
-        # ``scripts/`` directory lives at the repo root (outside ``src/``) so
-        # it's not on the installed wheel's import path by default.
-        import sys as _sys
-        _repo_root = Path(__file__).resolve().parents[2]
-        if (_repo_root / "scripts" / "auditor.py").exists():
-            if str(_repo_root) not in _sys.path:
-                _sys.path.insert(0, str(_repo_root))
-        from scripts.auditor import run_audit
+        from aetherweave.catalogs import diagnostics_module
+        run_audit = diagnostics_module("auditor").run_audit
         print(
             f"Auditor: 5 strategies x {args.lives_per} lives x {args.years} years, "
             f"seed_base {args.seed_base}"

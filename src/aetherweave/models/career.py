@@ -12,6 +12,7 @@ class Occupation(BaseModel):
     title: str
     sector: Literal["trades", "service", "tech", "finance", "arts", "academia", "healthcare", "entrepreneur", "none"] = "none"
     income: float = 0.0
+    income_unit: Literal["usd", "thousands"] | None = None
     prestige: float = 0.0  # social/professional signal
 
 
@@ -36,6 +37,24 @@ class CareerState(BaseModel):
     human_capital: float = Field(default=35.0, ge=0.0, le=120.0)  # education + broad capability proxy
     performance_score: float = Field(default=0.55, ge=0.0, le=1.0)  # last period normalized
     reputation_professional: float = Field(default=0.0, ge=-1.0, le=1.0)
+
+    def effective_income_unit(self) -> Literal["usd", "thousands"]:
+        """Resolve legacy unit from current job's last acquisition record."""
+        occupation = self.current_occupation
+        if occupation is None:
+            return "usd"
+        if occupation.income_unit is not None:
+            return occupation.income_unit
+        for entry in reversed(self.history):
+            if entry.kind not in {"hire", "pivot", "fire"}:
+                continue
+            if (entry.kind != "fire" and entry.title == occupation.title
+                    and entry.notes.startswith(("entry-level into ", "pivot from ",
+                                               "npc-bg hire into ", "npc-bg pivot to ",
+                                               "authored pivot from "))):
+                return "thousands"
+            break
+        return "usd"
 
     def apply_performance(self, econ_mood: float, skill_match: float, discipline: float, network: float, rng: float) -> tuple[float, str]:
         """Returns (new_performance, outcome_kind). Pure rules."""

@@ -395,10 +395,6 @@ class InnerVoiceAgent(AgentBase):
 
     name = "inner_voice"
 
-    def __init__(self, name: str | None = None) -> None:
-        super().__init__(name)
-        self._last_reckoning_year: int | None = None
-
     def tick(self, world: WorldState, year: int, rng_factory: RngFactory) -> list[Event]:
         rng_factory("npc")  # reserve a deterministic stream (pure agent)
         prot = world.protagonist()
@@ -416,11 +412,11 @@ class InnerVoiceAgent(AgentBase):
         events: list[Event] = []
         conflict = _conflict(council)
         if conflict is not None and (
-            self._last_reckoning_year is None
-            or year - self._last_reckoning_year >= _RECKONING_COOLDOWN
+            prot.last_reckoning_year is None
+            or year - prot.last_reckoning_year >= _RECKONING_COOLDOWN
         ):
             a, b = conflict
-            self._last_reckoning_year = year
+            prot.last_reckoning_year = year
             events.append(Event(
                 year=year,
                 category="decision",

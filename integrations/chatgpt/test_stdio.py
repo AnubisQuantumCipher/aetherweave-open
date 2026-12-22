@@ -31,7 +31,8 @@ async def smoke() -> None:
             assert content.mimeType == "text/html;profile=mcp-app"
             assert "One life. A world that goes on." in content.text
             assert (await call("show_life_card"))["stage"] == "start"
-            state = await call("start_life", seed=100)
+            # Seed 100 no longer guarantees heirs after correcting kinship and economics. Seed 5 is a genuine heir path.
+            state = await call("start_life", seed=5)
             assert (await call("start_life", seed=999)) == state
             original = state
             bad = await session.call_tool("play_one_year", {

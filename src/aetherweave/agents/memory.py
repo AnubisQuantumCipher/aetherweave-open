@@ -135,13 +135,6 @@ class MemoryAgent(AgentBase):
         embedding: EmbeddingClient | None = None,
     ) -> None:
         super().__init__()
-        # Lazy semantic index: tag -> list[Memory]. Invalidated by setting
-        # back to None whenever tick appends. None means "rebuild on next
-        # access"; an empty dict means "rebuilt, nothing matched".
-        self._semantic_index: dict[str, list[Memory]] | None = None
-        # Track how many memories we've already summarised so a recall
-        # called mid-tick doesn't re-summarise.
-        self._last_indexed_count: int = 0
         # NullLLM is treated as "no client" — the parser pattern in
         # llm/intent.py established the contract that callers can pass
         # NullLLM safely and the agent silently stays on the rules path.
@@ -175,11 +168,6 @@ class MemoryAgent(AgentBase):
                 continue
             prot.memories.append(self._summarise_event(ev, year))
 
-        # New entries invalidate the semantic cache.
-        if len(prot.memories) != self._last_indexed_count:
-            self._semantic_index = None
-            self._last_indexed_count = len(prot.memories)
-
         # After this year's events have been written, give the agent a
         # chance to synthesise a reflection memory from the recent window.
         # maybe_reflect handles its own idempotency and cache invalidation.
@@ -211,17 +199,16 @@ class MemoryAgent(AgentBase):
         return world.protagonist().memories
 
     def semantic(self, world: WorldState) -> dict[str, list[Memory]]:
-        """Return the tag -> memories index, rebuilding it lazily.
+        """Build a fresh tag index from the authoritative current life.
 
-        Rebuilding is cheap (one pass over episodic) so we never try to
-        do delta updates — invalidate-on-tick + rebuild-on-read keeps
-        the contract obvious and correct.
+        No reusable cache can accidentally expose the previous protagonist's
+        memories when an agent is reused across equally sized worlds.
         """
-        if self._semantic_index is None:
-            self._rebuild_semantic_index(world)
-        # The rebuild path always populates the index.
-        assert self._semantic_index is not None
-        return self._semantic_index
+        index: dict[str, list[Memory]] = defaultdict(list)
+        for memory in world.protagonist().memories:
+            for tag in memory.tags:
+                index[tag].append(memory)
+        return dict(index)
 
     # ------------------------------------------------------------------
     # Recall API
@@ -389,9 +376,6 @@ class MemoryAgent(AgentBase):
             salience=2.5,
         )
         prot.memories.append(memory)
-        # New entry invalidates the semantic index cache.
-        self._semantic_index = None
-        self._last_indexed_count = len(prot.memories)
         return memory
 
     # ------------------------------------------------------------------
@@ -456,16 +440,6 @@ class MemoryAgent(AgentBase):
             if m_vec is not None:
                 return max(0.0, _cosine(q_vec, m_vec))
         return _relevance_score(memory, q_tags, q_tokens)
-
-    def _rebuild_semantic_index(self, world: WorldState) -> None:
-        index: dict[str, list[Memory]] = defaultdict(list)
-        for m in world.protagonist().memories:
-            for tag in m.tags:
-                index[tag].append(m)
-        # Freeze to a plain dict so callers don't accidentally rely on
-        # defaultdict semantics.
-        self._semantic_index = dict(index)
-        self._last_indexed_count = len(world.protagonist().memories)
 
 
 def _build_memory(ev: Event, year: int) -> Memory:

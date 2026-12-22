@@ -27,13 +27,14 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from aetherweave.catalogs import catalog_path
 from aetherweave.agents.base import AgentBase, RngFactory
 from aetherweave.models import Event, WorldState
 from aetherweave.models.news import NewsItem
 
 # Catalog lives next to the other data-driven catalogs at the repo root.
 _DEFAULT_CATALOG_PATH = (
-    Path(__file__).resolve().parents[3] / "data" / "news_headlines.yaml"
+    catalog_path("news_headlines.yaml")
 )
 
 # Per-tick draw bounds. The lower bound keeps the feed alive every

@@ -26,11 +26,12 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from aetherweave.catalogs import catalog_path
 from aetherweave.agents.base import AgentBase, RngFactory
 from aetherweave.models import CrimeRecord, Event, WorldState
 
 _DEFAULT_CATALOG_PATH = (
-    Path(__file__).resolve().parents[3] / "data" / "crime_catalog.yaml"
+    catalog_path("crime_catalog.yaml")
 )
 
 # Base annual probability a tick rolls ANY crime. Conscientiousness scales
@@ -145,6 +146,7 @@ class CrimeAgent(AgentBase):
                     f"At {age}, {prot.name} is arrested for {entry.kind}"
                     f" (severity {entry.severity:.2f})."
                 ),
+                actor_id=prot.id,
                 tags=["crime", "arrest", entry.id],
                 ripple_horizon=6, origin="agent:crime",
             ))

@@ -26,6 +26,7 @@ import random
 
 from aetherweave.agents.base import AgentBase, RngFactory
 from aetherweave.models import Event, Relationship, WorldState
+from aetherweave.models.family import FamilyTree, excludes_romance
 
 # Active age window for the protagonist. Pre-16 the dating layer stays
 # quiet; past 50 long-form partnerships dominate and the light romance
@@ -256,9 +257,10 @@ def _existing_dating_edges(world: WorldState) -> list[tuple[str, Relationship]]:
     ``romance``, or ``marriage`` kind.
     """
     pid = world.protagonist_id
+    tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
     out: list[tuple[str, Relationship]] = []
     for (a, b), rel in world.graph.edges.items():
-        if a != pid:
+        if a != pid or excludes_romance(world.graph, tree, a, b):
             continue
         if not _is_active_dating(rel):
             continue
@@ -292,9 +294,10 @@ def _eligible_npc_edges(world: WorldState, year: int) -> list[tuple[str, Relatio
     ordered.
     """
     pid = world.protagonist_id
+    tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
     out: list[tuple[str, Relationship]] = []
     for (a, b), rel in world.graph.edges.items():
-        if a != pid:
+        if a != pid or excludes_romance(world.graph, tree, a, b):
             continue
         npc = world.characters.get(b)
         if npc is None or npc.is_protagonist:

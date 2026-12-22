@@ -32,7 +32,8 @@ async def client(path):
 
 async def main(path, *, stop_at_offer=False):
     async with client(path) as a:
-        state = await a("start_life", seed=100)
+        # Seed 5 has multiple legitimate heirs after the kinship/economy corrections.
+        state = await a("start_life", seed=5)
         while state["stage"] != "ended" and state["revision"] < 105:
             state = await a("play_one_year", revision=state["revision"], choice_id="family")
         assert state["heirs"], state

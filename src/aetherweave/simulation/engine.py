@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import random
 import re
+from threading import Lock
 from typing import TYPE_CHECKING, Any, Callable
 
 # Only import the protocol at module-top — concrete agents (BiologyAgent,
@@ -210,14 +211,40 @@ def core_rules_tick(
                 f"Career focus: career capital {prot.career.human_capital - capital:+.1f}, "
                 f"stress {(prot.health.stress_load - stress) * 100:+.0f} points."
             )
-        elif "family" in category or "invest" in description:
-            before = prot.values_alignment.get("family", 0.5)
-            prot.values_alignment["family"] = min(1.0, before + 0.06)
-            actual = prot.values_alignment["family"] - before
-            if actual > 0:
-                effects.append(f"Family priorities strengthened by {actual * 100:.0f} points.")
-            else:
-                effects.append("Family priorities were already at their maximum.")
+            # Sustained job effort influences earned pay only when a real
+            # adult occupation exists and prior performance is sufficient.
+            # Work focus is not an automatic promotion or a cash transfer.
+            occupation = prot.career.current_occupation
+            if (age >= 18 and occupation is not None and occupation.income > 0
+                    and prot.career.performance_score >= 0.60):
+                old_income = occupation.income
+                from aetherweave.agents.career import _SECTOR_BASELINE
+                base_pay = _SECTOR_BASELINE.get(occupation.sector, (30.0, 0.0))[0]
+                ceiling = base_pay * (3000.0 if prot.career.effective_income_unit() == "usd" else 3.0)
+                occupation.income = round(min(old_income * (1.0 + 0.012 * action.intensity),
+                                              max(old_income, ceiling)), 2)
+                if old_income != occupation.income:
+                    effects.append(f"Strong performance and extra work raised occupational pay by {(occupation.income / old_income - 1)*100:.1f}%.")
+
+        elif category == "health":
+            before = prot.health.stress_load
+            vitality = prot.health.vitality
+            mental = prot.health.mental_stability
+            prot.health.stress_load = max(0.0, before - 0.07 * action.intensity)
+            prot.health.vitality = min(100.0, vitality + 1.8 * action.intensity)
+            prot.health.mental_stability = min(100.0, mental + 1.5 * action.intensity)
+            effects.append(
+                f"Health focus: vitality {prot.health.vitality-vitality:+.1f}, "
+                f"mental stability {prot.health.mental_stability-mental:+.1f}, "
+                f"stress {(prot.health.stress_load-before)*100:+.0f} points."
+            )
+        elif category in {"family", "social"}:
+            from aetherweave.simulation.annual_choices import deepen_contacts
+            if category == "family":
+                before = prot.values_alignment.get("family", 0.5)
+                prot.values_alignment["family"] = min(1.0, before + 0.06 * action.intensity)
+                effects.append(f"Family priorities strengthened by {(prot.values_alignment['family']-before)*100:.0f} points.")
+            effects.extend(deepen_contacts(ws, year, category, action.intensity, action.targets))
         if "risk" in category or "bold" in description:
             if rng_event.random() > 0.6:
                 before = prot.career.human_capital
@@ -229,6 +256,7 @@ def core_rules_tick(
                 effects.append(f"The risk added pressure: stress {(prot.health.stress_load - before) * 100:+.0f} points.")
         decision_event = _decision_event_from_action(year, action, effects)
         if decision_event is not None:
+            decision_event = decision_event.model_copy(update={"actor_id": prot.id})
             events.append(decision_event)
             ws.event_log.append(decision_event)
 
@@ -238,7 +266,7 @@ def core_rules_tick(
     p_death = mortality_probability(
         age,
         prot.health,
-        wealth_proxy=0.5,
+        wealth_proxy=0.5 if age < 18 else max(0.0, min(1.0, 0.5 + prot.finances.net_worth / 200_000.0)),
         karma=getattr(prot, "karma", 0.0),
     )
     death = rng_health.random() < p_death
@@ -250,13 +278,30 @@ def core_rules_tick(
             year=year,
             category="health",
             title=f"Death by {cause}",
-            description=f"Cause: {cause}.",
+            description=f"Cause: {cause}.", involved=[prot.id],
             impacts={"vitality": -100}, origin="rule:engine",
         )
         events.append(death_event)
         ws.event_log.append(death_event)
 
     return events, death, cause
+
+
+class TurnAbortedError(ValueError):
+    """A failed simulation turn did not commit; rebuild from the last world."""
+
+
+def commit_staged_world(world: WorldState, staged: WorldState) -> None:
+    """Replace the model's state only after all simulation work succeeds.
+
+    The WorldState object remains the authoritative root held by clients.
+    References to nested objects are snapshots and must be reacquired.
+    This is an in-process commit; persistence adapters own their own CAS.
+    """
+    object.__setattr__(world, "__dict__", staged.__dict__)
+    object.__setattr__(world, "__pydantic_fields_set__", staged.__pydantic_fields_set__)
+    object.__setattr__(world, "__pydantic_extra__", staged.__pydantic_extra__)
+    object.__setattr__(world, "__pydantic_private__", staged.__pydantic_private__)
 
 
 class Director:
@@ -303,6 +348,8 @@ class Director:
         # ``world.storyteller_bias`` for EventCuratorAgent (and any
         # future bias-aware agent) to consume within the same tick.
         self.storyteller = storyteller
+        self._turn_lock = Lock()
+        self._turn_aborted = False
 
     def register(self, agent: LifeAgent) -> None:
         """Append an agent to the registration order. Duplicates allowed —
@@ -317,7 +364,56 @@ class Director:
             return
 
     def run_year(self, action: ActionIntent | None = None) -> YearResult:
-        ws = self.world
+        """Stage a complete year, validate the boundary, then commit once.
+
+        Any failed agent, rule, or narrative/settlement step leaves the
+        original world untouched and publishes no events. A failed Director
+        is unusable: its agent-local caches might have changed; reconstruct
+        it from the last committed world before an explicitly chosen retry.
+        """
+        if not self._turn_lock.acquire(blocking=False):
+            raise TurnAbortedError("Another simulation turn is in progress.")
+        try:
+            if self._turn_aborted:
+                raise TurnAbortedError("Prior turn failed; rebuild the Director from the committed world.")
+            original = self.world
+            if original.protagonist().death_year is not None:
+                raise RuntimeError(
+                    f"cannot advance: protagonist {original.protagonist_id} already died"
+                )
+            staged = original.model_copy(deep=True)
+            try:
+                result = self._simulate_year(staged, action)
+                if (
+                    result.year != original.current_year
+                    or staged.current_year != original.current_year + 1
+                    or staged.seed != original.seed
+                    or staged.protagonist_id != original.protagonist_id
+                    or staged.event_log[:len(original.event_log)] != original.event_log
+                ):
+                    raise TurnAbortedError("Simulation produced an invalid year or altered history.")
+                # Validate the complete serializable candidate, including
+                # in-place changes to nested containers that bypass setters.
+                WorldState.model_validate_json(staged.model_dump_json())
+                result = result.model_copy(deep=True)
+            except Exception as exc:
+                self._turn_aborted = True
+                if isinstance(exc, TurnAbortedError):
+                    raise
+                raise TurnAbortedError(
+                    f"Year {original.current_year} aborted; no simulation changes committed."
+                ) from exc
+            # Preserve the authoritative root for TUI / MCP callers. No
+            # callbacks or publication occur until the complete state exists.
+            new_events = staged.event_log[len(original.event_log):]
+            commit_staged_world(original, staged)
+            for event in new_events:
+                self.event_stream.publish(event.model_copy(deep=True))
+            return result
+        finally:
+            self._turn_lock.release()
+
+    def _simulate_year(self, ws: WorldState, action: ActionIntent | None) -> YearResult:
         year = ws.current_year
         prot = ws.protagonist()
         if prot.death_year is not None:
@@ -362,11 +458,6 @@ class Director:
         events, death, cause = core_rules_tick(
             ws, year, action, self.curator, rng_factory, skip_slices=skip_slices
         )
-        # Publish every event produced by the inline rules tick (curator
-        # pick, player decision, death). They're already in ws.event_log.
-        for ev in events:
-            self.event_stream.publish(ev)
-
         # 2. Registered agents contribute additional events in registration
         #    order. Impacts are applied uniformly via apply_event_impacts so
         #    agent-emitted events feed the same health/career delta path as
@@ -379,10 +470,12 @@ class Director:
                 continue
             try:
                 extra = agent.tick(ws, year, rng_factory)
-            except Exception:
-                # Agents must not crash the Director. Future phases will add
-                # structured error events; for now we swallow + continue.
-                extra = []
+            except Exception as exc:
+                raise TurnAbortedError(
+                    f"Year {year} aborted during agent {agent.name}; no simulation changes committed."
+                ) from exc
+            if not isinstance(extra, list) or any(not isinstance(ev, Event) for ev in extra):
+                raise TurnAbortedError(f"Agent {agent.name} returned invalid events; no changes committed.")
             # SSOT category gate — even if an agent runs (not in
             # suppressed_agents), drop any event whose category isn't in
             # the LifeContext's allowed set. This only filters events;
@@ -401,7 +494,6 @@ class Director:
                 apply_event_impacts(ws, ev)
                 events.append(ev)
                 ws.event_log.append(ev)
-                self.event_stream.publish(ev)
 
         # 3. Narrative — weaver if available, else Phase 1 f-string fallback
         #    for callers that build a bare Director without a weaver.
@@ -460,8 +552,6 @@ class Director:
         if settled:
             result.events.extend(settled)
             result.narrative += " " + " ".join(e.description for e in settled)
-            for event in settled:
-                self.event_stream.publish(event)
         return result
 
 
@@ -917,7 +1007,7 @@ def living_children_of_protagonist(world: WorldState) -> list[Character]:
     tree = FamilyTree.from_graph(
         world.graph,
         include_id_convention=True,
-        character_ids=world.characters.keys(),
+        character_ids=world.characters,
     )
     out: list[Character] = []
     for cid in tree.children_of(world.protagonist_id):

@@ -86,6 +86,7 @@ import random
 from typing import Iterable, Optional
 
 from aetherweave.agents.base import AgentBase, RngFactory
+from aetherweave.models.family import FamilyTree
 from aetherweave.models import (
     Character,
     Event,
@@ -299,7 +300,7 @@ class NpcBackgroundAgent(AgentBase):
                 salience=npc_rng.uniform(1.0, 2.5),
                 history=[{
                     "year": year,
-                    "kind": "parent_child",
+                    "kind": "parent_child" if dst == child_id else "child_parent",
                     "delta_aff": 0.0,
                     "delta_trust": 0.0,
                     "summary": f"{npc.name}'s child born",
@@ -339,6 +340,7 @@ class NpcBackgroundAgent(AgentBase):
                     title=title,
                     sector=sector,  # type: ignore[arg-type]
                     income=income,
+                    income_unit="thousands",
                     prestige=prestige,
                 )
                 npc.career.history.append(CareerEvent(
@@ -390,6 +392,7 @@ class NpcBackgroundAgent(AgentBase):
             title=title,
             sector=new_sector,  # type: ignore[arg-type]
             income=income,
+            income_unit="thousands",
             prestige=prestige,
         )
         npc.career.history.append(CareerEvent(
@@ -458,17 +461,9 @@ def _family_orientation(traits: TraitVector) -> float:
 
 def _npc_children_of(world: WorldState, parent_id: str) -> list[Character]:
     """Children of ``parent_id`` based on parent_child history edges."""
-    out: list[Character] = []
-    for (a, b), rel in world.graph.edges.items():
-        if a != parent_id:
-            continue
-        if not any(h.get("kind") == "parent_child" for h in rel.history):
-            continue
-        child = world.characters.get(b)
-        if child is None or child.death_year is not None:
-            continue
-        out.append(child)
-    return out
+    tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
+    return [world.characters[cid] for cid in tree.children_of(parent_id)
+            if cid in world.characters and world.characters[cid].death_year is None]
 
 
 def _blend_traits(a: TraitVector, b: TraitVector, rng: random.Random) -> TraitVector:

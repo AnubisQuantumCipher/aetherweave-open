@@ -32,12 +32,13 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from aetherweave.catalogs import catalog_path
 from aetherweave.agents.base import AgentBase, RngFactory
 from aetherweave.models import Character, Event, SkillProgress, TraitVector, WorldState
 from aetherweave.simulation.rules.skills import tick_skill_exponential
 
 _DEFAULT_CATALOG_PATH = (
-    Path(__file__).resolve().parents[3] / "data" / "skills_catalog.yaml"
+    catalog_path("skills_catalog.yaml")
 )
 
 # Age at which the protagonist's skills_ladder is first seeded. Mirrors the
@@ -205,12 +206,12 @@ class SkillLadderAgent(AgentBase):
             prot.skills[skill_id] = progress.level
             for threshold in _MILESTONE_THRESHOLDS:
                 if prior_level < threshold <= progress.level:
-                    events.append(self._milestone_event(year, skill_id, threshold))
+                    events.append(self._milestone_event(year, skill_id, threshold, prot.id))
         self.practice_focus = None
         return events
 
     @staticmethod
-    def _milestone_event(year: int, skill_id: str, level: float) -> Event:
+    def _milestone_event(year: int, skill_id: str, level: float, actor_id: str | None = None) -> Event:
         """One milestone-Event per (skill, threshold) crossing.
 
         The generic "skill_milestone" tag is what AspirationsAgent counts
@@ -232,6 +233,7 @@ class SkillLadderAgent(AgentBase):
             description=(
                 f"Years of practice pay off — {skill_id} hits level {int(level)}."
             ),
+            actor_id=actor_id,
             tags=tags,
             ripple_horizon=1,
             impacts={"mental_stability": 1.5}, origin="agent:skill_ladder",

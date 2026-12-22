@@ -40,6 +40,7 @@ from __future__ import annotations
 import random
 
 from aetherweave.agents.base import AgentBase, RngFactory
+from aetherweave.models.family import FamilyTree, excludes_romance
 from aetherweave.models import (
     Character,
     Event,
@@ -198,7 +199,8 @@ class FamilyAgent(AgentBase):
             category="family",
             title="Married",
             description=f"{prot.name} marries {partner_name}.",
-            involved=[partner_id],
+            involved=[partner_id, prot.id],
+            actor_id=prot.id,
             tags=["family", "marriage"],
             ripple_horizon=3, origin="agent:family",
         )
@@ -236,6 +238,13 @@ class FamilyAgent(AgentBase):
 
         partner_id = _current_partner_id(world)
         partner = world.characters.get(partner_id) if partner_id else None
+        if partner_id is None and any(
+            a == prot.id and any(h.get("kind") == "romantic_start" for h in rel.history)
+            for (a, _), rel in world.graph.edges.items()
+        ):
+            # A legacy invalid romantic edge must not create an unrelated
+            # child by pretending the recorded partner never existed.
+            return None
         partner_traits = partner.traits if partner is not None else TraitVector()
 
         # Seed a fresh RNG for trait blending so heritability noise
@@ -273,7 +282,7 @@ class FamilyAgent(AgentBase):
                 salience=rng.uniform(2.5, 4.0),
                 history=[{
                     "year": year,
-                    "kind": "parent_child",
+                    "kind": "parent_child" if dst == child_id else "child_parent",
                     "delta_aff": 0.0,
                     "delta_trust": 0.0,
                     "summary": "parent-child bond formed at birth",
@@ -291,7 +300,7 @@ class FamilyAgent(AgentBase):
                     salience=rng.uniform(2.5, 4.0),
                     history=[{
                         "year": year,
-                        "kind": "parent_child",
+                        "kind": "parent_child" if dst == child_id else "child_parent",
                         "delta_aff": 0.0,
                         "delta_trust": 0.0,
                         "summary": "parent-child bond formed at birth",
@@ -303,7 +312,8 @@ class FamilyAgent(AgentBase):
             category="family",
             title="Child born",
             description=f"{prot.name} and partner welcome {child.name}.",
-            involved=[child_id] + ([partner_id] if partner_id else []),
+            involved=[child_id] + ([partner_id] if partner_id else []) + [prot.id],
+            actor_id=prot.id,
             tags=["family", "child", "birth"],
             ripple_horizon=3, origin="agent:family",
         )
@@ -423,8 +433,9 @@ def _current_partner_id(world: WorldState) -> str | None:
     Returns the partner id or None.
     """
     pid = world.protagonist_id
+    tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
     for (a, b), rel in world.graph.edges.items():
-        if a != pid:
+        if a != pid or excludes_romance(world.graph, tree, a, b):
             continue
         kinds = [str(h.get("kind", "")) for h in rel.history]
         if "romantic_start" in kinds and "romantic_end" not in kinds:
@@ -441,18 +452,9 @@ def _romantic_start_year(edge: Relationship) -> int | None:
 
 def _children_of(world: WorldState, parent_id: str) -> list[Character]:
     """All Characters with a 'parent_child' edge whose source is parent_id."""
-    out: list[Character] = []
-    for (a, b), rel in world.graph.edges.items():
-        if a != parent_id:
-            continue
-        kinds = [str(h.get("kind", "")) for h in rel.history]
-        if "parent_child" not in kinds:
-            continue
-        child = world.characters.get(b)
-        if child is None or child.death_year is not None:
-            continue
-        out.append(child)
-    return out
+    tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
+    return [world.characters[cid] for cid in tree.children_of(parent_id)
+            if cid in world.characters and world.characters[cid].death_year is None]
 
 
 def _is_parent_of(candidate_id: str, child_id: str) -> bool:

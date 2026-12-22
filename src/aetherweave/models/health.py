@@ -29,6 +29,10 @@ class HealthState(BaseModel):
     trauma_load: float = Field(default=0.0, ge=0.0, le=1.0)
     genetic_risks: dict[str, float] = Field(default_factory=dict)  # e.g. {"cardio": 0.35}
     last_check_year: int = 0
+    # A bounded streak plus its year captures exactly the relevant history.
+    stress_streak: int = Field(default=0, ge=0, le=3)
+    stress_last_year: int | None = None
+    stress_last_break_year: int | None = None
 
     def effective_vitality(self, age: int, lifestyle_mod: float = 0.0, support_mod: float = 0.0) -> float:
         """Age curve + lifestyle + support - chronic penalty - stress."""

@@ -30,11 +30,12 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from aetherweave.catalogs import catalog_path
 from aetherweave.agents.base import AgentBase, RngFactory
 from aetherweave.models import Event, Hobby, TraitVector, WorldState
 
 _DEFAULT_CATALOG_PATH = (
-    Path(__file__).resolve().parents[3] / "data" / "hobbies_catalog.yaml"
+    catalog_path("hobbies_catalog.yaml")
 )
 
 # Earliest age the agent will roll a pickup. Younger than this and

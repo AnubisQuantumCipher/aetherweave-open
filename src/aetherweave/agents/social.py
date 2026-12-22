@@ -24,6 +24,7 @@ import random
 from typing import Literal
 
 from aetherweave.agents.base import AgentBase, RngFactory
+from aetherweave.models.family import FamilyTree, excludes_romance
 from aetherweave.models import (
     Character,
     Event,
@@ -207,7 +208,7 @@ class SocialAgent(AgentBase):
         return Character(
             id=peer_id,
             name=f"{random_name(rng, gender)} {random_surname(rng)}",
-            birth_year=max(1800, prot.birth_year + birth_offset),
+            birth_year=min(year - 18, max(1800, prot.birth_year + birth_offset)),
             traits=TraitVector(
                 openness=rng.uniform(-1.0, 1.5),
                 conscientiousness=rng.uniform(-1.0, 1.5),
@@ -375,8 +376,9 @@ class SocialAgent(AgentBase):
         without a later romantic_end. Tolerant of missing history.
         """
         pid = world.protagonist_id
+        tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
         for (a, b), rel in world.graph.edges.items():
-            if a != pid:
+            if a != pid or excludes_romance(world.graph, tree, a, b):
                 continue
             kinds = [h.get("kind", "") for h in rel.history]
             if "romantic_start" in kinds and "romantic_end" not in kinds:
@@ -393,7 +395,7 @@ class SocialAgent(AgentBase):
         return Character(
             id=partner_id,
             name=f"{random_name(rng, gender)} {random_surname(rng)}",
-            birth_year=max(1800, prot.birth_year + birth_offset),
+            birth_year=min(year - 18, max(1800, prot.birth_year + birth_offset)),
             traits=TraitVector(
                 openness=rng.uniform(-0.8, 1.5),
                 conscientiousness=rng.uniform(-0.5, 1.5),

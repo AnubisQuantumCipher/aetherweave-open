@@ -28,10 +28,11 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from aetherweave.catalogs import catalog_path
 from aetherweave.models import WorldState
 
 _DEFAULT_CHALLENGE_PATH = (
-    Path(__file__).resolve().parents[3] / "data" / "challenges.yaml"
+    catalog_path("challenges.yaml")
 )
 
 # Allowed top-level override keys. Dotted keys (reputation.*, trait_bias.*,

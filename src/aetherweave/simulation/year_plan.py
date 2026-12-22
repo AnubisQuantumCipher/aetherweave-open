@@ -12,7 +12,7 @@ from typing import Any
 
 from aetherweave.agents.skill_ladder_agent import SkillLadderAgent, load_skills_catalog
 from aetherweave.models import ActionIntent, SkillProgress, WorldState, YearResult
-from aetherweave.simulation.engine import default_director
+from aetherweave.simulation.engine import commit_staged_world, default_director
 from aetherweave.simulation.life_context import derive_life_context
 
 MAX_SKILLS = 8
@@ -118,7 +118,14 @@ def describe(world: WorldState) -> dict[str, Any]:
 
 
 def run(world: WorldState, plan_id: str) -> tuple[YearResult, dict[str, Any]]:
-    """Run one offered plan on a caller-owned staged copy; no arbitrary prose is executable."""
+    """Apply an offered plan atomically, including its pre-turn setup."""
+    staged = world.model_copy(deep=True)
+    result, receipt = _run_staged(staged, plan_id)
+    commit_staged_world(world, staged)
+    return result, receipt
+
+
+def _run_staged(world: WorldState, plan_id: str) -> tuple[YearResult, dict[str, Any]]:
     if type(plan_id) is not str or len(plan_id) > 80:
         raise ValueError("Select a year-plan ID from the current card.")
     selected = next((c for c in _choices(world) if c.id == plan_id), None)

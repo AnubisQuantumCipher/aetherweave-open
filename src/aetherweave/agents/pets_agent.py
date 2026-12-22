@@ -28,11 +28,12 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from aetherweave.catalogs import catalog_path
 from aetherweave.agents.base import AgentBase, RngFactory
 from aetherweave.models import Event, Pet, WorldState
 
 _DEFAULT_CATALOG_PATH = (
-    Path(__file__).resolve().parents[3] / "data" / "pets_catalog.yaml"
+    catalog_path("pets_catalog.yaml")
 )
 
 # Per-year adoption probability when the gate is open. 2% is high enough

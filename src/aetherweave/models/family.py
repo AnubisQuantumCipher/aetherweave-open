@@ -27,8 +27,9 @@ parents on a freshly created world.
 """
 from __future__ import annotations
 
+import re
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -71,17 +72,45 @@ class FamilyTree(BaseModel):
         aren't in the world.
         """
         parents: dict[str, set[str]] = {}
+        known = set(character_ids) if character_ids is not None else None
 
-        # 1. Real parent_child edges — these are authoritative.
+        def born(cid: str) -> int | None:
+            # New callers supply the actual character mapping. Old read-only
+            # callers often supply keys; recover generated birth IDs only.
+            if isinstance(character_ids, Mapping):
+                obj = character_ids.get(cid)
+                if obj is not None:
+                    return obj.birth_year
+            match = re.match(r"^(?:npc_)?child_(\d+)_\d+_", cid)
+            return int(match.group(1)) if match else None
+
+        # New edges explicitly distinguish direction. Legacy reciprocal
+        # parent_child tags are ambiguous without corroborating age evidence.
+        # Project them, never edit history. Reject unresolved pairs.
         for (a, b), rel in graph.edges.items():
+            if a == b or (known is not None and (a not in known or b not in known)):
+                continue
             if not _has_parent_child_kind(rel.history):
                 continue
-            # parent_child edges are stored from parent (a) to child (b).
+            reverse = graph.get(b, a)
+            if reverse is not None and _has_parent_child_kind(reverse.history):
+                ay, by = born(a), born(b)
+                # A recorded child must be younger; with ID-only callers a
+                # birth marker matching the generated target identifies it.
+                years = {h.get("year") for h in rel.history if h.get("kind") == "parent_child"}
+                if ay is not None and by is not None:
+                    if ay >= by:
+                        continue
+                elif by is None or by not in years:
+                    continue
+            else:
+                ay, by = born(a), born(b)
+                if ay is not None and by is not None and ay >= by:
+                    continue
             parents.setdefault(b, set()).add(a)
 
         # 2. Optional: fold in id-convention seeded parents.
         if include_id_convention:
-            known = set(character_ids) if character_ids is not None else None
             # Walk every character that has a parent under the convention.
             # We discover those by scanning the edges' endpoints — that's
             # the same set of ids the graph carries.
@@ -101,7 +130,24 @@ class FamilyTree(BaseModel):
                     # we'd invent parents that don't exist.
                     if known is None and parent_id not in endpoints:
                         continue
-                    parents.setdefault(child_id, set()).add(parent_id)
+                    py, cy = born(parent_id), born(child_id)
+                    if parent_id != child_id and (py is None or cy is None or py < cy):
+                        parents.setdefault(child_id, set()).add(parent_id)
+
+            # Engine's seeded siblings share the original family's parents.
+            # Resolve only the exact ID convention with a present anchor
+            # person; never assume that matching surnames imply kinship.
+            for sibling_id in endpoints:
+                match = re.fullmatch(r"sibling_\d+_of_(.+)", sibling_id)
+                if match is None:
+                    continue
+                original = match.group(1)
+                if original == sibling_id or original not in endpoints:
+                    continue
+                for parent in parents.get(original, set()):
+                    py, sy = born(parent), born(sibling_id)
+                    if py is None or sy is None or py < sy:
+                        parents.setdefault(sibling_id, set()).add(parent)
 
         # 3. Derive children-of map.
         children: dict[str, set[str]] = {}
@@ -110,6 +156,14 @@ class FamilyTree(BaseModel):
                 children.setdefault(pid, set()).add(child_id)
 
         return cls(parents=parents, children=children)
+
+    def excludes_romance(self, a: str, b: str) -> bool:
+        """Blood relatives: ancestors, descendants, siblings and shared ancestors."""
+        if a == b:
+            return True
+        ancestors_a = set(self.lineage_of(a))
+        ancestors_b = set(self.lineage_of(b))
+        return b in ancestors_a or a in ancestors_b or bool(ancestors_a & ancestors_b)
 
     # ------------------------------------------------------------------
     # Queries
@@ -176,4 +230,22 @@ class FamilyTree(BaseModel):
         return sorted(self.children.get(char_id, set()))
 
 
-__all__ = ["FamilyTree"]
+def excludes_romance(graph: RelationshipGraph, tree: FamilyTree, a: str, b: str) -> bool:
+    # Ambiguous legacy tags still establish a family bond, not its direction.
+    for edge in (graph.get(a, b), graph.get(b, a)):
+        if edge is not None and any(h.get("kind") in {"parent_child", "child_parent"}
+                                    for h in edge.history):
+            return True
+    # A missing legacy parent record must not turn a seeded sibling into
+    # an eligible romance. The direct fixture IDs establish that bond.
+    def seeded_anchor(cid: str) -> str | None:
+        m = re.fullmatch(r"sibling_\d+_of_(.+)", cid)
+        return m.group(1) if m else None
+
+    sa, sb = seeded_anchor(a), seeded_anchor(b)
+    if sa == b or sb == a or (sa is not None and sa == sb):
+        return True
+    return tree.excludes_romance(a, b)
+
+
+__all__ = ["FamilyTree", "excludes_romance"]

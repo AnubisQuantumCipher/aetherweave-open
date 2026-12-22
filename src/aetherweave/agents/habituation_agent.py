@@ -3,7 +3,7 @@
 Long Live the Queen's most psychologically honest mechanic: a character
 who keeps choosing cruel options ends up "AFFECTED BY CRUELTY" regardless
 of how they justify it. This is the deeds ledger. Each year the agent
-scans the events that actually happened and increments behavioral-axis
+scans events explicitly attributed to this protagonist and increments behavioral-axis
 counters from their tags — a permanent, append-only record of
 pattern-of-behavior.
 
@@ -84,7 +84,7 @@ class HabituationAgent(AgentBase):
         ledger = dict(prot.habituation)
         changed = False
         for ev in world.event_log:
-            if ev.year != year:
+            if ev.year != year or ev.actor_id != prot.id or ev.category == "decision":
                 continue
             tags = set(ev.tags)
             for axis, axis_tags in _AXIS_TAGS.items():

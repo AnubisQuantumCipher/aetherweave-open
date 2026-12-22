@@ -270,10 +270,7 @@ def _ascii_family_tree(world: WorldState) -> str:
     tree = FamilyTree.from_graph(
         world.graph,
         include_id_convention=True,
-        character_ids=list(world.characters.keys()) + [
-            f"father_of_{prot.id}",
-            f"mother_of_{prot.id}",
-        ],
+        character_ids=world.characters,
     )
     lines: list[str] = []
     lines.append(f"Family tree — {prot.name}")
@@ -333,10 +330,7 @@ def export_family_tree(world: WorldState, out_path: Path) -> Path:
     tree = FamilyTree.from_graph(
         world.graph,
         include_id_convention=True,
-        character_ids=list(world.characters.keys()) + [
-            f"father_of_{prot.id}",
-            f"mother_of_{prot.id}",
-        ],
+        character_ids=world.characters,
     )
 
     # Generational layout: protagonist at (0, 0). Ancestors are placed

@@ -30,11 +30,12 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from aetherweave.catalogs import catalog_path
 from aetherweave.agents.base import AgentBase
 from aetherweave.models import Character, WorldState
 
 _DEFAULT_RIBBON_PATH = (
-    Path(__file__).resolve().parents[3] / "data" / "legacy_ribbons.yaml"
+    catalog_path("legacy_ribbons.yaml")
 )
 
 # Tags that indicate a "risk-taking" event for the risk_events_min

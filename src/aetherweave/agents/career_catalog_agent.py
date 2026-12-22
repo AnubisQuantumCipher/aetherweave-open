@@ -26,11 +26,12 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from aetherweave.catalogs import catalog_path
 from aetherweave.agents.base import AgentBase, RngFactory
 from aetherweave.models import Event, WorldState
 
 _DEFAULT_CATALOG_PATH = (
-    Path(__file__).resolve().parents[3] / "data" / "occupations_catalog.yaml"
+    catalog_path("occupations_catalog.yaml")
 )
 
 # Income guardrails mirror the YAML header contract: 30k floor (entry

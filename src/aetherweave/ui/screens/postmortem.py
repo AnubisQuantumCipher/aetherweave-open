@@ -319,15 +319,16 @@ def _export_memoir(
     peak_vitality: float,
     out_dir: Path | None = None,
 ) -> Path:
-    """Write the postmortem text to ``reports/memoir_<protagonist>.txt``.
+    """Write the postmortem text to the user data exports directory.
 
     Caller can override the directory (used by tests). The protagonist's
     id is appended so re-running with the same name in a continuing
     world doesn't clobber prior memoirs.
     """
     if out_dir is None:
-        # Project-root-relative reports/ — mirrors the rest of the repo.
-        out_dir = Path(__file__).resolve().parents[4] / "reports"
+        from aetherweave.persistence.store import get_data_dir
+
+        out_dir = get_data_dir() / "exports"
     out_dir.mkdir(parents=True, exist_ok=True)
     prot = world.protagonist()
     safe_name = prot.name.lower().replace(" ", "_")

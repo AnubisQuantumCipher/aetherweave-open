@@ -156,9 +156,11 @@ async function callTool(db,owner,name,a){
   const base=Math.max(0,log.length-256),events=[],person=(a.person??"").trim().toLocaleLowerCase("en");
   for(let i=log.length-1;i>=base&&events.length<6;i--){
    const e=log[i];if(a.year!==undefined&&a.year!==e.year)continue;
-   if(person&&!e.description.toLocaleLowerCase("en").includes(person)&&!e.involved.some(id=>world.characters[id]?.name.toLocaleLowerCase("en").includes(person)))continue;
+   const actor=typeof e.actor_id==="string"&&Object.hasOwn(world.characters,e.actor_id)?e.actor_id:null;
+   const participants=[...new Set(e.involved.filter(id=>Object.hasOwn(world.characters,id)))];
+   if(person&&!e.description.toLocaleLowerCase("en").includes(person)&&![...participants,actor].some(id=>id!==null&&world.characters[id]?.name.toLocaleLowerCase("en").includes(person)))continue;
    const cause=Number.isSafeInteger(e.cause_id)&&e.cause_id>=0&&e.cause_id<i?log[e.cause_id]:null;
-   events.push({event_index:i,year:e.year,title:e.title,description:e.description,origin:e.origin,cause:cause?{event_index:e.cause_id,year:cause.year,title:cause.title}:null});
+   events.push({event_index:i,year:e.year,title:e.title,description:e.description,origin:e.origin,actor_id:actor,recorded_participant_ids:participants,cause:cause?{event_index:e.cause_id,year:cause.year,title:cause.title}:null});
   }
   return {time_resolution:"year",year:world.current_year,revision:state.revision,events,searched_recent_events:log.length-base};
  }

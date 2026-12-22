@@ -49,7 +49,7 @@ from aetherweave.models import WorldState
 
 from aetherweave.utils.rng import stable_hash32
 
-from scripts.sim_harness import (
+from .sim_harness import (
     STRATEGIES,
     available_strategies,
     run_single_life_detailed,

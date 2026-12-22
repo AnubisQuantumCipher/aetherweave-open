@@ -19,6 +19,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from aetherweave.catalogs import catalog_path
 from aetherweave.models import Event, WorldState
 from aetherweave.models.traits import TraitVector
 
@@ -29,7 +30,7 @@ EventCategory = Literal["health", "career", "social", "family", "world", "chaos"
 EVENT_FIRE_PROBABILITY = 0.30
 
 # Default catalog location relative to repo root.
-_DEFAULT_CATALOG_PATH = Path(__file__).resolve().parents[3] / "data" / "event_catalog.yaml"
+_DEFAULT_CATALOG_PATH = catalog_path("event_catalog.yaml")
 
 # wealth_proxy is a 0-10 scalar derived from liquid savings: every $1M
 # of liquid savings adds 1 unit, capped at 10 (so $10M+ all map to the
@@ -151,7 +152,10 @@ class EventCurator:
         prot = world.protagonist()
         proxy = wealth_proxy(prot.finances.liquid_savings)
         out: list[EventTemplate] = []
+        context = getattr(world, "_life_context", None)
         for tpl in self.catalog():
+            if context is not None and tpl.category not in context.allowed_event_categories:
+                continue
             if not tpl.in_age_range(age):
                 continue
             if not tpl.trait_gates_pass(prot.traits):
@@ -185,8 +189,13 @@ class EventCurator:
             return None
         weights = [self._weight(tpl, world.world_econ_mood) for tpl in eligible]
         tpl = rng.choices(eligible, weights=weights, k=1)[0]
+        return self._fire(world, age, tpl)
+
+    def _fire(self, world: WorldState, age: int, tpl: EventTemplate) -> Event:
+        """Shared commit path for plain and storyteller-weighted selection."""
+        event = self._render(world, age, tpl)
         self._apply_grants(world, tpl)
-        return self._render(world, age, tpl)
+        return event
 
     @staticmethod
     def _apply_grants(world: WorldState, tpl: EventTemplate) -> None:

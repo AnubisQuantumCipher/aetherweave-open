@@ -91,7 +91,7 @@ def test_director_handles_due_year_without_mutating_history():
     default_director(w).run_year(None)
     assert r.scene(w, t)["pending_promises"][0]["event_index"] == i
     result = default_director(w).run_year(None)
-    assert any(e.cause_id == i and e.origin == r.ORIGIN for e in result.events)
+    assert any(e.cause_id == i and e.origin == r.ORIGIN and e.year == result.year for e in result.events)
     assert not r.scene(w, t)["pending_promises"]
 
 

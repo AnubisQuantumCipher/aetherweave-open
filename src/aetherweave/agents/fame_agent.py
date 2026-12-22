@@ -39,20 +39,9 @@ _FAMOUS_THRESHOLD: float = 0.7
 
 
 class FameAgent(AgentBase):
-    """Owns ``protagonist.fame_score``: decay + event-driven bumps + crossing event.
-
-    Holds a single instance-level latch ``_famous_fired`` so the "Famous"
-    event only ever emits once per Director lifetime even if fame oscillates
-    across the threshold. Save/load resets the latch — a fresh load with
-    a protagonist already above 0.7 will NOT re-fire the event because the
-    starting fame_score is treated as the baseline, not a crossing.
-    """
+    """Owns fame decay and the persisted one-shot milestone."""
 
     name = "fame"
-
-    def __init__(self, name: str | None = None) -> None:
-        super().__init__(name)
-        self._famous_fired: bool = False
 
     def tick(self, world: WorldState, year: int, rng_factory: RngFactory) -> list[Event]:
         rng_factory("fame")  # reserve the deterministic stream even if unused this tick
@@ -60,8 +49,10 @@ class FameAgent(AgentBase):
 
         # If the protagonist starts the run already famous, treat that as
         # the baseline and suppress a one-shot fire on year 1.
-        if prot.fame_score >= _FAMOUS_THRESHOLD:
-            self._famous_fired = True
+        if prot.fame_score >= _FAMOUS_THRESHOLD or any(
+            ev.title == "Famous" and prot.id in ev.involved for ev in world.event_log
+        ):
+            prot.fame_milestone_seen = True
 
         prior = prot.fame_score
         decayed = prior * _DECAY
@@ -80,8 +71,8 @@ class FameAgent(AgentBase):
         prot.fame_score = new_score
 
         events: list[Event] = []
-        if not self._famous_fired and new_score >= _FAMOUS_THRESHOLD:
-            self._famous_fired = True
+        if not prot.fame_milestone_seen and new_score >= _FAMOUS_THRESHOLD:
+            prot.fame_milestone_seen = True
             events.append(Event(
                 year=year,
                 category="social",
@@ -90,7 +81,7 @@ class FameAgent(AgentBase):
                     f"At year {year}, {prot.name} crosses into public consciousness — "
                     f"fame_score {new_score:.2f}."
                 ),
-                tags=["fame"],
+                tags=["fame"], involved=[prot.id], origin="agent:fame",
                 ripple_horizon=6,
             ))
         return events

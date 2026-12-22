@@ -26,11 +26,12 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from aetherweave.catalogs import catalog_path
 from aetherweave.agents.base import AgentBase, RngFactory
 from aetherweave.models import Event, WorldState
 
 _DEFAULT_CATALOG_PATH = (
-    Path(__file__).resolve().parents[3] / "data" / "cultural_events.yaml"
+    catalog_path("cultural_events.yaml")
 )
 
 # Base per-tick probability before the trait gate. Tuned so a perfectly

@@ -141,10 +141,12 @@ def read_life_history(
             event = world.event_log[index]
             if year is not None and year != event.year:
                 continue
+            actor = event.actor_id if event.actor_id in world.characters else None
+            participants = list(dict.fromkeys(c for c in event.involved if c in world.characters))
             if person_key and (
                 person_key not in event.description.casefold()
                 and not any(person_key in world.characters[c].name.casefold()
-                            for c in event.involved if c in world.characters)
+                            for c in [*participants, actor] if c is not None)
             ):
                 continue
             cause = world.event_log[event.cause_id] if (
@@ -153,6 +155,7 @@ def read_life_history(
             found.append({
                 "event_index": index, "year": event.year, "title": event.title,
                 "description": event.description, "origin": event.origin,
+                "actor_id": actor, "recorded_participant_ids": participants,
                 "cause": {"event_index": event.cause_id, "year": cause.year,
                           "title": cause.title} if cause else None,
             })

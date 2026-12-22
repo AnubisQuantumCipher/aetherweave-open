@@ -69,24 +69,9 @@ _GRADUATION_DESCRIPTION: dict[str, str] = {
 
 
 class EducationAgent(AgentBase):
-    """Owns the per-year education slice.
-
-    Per-instance state: ``_college_decision`` caches the college / grad
-    enrollment choice for the protagonist so a multi-year run produces
-    one consistent answer instead of redrawing each tick. Cleared
-    implicitly by the agent never being reused across protagonists in
-    practice (Director constructs one per simulation).
-    """
+    """Owns education decisions, persisted directly in EducationRecord."""
 
     name = "education"
-
-    def __init__(self, name: str | None = None) -> None:
-        super().__init__(name)
-        # Decision cache: protagonist id -> {"college": bool, "grad": bool}.
-        # Keyed by id rather than a bare bool so a (very theoretical)
-        # multi-protagonist reuse stays correct.
-        self._college_decision: dict[str, bool] = {}
-        self._grad_decision: dict[str, bool] = {}
 
     def tick(self, world: WorldState, year: int, rng_factory: RngFactory) -> list[Event]:
         prot = world.protagonist()
@@ -94,6 +79,13 @@ class EducationAgent(AgentBase):
         rng = rng_factory("education")
 
         events: list[Event] = []
+        ed = prot.education_record
+        # Legacy saves lack enrollment counters. Recover only the attendance
+        # supported by their recorded schooling; never invent missing years.
+        if ed.college_years is None:
+            ed.college_years = min(4, max(0, ed.years_attended - 13))
+        if ed.graduate_years is None:
+            ed.graduate_years = min(4, max(0, ed.years_attended - 17))
 
         # Phase 1: primary + secondary, ages 5..17. Auto-attended.
         if _PRIMARY_START <= age < _SECONDARY_END:
@@ -112,9 +104,10 @@ class EducationAgent(AgentBase):
         if _SECONDARY_END <= age < _COLLEGE_END:
             if self._wants_college(prot, rng):
                 _attend_year(prot)
+                ed.college_years = min(4, ed.college_years + 1)
 
         # Phase 4: college graduation at age 22.
-        if age == _COLLEGE_END and self._college_decision.get(prot.id, False):
+        if age == _COLLEGE_END and ed.college_years == 4 and ed.college_enrolled is not False:
             ev = _record_degree(prot, year, _DEGREE_BACHELOR)
             if ev is not None:
                 events.append(ev)
@@ -124,9 +117,10 @@ class EducationAgent(AgentBase):
         if _COLLEGE_END <= age < _GRAD_END:
             if self._wants_grad(prot, rng):
                 _attend_year(prot)
+                ed.graduate_years = min(4, ed.graduate_years + 1)
 
         # Phase 6: grad graduation at age 26.
-        if age == _GRAD_END and self._grad_decision.get(prot.id, False):
+        if age == _GRAD_END and ed.graduate_years == 4 and ed.graduate_enrolled is not False:
             ev = _record_degree(prot, year, _DEGREE_GRADUATE)
             if ev is not None:
                 events.append(ev)
@@ -139,14 +133,15 @@ class EducationAgent(AgentBase):
         High-conscientiousness (> 0.0) deterministically enrolls. Below
         that, a single RNG draw is consulted once and cached.
         """
-        cached = self._college_decision.get(prot.id)
+        ed = prot.education_record
+        cached = ed.college_enrolled
         if cached is not None:
             return cached
-        if prot.traits.conscientiousness > 0.0:
+        if ed.college_years > 0 or prot.traits.conscientiousness > 0.0:
             decision = True
         else:
             decision = rng.random() < _COLLEGE_LOW_CONS_PROB
-        self._college_decision[prot.id] = decision
+        ed.college_enrolled = decision
         return decision
 
     def _wants_grad(self, prot: Character, rng) -> bool:
@@ -156,18 +151,19 @@ class EducationAgent(AgentBase):
         0.0. There's no low-cons RNG path for grad school: the
         opportunity cost is higher and we keep the gate clean.
         """
-        cached = self._grad_decision.get(prot.id)
+        ed = prot.education_record
+        cached = ed.graduate_enrolled
         if cached is not None:
             return cached
         finished_college = _degree_rank(prot.education_record.highest_degree) >= _DEGREE_RANK[_DEGREE_BACHELOR]
-        if finished_college and prot.traits.conscientiousness > 0.0:
+        if finished_college and (ed.graduate_years > 0 or prot.traits.conscientiousness > 0.0):
             decision = True
         else:
             decision = False
             # Burn an RNG draw anyway so subsequent draws stay aligned
             # with the seed schedule a college-path replay would see.
             rng.random()
-        self._grad_decision[prot.id] = decision
+        ed.graduate_enrolled = decision
         return decision
 
 
@@ -218,7 +214,7 @@ def _record_degree(prot: Character, year: int, degree: str) -> Event | None:
             age=year - prot.birth_year,
         ),
         impacts={"valence": 0.5},
-        tags=["education", "graduation", degree.lower()], origin="agent:education",
+        tags=["education", "graduation", degree.lower()], involved=[prot.id], origin="agent:education",
     )
 
 

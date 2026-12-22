@@ -4,6 +4,19 @@
 
 The underlying Python simulation has 44 specialist agents, a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices; it cannot invent events, overwrite state or decide that time passed independently of a committed turn.
 
+## v0.7.1 — Behavioral integrity and standalone installation
+
+Corrects independently reproduced simulation defects rather than adding more systems:
+
+- Family direction and close-kin romantic eligibility; ambiguous legacy ties are conservatively projected, not rewritten.
+- Persisted education, stress and other specialist continuity state; recreated Directors and uninterrupted simulations use the same canonical facts.
+- Full-year staging with explicit failure and no partial world/event commit. An aborted Director must be rebuilt from the last committed state.
+- Recorded milestone recaps and storytelling grants; explicit deed attribution and year-aligned promise settlement.
+- Occupational pay, adult living expenses and bounded finance rules; health and social/family choices apply observable interventions. The economy remains a fictional model, not a real-world forecast.
+- Standalone Python wheel with canonical catalogs and stylesheet, CLI/MCP entrypoints and actual installation smoke tests.
+
+See the [behavioral audit correction report](reports/behavioral_integrity_v0.7.1.md) for evidence, changed expectations, compatibility limits and reproducibility commands. Historical events and accumulated legacy counts are not retrospectively rewritten. New simulated futures can diverge from older releases by design.
+
 ## v0.7.0 — Player-owned worlds · public playtest
 
 - **Open and play:** simplified mobile-first browser onboarding, one-tap random world, optional seed, explicit recovery from interrupted decisions. No terminal or GitHub required for a shared browser pilot once opened.

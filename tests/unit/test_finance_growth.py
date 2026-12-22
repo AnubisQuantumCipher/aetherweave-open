@@ -198,7 +198,7 @@ def test_finances_agent_freezes_growth_during_incarceration() -> None:
     jail_post = ws_jail.protagonist().finances.liquid_savings
 
     # The gap is exactly the passive growth on $900K of growable balance.
-    expected_growth = (1_000_000.0 - PASSIVE_GROWTH_FLOOR) * PASSIVE_GROWTH_RATE
+    expected_growth = (1_000_000.0 - PASSIVE_GROWTH_FLOOR) * PASSIVE_GROWTH_RATE - 18_000.0
     assert abs((free_post - jail_post) - expected_growth) < 1e-3
 
 

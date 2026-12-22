@@ -28,11 +28,12 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from aetherweave.catalogs import catalog_path
 from aetherweave.agents.base import AgentBase, RngFactory
 from aetherweave.models import Aspiration, Event, TraitVector, WorldState
 
 _DEFAULT_CATALOG_PATH = (
-    Path(__file__).resolve().parents[3] / "data" / "aspirations_catalog.yaml"
+    catalog_path("aspirations_catalog.yaml")
 )
 
 # Age at which the protagonist first picks aspirations. Mirrors Sims-style
@@ -226,6 +227,7 @@ class AspirationsAgent(AgentBase):
                         f"{prot.name} reaches a milestone toward "
                         f"{tpl.title.lower()}: {ms.title.lower()}."
                     ),
+                    actor_id=prot.id,
                     tags=["aspiration", "milestone", asp.id, ms.id],
                     ripple_horizon=1,
                     impacts={"mental_stability": 2.0},
@@ -254,6 +256,7 @@ class AspirationsAgent(AgentBase):
                 f"After years of effort, {prot.name} reaches "
                 f"the long-arc goal: {tpl.title.lower()}."
             ),
+            actor_id=prot.id,
             tags=["aspiration", "achievement", asp.id],
             ripple_horizon=2,
             impacts={"mental_stability": 5.0},

@@ -1,9 +1,7 @@
-# AetherWeave v0.7.0 — Player-owned worlds playtest
+# AetherWeave v0.7.1 — Behavioral integrity playtest
 
-Three engineering milestones: one-tap mobile browser onboarding; authenticated portable save export and empty-account restore, with explicit owner-only game erasure; richer contextual plan choices that execute on the existing authoritative simulator. The shared playtest has bounded admission and request limits. Existing life, relationship history and legacy choices remain compatible.
+This corrective release follows an independent behavioral audit. It preserves the existing game architecture and hosted play model, and corrects family direction and close-kin eligibility, specialist continuity after reload, atomic year transitions, milestone feed attribution, player choice effects, income and living costs, storylet grants, and standalone wheel installation. The exact review reproduction and adversarial controls are documented in [the behavioral integrity report](../reports/behavioral_integrity_v0.7.1.md).
 
-The public plugin submission preparation documents platform prerequisites and real limitations. External plugin distribution requires directory review and a separate account test; private Site plugin sharing alone does not qualify. No personal saves or credentials are included.
+Historical saved events and balances are not rewritten. Seeded future trajectories intentionally differ after corrections. The prior v0.7.0 reference fixture remains archived, and a synthetic prior-version active and paused checkpoint is restored and continued in native qualification.
 
-[Public pilot guide](../reports/public_pilot.md) · [Native Sites guide](../integrations/sites/native/README.md) · [Portable saves](../integrations/sites/native/PORTABLE-SAVES.md).
-
-Qualification: 1,536 Python tests passed (one dependency deprecation warning); the real MCP life cycle with generational handoff, 16 exact native checkpoints, browser onboarding contract, portable save controls, contextual-plan receipt, erasure controls and concurrent pilot limits passed. Public directory approval and a real second-account installation remain unverified.
+The source is still an interoperability playtest. Public directory approval, real second-account onboarding, arbitrary user-authored world validity, and whole-system formal verification are not claimed.

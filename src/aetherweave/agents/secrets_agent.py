@@ -275,6 +275,7 @@ class SecretsAgent(AgentBase):
                 f"{secret.source_event_kind} buried."
             ),
             involved=[hook.holder_id],
+            actor_id=hook.holder_id,
             tags=["secret", "blackmail", "leverage", "trauma", secret.source_event_kind],
             ripple_horizon=2,
             impacts={"stress_load": 0.08},
@@ -324,6 +325,7 @@ class SecretsAgent(AgentBase):
                 f"A {sentence}-year reckoning lands."
             ),
             involved=[hook.holder_id],
+            actor_id=hook.holder_id,
             tags=["secret", "exposure", "leverage", "scandal", "trauma", secret.source_event_kind],
             ripple_horizon=6,
             impacts={"stress_load": 0.25},

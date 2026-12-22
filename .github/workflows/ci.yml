@@ -24,6 +24,24 @@ jobs:
       - name: Sync dependencies
         run: uv sync --extra mcp --extra viz
 
+      - name: Build and test standalone wheel outside checkout
+        shell: bash
+        run: |
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          source="$PWD"
+          uv build --out-dir "$work/dist"
+          wheel=$(find "$work/dist" -name '*.whl' -type f)
+          test -n "$wheel"
+          uv export --locked --no-dev --extra mcp --no-emit-project --format requirements-txt > "$work/deps.txt"
+          uv venv "$work/venv"
+          uv pip sync --python "$work/venv/bin/python" "$work/deps.txt"
+          uv pip install --python "$work/venv/bin/python" --no-deps "$wheel"
+          mkdir -p "$work/run" "$work/home"
+          cd "$work/run"
+          HOME="$work/home" XDG_DATA_HOME="$work/home/data" \
+            "$work/venv/bin/python" -I "$source/tests/packaging/check_installed_wheel.py" "$wheel" "$source"
+
       - name: Full test suite
         run: uv run pytest -q
 

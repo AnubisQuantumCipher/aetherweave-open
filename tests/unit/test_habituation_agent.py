@@ -23,7 +23,7 @@ def _world(seed=1, year=2020):
 
 def _emit(ws, *tags):
     ws.event_log.append(Event(
-        year=ws.current_year, category="chaos", title="x", description="x", tags=list(tags),
+        year=ws.current_year, category="chaos", title="x", description="x", tags=list(tags), actor_id=ws.protagonist_id,
     ))
 
 
@@ -114,3 +114,13 @@ def test_determinism() -> None:
             agent.tick(ws, yr, _factory(ws))
         return dict(prot.habituation)
     assert run() == run()
+
+
+def test_deeds_do_not_attribute_npc_or_unknown_actor() -> None:
+    ws = _world()
+    for actor in (None, "npc"):
+        ws.event_log.append(Event(year=2020, category="chaos", title="x", description="x",
+                                  actor_id=actor, involved=["p"], tags=["blackmail", "fraud"]))
+    _emit(ws, "charity")
+    HabituationAgent().tick(ws, 2020, _factory(ws))
+    assert ws.protagonist().habituation == {"kindness": 1}

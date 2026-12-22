@@ -122,3 +122,34 @@ def test_quality_operators() -> None:
     assert _OPERATORS["has_quality"](w, prot, "reformed") is False
     assert _OPERATORS["quality_count_min"](w, prot, 3) is True
     assert _OPERATORS["quality_count_min"](w, prot, 4) is False
+
+
+def test_both_selection_paths_grant_once_and_unlock_next_storylet() -> None:
+    from aetherweave.agents.events_curator import EventCuratorAgent
+    from aetherweave.simulation.events import load_event_catalog
+    templates = {t.id: t for t in load_event_catalog()}
+
+    class ForcedPick:
+        def random(self):
+            return 0.0
+        def choices(self, eligible, **kwargs):
+            return [next(t for t in eligible if t.id == self.wanted)]
+
+    for bias in ({}, {"intensity_bias": 1.0, "valence_bias": 0.6}):
+        world = _world(risk_tolerance=1.5)
+        world.storyteller_bias = bias
+        agent = EventCuratorAgent()
+        rng = ForcedPick()
+        for event_id in ("storylet_first_hustle", "storylet_known_face", "storylet_the_offer"):
+            before = dict(world.protagonist().qualities)
+            rng.wanted = event_id
+            events = agent.tick(world, world.current_year, lambda _: rng)
+            assert len(events) == 1
+            assert events[0].title == templates[event_id].title
+            expected = dict(before)
+            for key, delta in templates[event_id].grants_qualities.items():
+                expected[key] = expected.get(key, 0) + delta
+            assert world.protagonist().qualities == expected
+            world = WorldState.model_validate_json(world.model_dump_json())
+            agent = EventCuratorAgent()
+        assert world.protagonist().qualities["made"] >= 1

@@ -54,6 +54,7 @@ class VolunteerAgent(AgentBase):
                 f"At year {year}, {prot.name} spent time volunteering — "
                 "small hours, real lift."
             ),
+            actor_id=prot.id,
             tags=["volunteer", "altruism"],
             ripple_horizon=2,
             impacts={"mental_stability": 1.5, "stress_load": -0.03}, origin="agent:volunteer",

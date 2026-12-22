@@ -88,6 +88,7 @@ class MentorAgent(AgentBase):
                     f"coaching session — sharpening the craft, one nudge at a time."
                 ),
                 involved=[mentor.id],
+                actor_id=mentor.id,
                 tags=["mentor"],
                 ripple_horizon=1, origin="agent:mentor",
             ))

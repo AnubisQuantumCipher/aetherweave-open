@@ -68,7 +68,7 @@ def test_choice_fires_once_at_age_18() -> None:
     Drive several pre-18 ticks (no choice should land), then age 18
     (choice happens), then several post-18 ticks (choice must not
     re-roll). Whether the pick is secular or religious is irrelevant —
-    what matters is the _choice_made guard.
+    what matters is the persisted religion_choice_made guard.
     """
     ws = _solo_world(seed=11, birth_year=1980)
     agent = ReligionAgent()
@@ -76,11 +76,11 @@ def test_choice_fires_once_at_age_18() -> None:
     # Pre-18: agent shouldn't set religion_id and shouldn't mark choice made.
     for year in range(1995, 1998):
         agent.tick(ws, year, _rng_factory(ws, year))
-    assert ws.protagonist().id not in agent._choice_made
+    assert not ws.protagonist().religion_choice_made
 
     # Year 1998 = age 18 -> choice fires.
     agent.tick(ws, 1998, _rng_factory(ws, 1998))
-    assert ws.protagonist().id in agent._choice_made
+    assert ws.protagonist().religion_choice_made
     locked_religion = ws.protagonist().religion_id
 
     # Subsequent ticks must NOT re-roll the choice — religion_id stays
@@ -129,7 +129,7 @@ def test_secular_protagonist_skips_resilience_bump() -> None:
     agent = ReligionAgent()
     # Mark choice as already-made so the choice branch can't accidentally
     # flip religion_id on us during the run.
-    agent._choice_made.add(prot.id)
+    prot.religion_choice_made = True
     for offset in range(10):
         year = ws.current_year + 1 + offset
         agent.tick(ws, year, _rng_factory(ws, year))

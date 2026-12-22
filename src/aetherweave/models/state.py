@@ -109,6 +109,11 @@ class Character(BaseModel):
     criminal_history: list[CrimeRecord] = Field(default_factory=list)
     education_record: EducationRecord = Field(default_factory=EducationRecord)
     fame_score: float = Field(default=0.0, ge=0.0, le=1.0)
+    # Historical one-shot/cooldown state belongs to the life, not an agent.
+    fame_milestone_seen: bool = False
+    religion_choice_made: bool = False
+    last_reckoning_year: int | None = None
+    child_milestones_seen: dict[str, list[int]] = Field(default_factory=dict)
     finances: FinancesState = Field(default_factory=FinancesState)
     hobbies: list[Hobby] = Field(default_factory=list)
     location_id: str = "hometown"
@@ -169,6 +174,9 @@ class Event(BaseModel):
     origin: str = "legacy"
     # event_log index of the originating Event when this is a cascade.
     cause_id: Optional[int] = None
+    # Actor is distinct from participants, subjects, victims and witnesses.
+    # Legacy records without an explicit actor remain unknown.
+    actor_id: Optional[str] = None
 
 
 def tag_origin(event: Event, origin: str, cause_id: Optional[int] = None) -> Event:

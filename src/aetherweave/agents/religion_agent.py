@@ -30,11 +30,12 @@ from pathlib import Path
 
 import yaml
 
+from aetherweave.catalogs import catalog_path
 from aetherweave.agents.base import AgentBase, RngFactory
 from aetherweave.models import Event, Religion, WorldState
 
 _DEFAULT_CATALOG_PATH = (
-    Path(__file__).resolve().parents[3] / "data" / "religions_catalog.yaml"
+    catalog_path("religions_catalog.yaml")
 )
 
 # Age at which the once-per-life choice fires. Matches the
@@ -102,11 +103,7 @@ def _family_religion_ids(world: WorldState) -> set[str]:
 class ReligionAgent(AgentBase):
     """Owns the at-18 faith choice + per-tick resilience bump.
 
-    Holds a small ``_choice_made`` set keyed by protagonist id so a
-    re-tick at age 18 (e.g. determinism replay) doesn't re-roll the
-    choice. The authoritative state lives on
-    ``Character.religion_id`` — the set is just a fast guard against
-    double-application within a single Director instance.
+    The faith choice latch is persisted on each character, including secular choices.
     """
 
     name = "religion"
@@ -114,7 +111,6 @@ class ReligionAgent(AgentBase):
     def __init__(self, catalog_path: Path | None = None) -> None:
         super().__init__()
         self._catalog: tuple[Religion, ...] = load_religion_catalog(catalog_path)
-        self._choice_made: set[str] = set()
 
     @property
     def catalog(self) -> tuple[Religion, ...]:
@@ -126,9 +122,9 @@ class ReligionAgent(AgentBase):
         age = year - prot.birth_year
         events: list[Event] = []
 
-        if age == _CHOICE_AGE and prot.id not in self._choice_made:
+        if age == _CHOICE_AGE and not prot.religion_choice_made:
             choice_event = self._make_choice(world, year, rng)
-            self._choice_made.add(prot.id)
+            prot.religion_choice_made = True
             if choice_event is not None:
                 events.append(choice_event)
 

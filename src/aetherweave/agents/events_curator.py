@@ -99,7 +99,7 @@ class EventCuratorAgent(AgentBase):
                         w *= 0.5
             weights.append(max(0.0001, w))
         tpl = rng.choices(eligible, weights=weights, k=1)[0]
-        return [self._curator._render(world, age, tpl)]
+        return [self._curator._fire(world, age, tpl)]
 
 
 __all__ = ["EventCuratorAgent"]

@@ -306,6 +306,8 @@ def _serialize_event(ev: Any) -> dict[str, Any]:
         # did autoplay sneak it in?" (invariant 7).
         "origin": getattr(ev, "origin", "legacy"),
         "cause_id": getattr(ev, "cause_id", None),
+        "actor_id": getattr(ev, "actor_id", None),
+        "recorded_participant_ids": list(ev.involved),
     }
 
 
@@ -393,16 +395,6 @@ def _save_new_or_raise(world: WorldState) -> str:
 
 def _bounded_int(value: int, *, lo: int, hi: int) -> int:
     return max(lo, min(hi, int(value)))
-
-
-def _repo_root() -> Path:
-    return Path(__file__).resolve().parents[2]
-
-
-def _ensure_repo_scripts_importable() -> None:
-    root = _repo_root()
-    if (root / "scripts").exists() and str(root) not in sys.path:
-        sys.path.insert(0, str(root))
 
 
 def _challenge_payload(challenge_id: str | None) -> dict[str, str] | None:
@@ -2449,8 +2441,9 @@ def run_strategy_harness(
     """
     from aetherweave.persistence.store import get_data_dir
 
-    _ensure_repo_scripts_importable()
-    from scripts.sim_harness import available_strategies, run_harness
+    from aetherweave.catalogs import diagnostics_module
+    harness = diagnostics_module("sim_harness")
+    available_strategies, run_harness = harness.available_strategies, harness.run_harness
 
     selected = strategies or sorted(available_strategies())
     lives_per = _bounded_int(lives_per, lo=1, hi=5)
@@ -2492,8 +2485,8 @@ def run_balance_audit(
     """
     from aetherweave.persistence.store import get_data_dir
 
-    _ensure_repo_scripts_importable()
-    from scripts.auditor import run_audit
+    from aetherweave.catalogs import diagnostics_module
+    run_audit = diagnostics_module("auditor").run_audit
 
     lives_per = _bounded_int(lives_per, lo=1, hi=4)
     years = _bounded_int(years, lo=1, hi=120)

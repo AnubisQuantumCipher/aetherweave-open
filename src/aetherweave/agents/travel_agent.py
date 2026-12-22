@@ -33,13 +33,14 @@ from pathlib import Path
 
 import yaml
 
+from aetherweave.catalogs import catalog_path
 from aetherweave.agents.base import AgentBase, RngFactory
 from aetherweave.models import Event, WorldState
 from aetherweave.models.location import Location
 
 # Catalog path resolved relative to repo root, same pattern events.py uses.
 _DEFAULT_CATALOG_PATH = (
-    Path(__file__).resolve().parents[3] / "data" / "locations_catalog.yaml"
+    catalog_path("locations_catalog.yaml")
 )
 
 # Base per-year relocation probability. The trait + marriage multipliers

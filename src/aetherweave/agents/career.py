@@ -175,6 +175,7 @@ class CareerAgent(AgentBase):
             title=title,
             sector=sector,  # type: ignore[arg-type]
             income=income,
+            income_unit="thousands",
             prestige=prestige,
         )
         prot.career.history.append(CareerEvent(
@@ -191,6 +192,7 @@ class CareerAgent(AgentBase):
             title=f"Hired: {title}",
             description=f"{prot.name} starts as a {title} in {sector}.",
             impacts={"performance_score": 0.05},
+            actor_id=prot.id,
             tags=["hire", "career", sector], origin="agent:career",
         )
 
@@ -280,7 +282,13 @@ class CareerAgent(AgentBase):
     def _promo(world: WorldState, year: int, rng: random.Random, occ: Occupation) -> Event:
         prot = world.protagonist()
         raise_pct = 0.08 + rng.random() * 0.10
-        occ.income = round(occ.income * (1.0 + raise_pct), 2)
+        # The ordinary career ladder is bounded; already-earned or
+        # explicitly authored high pay is never reduced by this rule.
+        base = _SECTOR_BASELINE.get(occ.sector, (30.0, 0.0))[0]
+        cap = base * (3000.0 if prot.career.effective_income_unit() == "usd" else 3.0)
+        before = occ.income
+        occ.income = round(min(before * (1.0 + raise_pct), max(before, cap)), 2)
+        raise_pct = (occ.income-before)/before if before > 0 else 0.0
         occ.prestige = round(min(1.0, occ.prestige + 0.05 + rng.random() * 0.05), 3)
         prot.career.current_occupation = occ
         prot.career.history.append(CareerEvent(
@@ -297,6 +305,7 @@ class CareerAgent(AgentBase):
             title=f"Promoted in {occ.sector}",
             description=f"{prot.name} earns a promotion ({raise_pct * 100:.0f}% raise).",
             impacts={"performance_score": 0.04},
+            actor_id=prot.id,
             tags=["promo", "career", occ.sector], origin="agent:career",
         )
 
@@ -345,6 +354,7 @@ class CareerAgent(AgentBase):
             title=title,
             sector=new_sector,  # type: ignore[arg-type]
             income=income,
+            income_unit="thousands",
             prestige=prestige,
         )
         prot.career.history.append(CareerEvent(

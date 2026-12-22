@@ -105,6 +105,7 @@ def _set_occupation(
             title=title,
             sector=sector,  # type: ignore[arg-type]
             income=income,
+            income_unit="thousands",
             prestige=max(0.0, min(1.0, prestige)),
         )
         prot.career.history.append(CareerEvent(

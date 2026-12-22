@@ -1002,9 +1002,12 @@ def _canonical_partner_name(world: WorldState) -> str | None:
     the family agent's _current_partner_id rule so the canonical prose
     agrees with the structural truth used by every other agent.
     """
+    from aetherweave.models.family import FamilyTree, excludes_romance
+
     pid = world.protagonist_id
+    tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
     for (a, b), rel in world.graph.edges.items():
-        if a != pid:
+        if a != pid or excludes_romance(world.graph, tree, a, b):
             continue
         kinds = [str(h.get("kind", "")) for h in rel.history]
         if "romantic_start" in kinds and "romantic_end" not in kinds:
@@ -1015,18 +1018,11 @@ def _canonical_partner_name(world: WorldState) -> str | None:
 
 def _canonical_child_count(world: WorldState) -> int:
     """Living direct children counted from graph parent_child edges."""
-    pid = world.protagonist_id
-    count = 0
-    for (a, b), rel in world.graph.edges.items():
-        if a != pid:
-            continue
-        kinds = [str(h.get("kind", "")) for h in rel.history]
-        if "parent_child" not in kinds:
-            continue
-        child = world.characters.get(b)
-        if child is not None and child.death_year is None:
-            count += 1
-    return count
+    from aetherweave.models.family import FamilyTree
+
+    tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
+    return sum(world.characters[cid].death_year is None
+               for cid in tree.children_of(world.protagonist_id) if cid in world.characters)
 
 
 def _fame_band(score: float) -> str:

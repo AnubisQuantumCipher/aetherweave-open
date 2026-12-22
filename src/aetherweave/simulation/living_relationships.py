@@ -216,25 +216,26 @@ def scene(world: WorldState, target: str, topic: str = "") -> dict[str, Any]:
 
 def _emit(world: WorldState, actor: str, target: str, kind: str, summary: str,
           affection: float, trust: float, cause: int | None = None,
-          due: int | None = None) -> Event:
+          due: int | None = None, *, event_year: int | None = None) -> Event:
+    when = world.current_year if event_year is None else event_year
     if len(_ledger(world)) >= MAX_EVENTS:
         raise ValueError("Relationship evidence capacity reached.")
     # The NPC's attitude is authoritative and changes asymmetrically.
     old = world.graph.get(target, actor)
     before_aff = old.affection if old else 0.0
     before_trust = old.trust if old else 40.0
-    rel = world.graph.update_from_event(target, actor, world.current_year, ORIGIN,
+    rel = world.graph.update_from_event(target, actor, when, ORIGIN,
                                         affection, trust, summary)
     impacts = {"affection_delta": rel.affection - before_aff, "trust_delta": rel.trust - before_trust}
     if due is not None:
         impacts["due_year"] = float(due)
-    event = Event(year=world.current_year, category="social", title=kind.replace("_", " ").title(),
-                  description=summary, involved=[actor, target], tags=["living_relationship", kind],
+    event = Event(year=when, category="social", title=kind.replace("_", " ").title(),
+                  description=summary, involved=[actor, target], actor_id=actor, tags=["living_relationship", kind],
                   impacts=impacts, origin=ORIGIN, cause_id=cause)
     index = len(world.event_log)
     world.event_log.append(event)
     npc = world.characters[target]
-    npc.memories.append(Memory(year=world.current_year, text=summary, valence=max(-1., min(1., trust / 8)),
+    npc.memories.append(Memory(year=when, text=summary, valence=max(-1., min(1., trust / 8)),
                                tags=["living_relationship", kind, f"event_index:{index}"],
                                salience=2.0 if kind in RESOLVED else 1.0, involved=[actor, target]))
     return event
@@ -271,7 +272,8 @@ def interact(world: WorldState, target: str, action: str, evidence: int | None =
 
 
 def settle_promises(world: WorldState) -> list[Event]:
-    """After a year advances, close overdue or impossible commitments once."""
+    """After a year advances, record expiry in the completed year, once."""
+    when = world.current_year - 1
     results = []
     pending = _pending(world, settlement=True)
     if not pending:
@@ -285,7 +287,7 @@ def settle_promises(world: WorldState) -> list[Event]:
         if not _live(world, actor) or not _live(world, target):
             # Neither loss nor an heir's different identity is a broken promise.
             name = world.characters[target].name if target in world.characters else "the contact"
-            event = Event(year=world.current_year, category="social", title="Promise closed",
+            event = Event(year=when, category="social", title="Promise closed",
                           description=f"The promise involving {name} is no longer possible.",
                           involved=[actor, target], tags=["living_relationship", "cancelled"],
                           origin=ORIGIN, cause_id=i)
@@ -296,7 +298,7 @@ def settle_promises(world: WorldState) -> list[Event]:
         elif world.current_year > int(e.impacts["due_year"]):
             name = world.characters[target].name
             results.append(_emit(world, actor, target, "missed",
-                                 f"You missed your commitment to {name}.", -4.0, -8.0, i))
+                                 f"You missed your commitment to {name}.", -4.0, -8.0, i, event_year=when))
     return results
 
 
@@ -328,22 +330,135 @@ def family_snapshot(world: WorldState) -> dict[str, Any]:
             "note": "Recorded kinship only. No invented relatives."}
 
 
+def _recap_kind(event: Event) -> str | None:
+    """Classify recorded milestones, not unverified prose or mere author intentions."""
+    direct = _kind(event)
+    if direct is not None:
+        return direct
+    tags = set(event.tags)
+    if event.origin == "rule:engine" and event.title.startswith("Death by ") and event.impacts.get("vitality") == -100:
+        return "death"  # older engine records lacked a death tag
+    if event.origin == "agent:family":
+        for tag in ("death", "birth", "marriage", "inheritance"):
+            if tag in tags:
+                return tag
+    if event.origin == "agent:npc_background" and "npc" in tags:
+        if "marriage" in tags:
+            return "marriage"
+        if "child" in tags:
+            return "birth"
+    if event.origin == "agent:wedding" and "ceremony" in tags:
+        return "wedding"
+    if event.origin == "agent:career" and tags & {"promo", "promotion"}:
+        return "promotion"
+    if event.origin == "agent:education" and "graduation" in tags:
+        return "graduation"
+    if event.origin in {"agent:children_growth", "agent:aspirations", "agent:achievement_notifier", "agent:skill_ladder"}:
+        if tags & {"achievement", "ribbon"}:
+            return "achievement"
+        if "milestone" in tags:
+            return "milestone"
+    if event.origin == "rule:family_callback" and "callback" in tags:
+        return "family_callback"
+    if "inheritance" in tags and event.origin.startswith("rule:"):
+        return "inheritance"
+    if event.origin == "rule:curator" and "storylet" in tags:
+        return "storylet"
+    return None
+
+
+def _recap_identity(world: WorldState, event: Event, kind: str) -> tuple[list[str], str | None]:
+    """Preserve recorded IDs; infer legacy subject only when uniquely corroborated.
+
+    Old family events omit the protagonist ID, and old engine death records
+    omit all IDs. Never attribute those records to the *current* protagonist
+    simply because an heir now owns the same world.
+    """
+    participants = list(dict.fromkeys(i for i in event.involved if i in world.characters))
+    actor = getattr(event, "actor_id", None)
+    if actor in world.characters:
+        if actor not in participants:
+            participants.append(actor)
+        return participants, actor
+    if event.origin == "rule:engine" and kind == "death":
+        # Other same-year deaths have individual family-agent records.
+        # Exclude only identities evidenced by those records.
+        others = {i for e in world.event_log if e.year == event.year
+                  and e.origin == "agent:family" and "death" in e.tags
+                  for i in e.involved if i in world.characters
+                  and e.title == f"Death of {world.characters[i].name}"}
+        matches = [i for i, c in world.characters.items()
+                   if c.death_year == event.year and i not in others]
+    elif event.origin == "agent:family" and kind == "death":
+        matches = [i for i in participants if world.characters[i].death_year == event.year
+                   and event.title == f"Death of {world.characters[i].name}"]
+    elif event.origin == "agent:family" and kind in {"birth", "marriage"}:
+        suffix = " and partner welcome " if kind == "birth" else " marries "
+        matches = [i for i, c in world.characters.items()
+                   if event.description.startswith(c.name + suffix) and c.birth_year <= event.year
+                   and (c.death_year is None or c.death_year >= event.year)]
+    elif event.origin == "agent:npc_background":
+        suffix = " had a child" if kind == "birth" else " married"
+        matches = [i for i, c in world.characters.items()
+                   if event.title == c.name + suffix and c.birth_year <= event.year
+                   and (c.death_year is None or c.death_year >= event.year)]
+    elif event.origin in {"agent:career", "agent:education", "agent:aspirations"}:
+        matches = [i for i, c in world.characters.items()
+                   if event.description.startswith(c.name + " ") and c.birth_year <= event.year
+                   and (c.death_year is None or c.death_year >= event.year)]
+    else:
+        matches = []
+    if len(matches) == 1:
+        actor = matches[0]
+        if actor not in participants:
+            participants.append(actor)
+        return participants, actor
+    return participants, None
+
+
 def world_updates(world: WorldState, after: int = -1) -> dict[str, Any]:
-    """A bounded feed for opt-in recap subscriptions; never advances a world."""
+    """Bounded, paginated recap of committed world history (including ancestors).
+
+    Attribution is explicit where recorded, conservative for older events.
+    An unrelated or ambiguous event is world history, not a claim that the
+    current protagonist caused, participated in, or witnessed it.
+    """
     events = _ledger(world)
     if type(after) is not int or not -1 <= after < len(events):
         raise ValueError("Invalid event cursor; refresh the active life.")
     selected = []
+    has_more = False
     for i in range(after+1, len(events)):
         e = events[i]
-        if world.protagonist_id not in e.involved:
+        kind = _recap_kind(e)
+        if kind is None or e.year > world.current_year:
             continue
-        if _kind(e) is None and not (set(e.tags) & {"death", "birth", "inheritance", "marriage", "promotion"}):
+        participants, actor = _recap_identity(world, e, kind)
+        # A birth concerns the recorded child, not necessarily its parent.
+        # Distinguish the associated actor from the subject of structural events.
+        subject = actor
+        if kind == "birth":
+            children = [i for i in e.involved if i in world.characters
+                        and world.characters[i].birth_year == e.year]
+            subject = children[0] if len(children) == 1 else None
+        elif kind == "death":
+            deceased = [i for i in participants if world.characters[i].death_year == e.year]
+            subject = actor if actor in deceased else (deceased[0] if len(deceased) == 1 else None)
+        if e.origin == ORIGIN and world.protagonist_id not in participants:
+            # Keep previous generation's private commitments out of the
+            # current life's relationship recap.
             continue
-        selected.append({"event_index": i, "year": e.year, "title": e.title,
-                         "description": e.description[:500], "kind": _kind(e), "cause_id": e.cause_id})
         if len(selected) == 20:
+            has_more = True
             break
-    next_cursor = selected[-1]["event_index"] if len(selected) == 20 else len(events)-1
+        selected.append({"event_index": i, "year": e.year, "title": e.title,
+                         "description": e.description[:500], "kind": kind, "cause_id": e.cause_id,
+                         "origin": e.origin, "participant_ids": participants,
+                         "recorded_participant_ids": [i for i in e.involved if i in world.characters],
+                         "actor_basis": ("recorded" if getattr(e, "actor_id", None) in world.characters
+                                         else "legacy_evidence" if actor is not None else "unknown"),
+                         "subject_id": subject, "actor_id": actor,
+                         "scope": "player_involved" if world.protagonist_id in participants else "world_history"})
+    next_cursor = selected[-1]["event_index"] if has_more else len(events)-1
     return {"seed": world.seed, "protagonist_id": world.protagonist_id, "year": world.current_year,
-            "cursor": next_cursor, "events": selected, "has_more": len(selected)==20 and next_cursor<len(events)-1}
+            "cursor": next_cursor, "events": selected, "has_more": has_more}
