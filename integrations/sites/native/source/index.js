@@ -168,7 +168,12 @@ async function callTool(db,owner,name,a){
   requireTrue(name==="family_tree"?keys(a,[]):keys(a,["after"],[])&&(a.after===undefined||int(a.after,-1,20000)),"Invalid read arguments");
   const state=await getState(db,owner);return inspectNative(state?.checkpoint??null,null,"",name==="family_tree"?"family":"updates",a.after??-1);
  }
- if(name==="year_plan"){requireTrue(keys(a,[]),"Unexpected arguments");const state=await getState(db,owner);return inspectNative(state?.checkpoint??null,null,"","plan");}
+ if(name==="year_plan"){
+  requireTrue(keys(a,[]),"Unexpected arguments");const state=await getState(db,owner),j=await pending(db,owner);
+  const plan=await inspectNative(state?.checkpoint??null,null,"","plan");
+  if(j){plan.choices=[];if(plan.guide){plan.guide.recommended_choice_ids=[];plan.guide.all_choices_available=false;plan.guide.note="Your existing decision is pending. Retry it or read the current life before choosing another year.";}plan.pending=publicJob(j);}
+  return plan;
+ }
  if(name==="play_planned_year"){const state=await getState(db,owner);validateAction(name,a,cardOf(state));const plan=await inspectNative(state?.checkpoint??null,null,"","plan");requireTrue(plan.revision===a.revision&&plan.choices.some(c=>c.id===a.plan_id),"Year plan not offered");return enqueueAndRun(db,owner,name,a);}
  if(name==="relationship_contacts"){
   requireTrue(keys(a,[]),"Unexpected arguments");const state=await getState(db,owner);return inspectNative(state?.checkpoint??null);

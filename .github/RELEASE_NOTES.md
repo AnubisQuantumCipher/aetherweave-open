@@ -1,5 +1,5 @@
-# AetherWeave v0.8.0 — Meaningful Life Paths playtest
+# AetherWeave v0.9.0 — Worlds Worth Returning To
 
-Adds eligible explicit education/non-study decisions, budget focus, healthy routines, directed family and social contact plans, and recorded before/after year evidence that survives reload and succession. Existing plan controls remain one-year, explicit and revision-checked. Choice effects do not guarantee outcomes.
+Guided first and returning sessions, a bounded subset of real offered plans, readable recorded outcomes and source-linked relationship memory. The complete eligible plan list remains accessible. A new native restart test verifies two explicit years across a fresh Worker process with a durable synthetic D1 save. Legacy saves are read without inventing measurements.
 
-See [the milestone evidence report](../reports/meaningful_life_paths_v0.8.0.md). v0.7.1 historical references and synthetic active/paused save compatibility are retained. Still an interoperability playtest; real outside-player adoption and public plugin distribution remain separate.
+See [the milestone evidence report](../reports/guided_first_session_v0.9.0.md). This is an interoperability playtest: real second-account access, physical-device and real-player usability and public adoption remain separate unverified gates. No automatic aging or public access changes.

@@ -221,6 +221,9 @@ def year_plan() -> dict[str, Any]:
         result["revision"] = state.revision
         if state.legacy is not None or (state.favor is not None and state.favor.offered) or state.revision >= 1000:
             result["choices"] = []
+            result["guide"]["recommended_choice_ids"] = []
+            result["guide"]["note"] = "Resolve the existing committed-life decision or capacity limit before selecting another year."
+            result["guide"]["all_choices_available"] = False
         return result
 
 

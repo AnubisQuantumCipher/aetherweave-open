@@ -37,6 +37,8 @@ with zipfile.ZipFile(wheel) as archive:
     assert archive.read(theme) == (source / "src" / theme).read_bytes()
     assert (package / "ui/theme.css").is_file()
 
+from aetherweave.simulation.year_plan import describe
+assert describe(create_initial_world(42))["guide"]["phase"] == "first_year"
 world = create_initial_world(42)
 before = world.current_year
 default_director(world).run_year()

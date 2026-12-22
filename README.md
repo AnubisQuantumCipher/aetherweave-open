@@ -4,6 +4,14 @@
 
 The underlying Python simulation has 44 specialist agents, a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices; it cannot invent events, overwrite state or decide that time passed independently of a committed turn.
 
+## v0.9.0 — Worlds Worth Returning To
+
+A guided first session presents up to three actual offered plans, with reasons and tradeoffs; experienced players can expand to every eligible option. Reading the guide does not advance the game. Returning players can review their last measured choice and follow a recorded relationship lead when one exists. Earlier unmeasured years are not invented. Pending or ended lives cannot advance through the guide.
+
+The browser and MCP dashboard use the same revision-bound plan authority. Explicit selection is required for each year, and portable saves retain the underlying evidence. This is a guided playtest, not evidence of public adoption or retention.
+
+[Guided first-session qualification](reports/guided_first_session_v0.9.0.md)
+
 ## v0.8.0 — Meaningful Life Paths
 
 One deliberate year at a time. Choose education or a non-study year in eligible windows, career effort, household budgeting, healthy routines, family/friend time, a specific existing contact, rest, or a focused skill. Higher-education focus trades paid work hours for recorded attendance; a degree still requires the actual schooling threshold. Budgeting reduces discretionary costs rather than inventing money. Targeted contact time can improve the other person's recorded trust and creates a source-linked memory without inventing a relationship.

@@ -6,13 +6,13 @@ export const page = `<!doctype html>
 main{max-width:800px;margin:auto;padding:clamp(18px,5vw,36px)}h1{font-size:clamp(2.4rem,10vw,4.5rem);line-height:1.05;color:var(--accent);margin:.3em 0}h2{font-size:1.6rem;line-height:1.2;margin-top:0}
 .section{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:clamp(16px,4vw,24px);margin:18px 0}p{overflow-wrap:anywhere}#story,#memories{white-space:pre-wrap}
 a{color:#9bdcf3}button,input,.button{font:inherit;border-radius:10px;padding:10px 14px;border:1px solid #718596;min-height:46px}button,.button{color:#101820;background:var(--accent);font-weight:650;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}button.secondary{background:#263a49;color:var(--fg)}button:disabled,input:disabled{opacity:.55;cursor:wait}input{width:100%;background:#111923;color:var(--fg)}button,a,input,summary{touch-action:manipulation}a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #9bdcf3;outline-offset:3px}
-#choices,#navigation,#start-options{display:flex;flex-wrap:wrap;gap:10px}#choices>button{flex:1 1 210px}.plan-choice{flex:1 1 100%;padding:12px 0;border-bottom:1px solid var(--line)}.plan-choice p{margin:0 0 8px}#navigation>button{flex:1 1 140px}#status{min-height:1.6em;color:var(--accent);overflow-wrap:anywhere}small,.muted{color:var(--muted)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}details{padding:4px 0}footer{border-top:1px solid var(--line);padding-top:16px}
+#choices,#navigation,#start-options{display:flex;flex-wrap:wrap;gap:10px}#choices>button{flex:1 1 210px}.plan-choice{flex:1 1 100%;padding:12px 0;border-bottom:1px solid var(--line)}.plan-choice p{margin:0 0 8px}#navigation>button{flex:1 1 140px}#status{min-height:1.6em;color:var(--accent);overflow-wrap:anywhere}small,.muted{color:var(--muted)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}details{padding:4px 0}footer{border-top:1px solid var(--line);padding-top:16px}#quick-guide{border-left:4px solid var(--accent);padding:14px 16px;background:#203542;border-radius:10px;margin:14px 0}#quick-guide h3{margin:0 0 8px;font-size:1.25rem}#quick-guide p{margin:0 0 10px}#guided-open,#start{width:100%}.plan-choice button{width:100%;text-align:left}.plan-choice h3{margin:0 0 5px;font-size:1rem}#guide-note{white-space:pre-wrap}.guide-toggle{width:100%}
 </style></head>
 <body><main><header><small>A CONVERSATIONAL LIFE SIMULATION · PLAYTEST</small><h1>AetherWeave</h1><p>One life. Your decisions. A world that remembers.</p></header>
 <noscript>This browser game needs JavaScript to load and save your fictional world.</noscript>
 <section class="section" id="auth" hidden><h2>Begin, then come back anytime</h2><p>Sign in with ChatGPT. Your fictional game lives in this Site, and you can return to the same world on another device using the same account.</p><p><a class="button" href="/signin-with-chatgpt?return_to=/" target="_top">Sign in with ChatGPT</a></p><p class="muted">Voluntary playtest for adults 18+. No installation or payment is requested by this browser game.</p></section>
-<section class="section" id="game" hidden><h2 id="name"></h2><p id="story"></p><section id="welcome" hidden><p>Grow up, build skills and careers, find relationships, and carry your choices across a family legacy. You decide when a year passes. Talking to characters and reading your history never advance time.</p><p>Fictional life events may include illness, grief, crime and financial difficulty. This is entertainment, not advice. Play only when you want to.</p>
-<div id="start-options"><button id="start">Start my life</button></div><details><summary>Advanced: choose a world seed</summary><label for="seed">World seed (0–999999)</label><input id="seed" type="number" min="0" max="999999" step="1" inputmode="numeric"><p><button class="secondary" id="start-seed">Start with this seed</button></p><small>The same starting seed can be used to replay an initial scenario. Your later decisions still matter.</small></details></section>
+<section class="section" id="game" hidden><h2 id="name"></h2><section id="quick-guide" hidden aria-label="Guided next step"><h3 id="guide-title">Your next chapter</h3><p id="guide-note"></p><button id="guided-open">Guide my next year</button></section><p id="story"></p><section id="welcome" hidden><p>Create your own fictional life. Read and talk without advancing; choose when a year passes.</p>
+<div id="start-options"><button id="start">Start my life</button></div><p class="muted">Fictional events may include illness, grief, crime and financial difficulty. This is entertainment, not advice. Play only when you want to.</p><details><summary>Advanced: choose a world seed</summary><label for="seed">World seed (0–999999)</label><input id="seed" type="number" min="0" max="999999" step="1" inputmode="numeric"><p><button class="secondary" id="start-seed">Start with this seed</button></p><small>The same starting seed can be used to replay an initial scenario. Your later decisions still matter.</small></details></section>
 <div id="choices"></div><details id="checkpoint" hidden><summary>My save · backup and restore</summary><p class="muted">Save files contain fictional world and decision history. Keep them private. Use the same engine version to restore. Import works only when this account has no existing life. Erasing your game deletes its active and paused lives from this playtest; export a backup first if you want to keep them.</p><button id="export-save" class="secondary" hidden>Download my save</button><div id="erase-save" hidden><label for="erase-confirm">Type ERASE MY WORLD to permanently erase this game from the active playtest</label><input id="erase-confirm" type="text" maxlength="20" autocomplete="off"><button id="erase" class="secondary">Erase my game</button></div><div id="import-save" hidden><label for="save-file">Restore a save file (up to 1.5 MB)</label><input id="save-file" type="file" accept=".json,application/json"><p><button id="restore" class="secondary">Restore selected file</button></p></div></details><p id="save-note" class="muted" hidden></p><nav id="navigation" aria-label="Game sections" hidden><button id="refresh" class="secondary">My life</button><button id="contacts" class="secondary">Relationships</button><button id="family" class="secondary">Family tree</button><button id="plan" class="secondary">Plan the year</button></nav></section>
 <p id="status" role="status" aria-live="polite">Checking your saved world…</p><button class="secondary" id="retry-read" hidden>Refresh saved world</button>
 <section class="section"><h2>Play in conversation, too</h2><p>If the AetherWeave plugin for this exact Site is connected in your ChatGPT account, open it and ask “Show my life” or speak to your Dot, where available. Both interfaces use the same Site-scoped save. If you do not have the plugin, you can still play here in your browser.</p><p class="muted">Sharing a Site does not itself share its plugin. Public plugin distribution is a separate approval process.</p></section>
@@ -37,16 +37,25 @@ async function request(path,body){
 function call(name,args={}){return request('/play',{name,args});}
 function button(label,fn,secondary=false,container=$('choices')){const b=document.createElement('button');b.textContent=label;b.disabled=busy;if(secondary)b.className='secondary';b.onclick=fn;container.append(b);}
 function action(label,name,args){button(label,()=>run(name,args));}
-function resetSection(title,story){$('choices').replaceChildren();$('name').textContent=title;$('story').textContent=story;$('welcome').hidden=true;}
+function resetSection(title,story){$('choices').replaceChildren();$('name').textContent=title;$('story').textContent=story;$('welcome').hidden=true;$('quick-guide').hidden=true;}
 function render(result){
  current=result.card??result;
  const first=current.stage==='start',pending=Boolean(result.pending);
  resetSection(first?'Begin your story':current.name+' · age '+current.age+' · '+current.year,first?'Your account has no saved life. Start one when you are ready.':current.story??'');
- $('navigation').hidden=first;$('contacts').hidden=first||pending;$('family').hidden=first||pending;$('plan').hidden=current.stage!=='playing'||pending;
+ $('navigation').hidden=first;$('contacts').hidden=first||pending;$('family').hidden=first||pending;$('plan').hidden=(!['playing','ended'].includes(current.stage))||pending;
  $('checkpoint').hidden=pending;$('export-save').hidden=first||pending;$('import-save').hidden=!first||pending;$('erase-save').hidden=first||pending;
  $('save-note').hidden=first;$('save-note').textContent=first?'':'Saved revision '+current.revision+' · Fictional world';
  if(result.pending){$('story').textContent+='\\n\\nYour existing decision is pending. A retry cannot create another turn.';action('Retry pending decision','retry_pending',{job_id:result.pending.job_id});return;}
  if(first){$('welcome').hidden=false;return;}
+ if(current.stage==='playing'||current.stage==='ended'){
+  $('quick-guide').hidden=false;
+  const receipt=current.plan_receipt?.path_evidence;
+  const isFirst=current.age===5&&current.revision===1;
+  $('guide-title').textContent=current.stage==='ended'?'Remember this life':isFirst?'Choose your first fictional year':'Pick up your saved life';
+  $('guide-note').textContent=receipt?pathSummary({recent:[receipt]}):current.stage==='ended'?'Review recorded choices and your family legacy without advancing.':isFirst?'Three suggested plans will help you get started. Reading them never advances time.':'Review a few suggested next choices, measured evidence and recorded relationships. Reading never advances time.';
+  $('guided-open').textContent=current.stage==='ended'?'Review this life':'Guide my '+(isFirst?'first':'next')+' year';
+ }
+
  const opts=current.legacy?.choices??current.favor?.choices??current.choices??[];
  const kind=current.stage==='legacy'?'choose_legacy':current.stage==='favor'?'answer_family_offer':'play_one_year';
  if(current.stage==='ended'){for(const h of current.heirs??[])action('Continue as '+(h.name??h.id),'continue_as_heir',{revision:current.revision,heir_id:h.id});}
@@ -74,14 +83,27 @@ function pathSummary(path){
  const line=r?'Last recorded year '+r.year+': '+r.title+'. Observed whole-year changes: education '+num(r.observed?.education_years)+' yr; career '+num(r.observed?.career_capital)+'; stress '+num(r.observed?.stress,100)+' points; savings '+money(r.observed?.cash)+'; debt '+money(r.observed?.debt)+'. Evidence #'+r.event_index+'.':'No measured annual decision has been recorded for this life yet.';
  return line+(a?'\\nAncestor '+a.name+', '+a.year+': '+a.title+' (evidence #'+a.event_index+').':'')+'\\nThese are observed outcomes, not proof every change was caused by one choice.';
 }
-function renderPlan(x){
- resetSection('Plan the year',(x.warning??'Review the offered goals, then choose exactly one plan to advance one year.')+(x.life_path?'\\n\\n'+pathSummary(x.life_path):''));
- for(const c of x.choices??[]){
+function renderPlan(x,showAll=false){
+ if(x.pending){resetSection('A decision is pending','Read or retry the existing decision; no new action has committed.');action('Retry pending decision','retry_pending',{job_id:x.pending.job_id});return;}
+ const guide=x.guide;
+ resetSection(guide?.title??'Plan the year',(guide?.note??x.warning??'Review the offered goals, then choose exactly one plan to advance one year.')+(x.life_path?'\\n\\n'+pathSummary(x.life_path):''));
+ const choices=x.choices??[];
+ const allowed=new Set(guide?.recommended_choice_ids??[]);
+ const shown=showAll||!guide?choices:choices.filter(c=>allowed.has(c.id));
+ // A guide is a read-only subset of the authoritative offers. Unknown or
+ // empty suggested IDs must not block real choices on older clients.
+ const list=shown.length||!choices.length?shown:choices;
+ for(const c of list){
   const section=document.createElement('article');section.className='plan-choice';$('choices').append(section);
   const summary=document.createElement('p');summary.textContent=(c.reason??'')+(c.tradeoff?' — '+c.tradeoff:'');section.append(summary);
   button(c.label,()=>{if(busy)return;if(confirm('Use this plan and advance one fictional year?'))run('play_planned_year',{revision:x.revision,plan_id:c.id});},false,section);
  }
- if(!x.choices?.length)$('story').textContent='No yearly plan is currently available.';
+ if(guide&&!showAll&&list.length<choices.length)button('See all '+choices.length+' plans',()=>renderPlan(x,true),true);
+ if(guide?.memory_lead){
+  const m=guide.memory_lead;
+  button('Recall '+m.name+' · recorded '+m.year+' (evidence #'+m.event_index+')',()=>openScene(m.target_id),true);
+ }
+ if(!choices.length&&!guide)$('story').textContent='No yearly plan is currently available.';
 }
 function openScene(id,topic=''){return read('relationship_scene',{target_id:id,topic},x=>renderScene(x,id));}
 function renderFamily(f){
@@ -148,7 +170,7 @@ $('restore').onclick=async()=>{
 };
 $('contacts').onclick=()=>read('relationship_contacts',{},renderContacts);
 $('family').onclick=()=>read('family_tree',{},renderFamily);
-$('plan').onclick=()=>read('year_plan',{},renderPlan);
+$('plan').onclick=()=>read('year_plan',{},renderPlan);$('guided-open').onclick=()=>read('year_plan',{},renderPlan);
 $('refresh').onclick=()=>run('show_life_card');
 $('retry-read').onclick=()=>run('show_life_card');
 $('start').onclick=()=>run('start_life',{seed:randomSeed()});

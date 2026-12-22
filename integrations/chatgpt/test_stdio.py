@@ -35,6 +35,11 @@ async def smoke() -> None:
             state = await call("start_life", seed=5)
             assert (await call("start_life", seed=999)) == state
             original = state
+            guided = await call("year_plan")
+            assert guided["guide"]["phase"] == "first_year"
+            assert 1 <= len(guided["guide"]["recommended_choice_ids"]) <= 3
+            assert set(guided["guide"]["recommended_choice_ids"]) <= {c["id"] for c in guided["choices"]}
+            assert await call("show_life_card") == state
             bad = await session.call_tool("play_one_year", {
                 "revision": state["revision"], "choice_id": "invent-child",
             })
@@ -62,6 +67,14 @@ async def smoke() -> None:
             assert successor["legacy"]["inherited_cents"] > 0
             assert {c["id"] for c in successor["legacy"]["choices"]} == {"keep", "share"}
             assert (await call("show_life_card")) == successor
+            blocked = await call("year_plan")
+            assert blocked["choices"] == blocked["guide"]["recommended_choice_ids"] == []
+            assert blocked["guide"]["all_choices_available"] is False
+            contacts = await call("relationship_contacts")
+            assert contacts["contacts"]
+            scene = await call("relationship_scene", target_id=contacts["contacts"][0]["id"])
+            assert scene["choices"] == []
+            assert await call("show_life_card") == successor
             premature = await session.call_tool("play_one_year", {
                 "revision": successor["revision"], "choice_id": "drift",
             })
@@ -75,6 +88,13 @@ async def smoke() -> None:
             assert repeat.isError and await call("show_life_card") == resolved
             following = await call("play_one_year", revision=resolved["revision"], choice_id="family")
             assert following["year"] == resolved["year"] + 1
+            next_plan = await call("year_plan")
+            plan_id = next_plan["guide"]["recommended_choice_ids"][0]
+            committed = await call("play_planned_year", revision=following["revision"], plan_id=plan_id)
+            assert committed["year"] == following["year"] + 1
+            back = await call("year_plan")
+            assert back["guide"]["phase"] == "returning"
+            assert back["guide"]["recent_evidence"] == committed["plan_receipt"]["path_evidence"]
             print(f"PASS: 17 MCP tools, {years} years, handoff to {heir['name']}, "
                   "share decision and rejected duplicate; heir continued another year.")
 

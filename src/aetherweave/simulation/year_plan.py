@@ -12,7 +12,7 @@ from typing import Any
 
 from aetherweave.agents.education_agent import education_focus_allowed
 from aetherweave.simulation.annual_choices import contact_candidates
-from aetherweave.simulation import life_paths
+from aetherweave.simulation import life_paths, life_guide
 from aetherweave.agents.skill_ladder_agent import SkillLadderAgent, load_skills_catalog
 from aetherweave.models import ActionIntent, SkillProgress, WorldState, YearResult
 from aetherweave.simulation.engine import commit_staged_world, default_director
@@ -137,6 +137,8 @@ def describe(world: WorldState) -> dict[str, Any]:
     """Return the available year plans and grounded current-life context."""
     char = world.protagonist()
     occupation = char.career.current_occupation
+    choices = [choice.card() for choice in _choices(world)]
+    path = life_paths.history(world)
     return {
         "year": world.current_year, "name": char.name, "character_id": char.id,
         "age": world.current_year - char.birth_year,
@@ -147,8 +149,9 @@ def describe(world: WorldState) -> dict[str, Any]:
         "stress": round(char.health.stress_load, 4),
         "aspirations": [{"id": a.id, "title": a.title, "progress": a.progress, "achieved": a.achieved}
                         for a in char.aspirations[:MAX_ASPIRATIONS]],
-        "choices": [choice.card() for choice in _choices(world)],
-        "life_path": life_paths.history(world),
+        "choices": choices,
+        "life_path": path,
+        "guide": life_guide.guide(world, choices, path),
         "skill_limit": MAX_SKILLS,
         "warning": "One selected plan advances exactly one fictional year. "
                    "The rest of the simulation still runs; the quoted direct effects are not forecasts.",

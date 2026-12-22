@@ -106,8 +106,10 @@ assert.equal((await backup('export',{revision:last.revision},'synthetic-owner-A'
 console.log('PASS authenticated portable export; exact active/paused restore; corrupt, stale, cross-owner, pending and concurrent operation refusals');
 
 const planOwner='synthetic-planner';
+const guideStart=Date.now();
 const startPlan=ok(await call('start_life',{seed:42},planOwner));
 const plans=ok(await call('year_plan',{},planOwner));
+assert.equal(plans.guide.phase,'first_year');assert.ok(plans.guide.recommended_choice_ids.length>0&&plans.guide.recommended_choice_ids.length<=3);assert.ok(plans.guide.recommended_choice_ids.every(id=>plans.choices.some(x=>x.id===id)));
 assert.equal(plans.revision,1);assert.equal(plans.year,startPlan.card.year);assert.ok(plans.choices.length>=2);
 assert.equal(ok(await call('show_life_card',{},planOwner)).card.revision,1);
 denied(await call('play_planned_year',{revision:1,plan_id:'made_up'},planOwner));
@@ -115,12 +117,20 @@ assert.equal(ok(await call('show_life_card',{},planOwner)).pending,null);
 const chosen=plans.choices.find(x=>x.id==='restore_balance')??plans.choices[0];
 const planCommit=ok(await call('play_planned_year',{revision:1,plan_id:chosen.id},planOwner));
 assert.equal(planCommit.status,'completed');assert.equal(planCommit.revision,2);assert.equal(planCommit.card.year,startPlan.card.year+1);assert.ok(planCommit.card.plan_receipt);assert.ok(planCommit.card.plan_receipt.path_evidence);
-const savedPath=ok(await call('year_plan',{},planOwner)).life_path;
+const returning=ok(await call('year_plan',{},planOwner));
+const savedPath=returning.life_path;
+assert.equal(returning.guide.phase,'returning');assert.deepEqual(returning.guide.recent_evidence,planCommit.card.plan_receipt.path_evidence);
+console.log('GUIDED SYNTHETIC start, plan, commit, return milliseconds:',Date.now()-guideStart);
 assert.deepEqual(savedPath.recent[0],planCommit.card.plan_receipt.path_evidence);
 
 denied(await call('play_planned_year',{revision:1,plan_id:chosen.id},planOwner));
 assert.equal(ok(await call('show_life_card',{},planOwner)).card.revision,2);
 console.log('PASS contextual plan read, forged plan refusal, one actual annual transition and durable consequence receipt');
+await db.prepare("INSERT INTO jobs(owner,job_id,base_revision,action,args_json,status) VALUES(?,?,?,?,?,'pending')").bind(planOwner,'c'.repeat(64),2,'play_one_year','{}').run();
+const blockedGuide=ok(await call('year_plan',{},planOwner));
+assert.deepEqual(blockedGuide.choices,[]);assert.deepEqual(blockedGuide.guide.recommended_choice_ids,[]);assert.equal(blockedGuide.guide.all_choices_available,false);assert.ok(blockedGuide.pending);
+assert.equal(ok(await call('show_life_card',{},planOwner)).card.revision,2);
+console.log('PASS pending guide is read-only and refuses to offer a competing turn');
 // Erasure acts only on a synthetic owner's explicit current revision.
 const eraseOwner='synthetic-erase';
 const eraseStart=ok(await call('start_life',{seed:611},eraseOwner));
@@ -152,7 +162,8 @@ const previousFile={format:'aetherweave-save',version:1,revision:previous.revisi
 const previousRestore=await backupOk(await backup('import',previousFile,'synthetic-v071-upgrade'));
 assert.equal(previousRestore.revision,previous.revision);
 assert.equal((await backupOk(await backup('export',{revision:previous.revision},'synthetic-v071-upgrade'))).checkpoint,previous.checkpoint);
-const priorHistory=ok(await call('year_plan',{},'synthetic-v071-upgrade')).life_path;
+const legacyPlan=ok(await call('year_plan',{},'synthetic-v071-upgrade'));assert.equal(legacyPlan.guide.phase,'unmeasured_history');
+const priorHistory=legacyPlan.life_path;
 assert.equal(priorHistory.recent.length,0);
 const nextReceipt=ok(await call('play_planned_year',{revision:previous.revision,plan_id:'restore_balance'},'synthetic-v071-upgrade'));
 assert.equal(nextReceipt.revision,previous.revision+1);

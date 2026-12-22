@@ -61,4 +61,20 @@ $('plan').click();await settle();assert.equal(requests.at(-1).body.name,'year_pl
 const pick=$('choices').children[0].children[1];assert.equal(pick.textContent,'Build a skill');confirms=false;const prior=requests.length;pick.click();await settle();assert.equal(requests.length,prior);confirms=true;
 next.push({result:{status:'completed'}},{result:played});pick.click();await settle();assert.deepEqual(requests.at(-2).body,{name:'play_planned_year',args:{revision:1,plan_id:'sample-plan'}});
 console.log('PASS view a yearly plan without mutation; one explicitly confirmed offered plan uses exact revision');
+// Guided view is a bounded read-only subset, not another turn.
+const choices=Array.from({length:5},(_,i)=>({id:'p'+i,label:'Plan '+i,reason:'Recorded reason',tradeoff:'Known cost'}));
+const guide={title:'Pick up your life',note:'Choose when ready.',recommended_choice_ids:['p0','p2','p4','forged'],memory_lead:{target_id:'friend-1',name:'Friend',event_index:22}};
+assert.equal($('quick-guide').hidden,false);
+next.push({result:{revision:1,choices,guide}});
+$('guided-open').click();await settle();assert.equal(requests.at(-1).body.name,'year_plan');
+const labels=()=>flatten($('choices')).filter(x=>x.tagName==='button').map(x=>x.textContent);
+assert.ok(labels().includes('Plan 0'));assert.ok(labels().includes('Plan 2'));assert.ok(labels().includes('Plan 4'));assert.ok(!labels().includes('Plan 1'));assert.ok(!labels().includes('forged'));
+const readCount=requests.length;
+flatten($('choices')).find(x=>x.textContent==='See all 5 plans').click();
+assert.equal(requests.length,readCount);assert.ok(labels().includes('Plan 1'));
+next.push({result:{contact_id:'friend-1',name:'Friend',revision:1,memories:[],choices:[]}});
+flatten($('choices')).find(x=>x.tagName==='button'&&x.textContent.includes('Friend')).click();await settle();
+assert.equal(requests.at(-1).body.name,'relationship_scene');assert.equal(requests.at(-1).body.args.target_id,'friend-1');
+next.push({result:pending});$('refresh').click();await settle();assert.equal($('quick-guide').hidden,true);
+console.log('PASS guided subset, local expand, recorded memory read, pending blocks guide');
 assert.equal(next.length,0);console.log('ONBOARDING SCRIPT CONTRACT PASS');

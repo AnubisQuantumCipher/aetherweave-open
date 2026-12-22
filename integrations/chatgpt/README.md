@@ -27,3 +27,5 @@ Call `relationship_contacts` to choose a known character, then `relationship_sce
 ## Plan the year
 
 `year_plan` reads grounded context and offered plans without advancing time. `play_planned_year` accepts only the current revision and an exact offered plan ID, and advances one year after explicit player authorization. Age and life-context restrictions apply; the yearly outcome is not guaranteed. Save import/export is browser-specific in the native shared runtime.
+
+The guided view recommends up to three eligible plans and exposes the complete offer list. Its recent outcome and memory lead come only from committed world records. Ask for a guide or a relationship memory without advancing time; explicitly select a specific offered plan to commit a year. An uncertain dashboard action requires refreshing the saved world before offering another decision.

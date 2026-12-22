@@ -133,6 +133,7 @@
   "src/aetherweave/simulation/event_stream.py",
   "src/aetherweave/simulation/events.py",
   "src/aetherweave/simulation/life_context.py",
+  "src/aetherweave/simulation/life_guide.py",
   "src/aetherweave/simulation/life_paths.py",
   "src/aetherweave/simulation/living_relationships.py",
   "src/aetherweave/simulation/llm_classifier.py",
