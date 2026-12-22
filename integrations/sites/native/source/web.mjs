@@ -1,0 +1,23 @@
+export const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AetherWeave</title><style>:root{color-scheme:dark;--bg:#10151b;--fg:#e8edf4;--accent:#f3d68c}*{box-sizing:border-box}body{background:var(--bg);color:var(--fg);font:18px/1.6 system-ui;margin:0}main{max-width:760px;margin:auto;padding:32px 22px}h1{font-size:clamp(2.5rem,9vw,4.5rem);line-height:1.05;color:var(--accent);margin:.5em 0}.section{border:1px solid #354150;border-radius:16px;background:#18222c;padding:22px;margin:20px 0}a{color:#8cd9f3}button,input{font:inherit;border-radius:9px;padding:12px 16px;border:1px solid #54687b}button{color:#10151b;background:var(--accent);font-weight:600;cursor:pointer}button:disabled{opacity:.55;cursor:wait}input{max-width:100%;background:#111923;color:var(--fg)}#choices{display:flex;gap:10px;flex-wrap:wrap}#status{min-height:1.6em;color:#d5e4f2}small{color:#b4c5d6}p{white-space:pre-wrap}a:focus,button:focus,input:focus{outline:3px solid #8cd9f3;outline-offset:3px}</style><script src="/game.js" type="module"></script></head><body><main><small>A LIFE SIMULATION</small><h1>AetherWeave</h1><p>One life. Your decisions. A world that remembers.</p><section class="section" id="auth"><a href="/signin-with-chatgpt?return_to=/" target="_top">Sign in with ChatGPT to begin</a></section><section class="section" id="game" hidden><p id="status" role="status" aria-live="polite"></p><h2 id="name"></h2><p id="story"></p><div id="choices"></div><p><button id="refresh">Refresh life</button></p></section><p><small>Your world is tied to your authenticated account. Nothing happens until you choose. You can also use the AetherWeave plugin from ChatGPT where available.</small></p></main></body></html>`;
+export const script = `
+const $=id=>document.getElementById(id);let current=null,busy=false;
+async function call(name,args={}){
+ const r=await fetch('/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,args})});
+ if(r.status===401){$('auth').hidden=false;$('game').hidden=true;throw new Error('Please sign in.');}
+ const x=await r.json();if(!r.ok||!x.ok)throw new Error(x.error||'Request refused');
+ $('auth').hidden=true;$('game').hidden=false;return x.result;
+}
+function action(label,name,args){const b=document.createElement('button');b.textContent=label;b.disabled=busy;b.onclick=()=>run(name,args);$('choices').append(b);}
+function render(result){current=result.card??result;$('choices').replaceChildren();$('name').textContent=current.stage==='start'?'Begin your story':current.name+' · age '+current.age+' · '+current.year;$('story').textContent=current.story??'Choose a starting seed to create a new life.';const rev=current.revision;
+ if(result.pending){action('Retry pending decision','retry_pending',{job_id:result.pending.job_id});return;}
+ if(current.stage==='start'){const i=document.createElement('input');i.type='number';i.min='0';i.max='999999';i.value=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000);i.setAttribute('aria-label','World seed');$('choices').append(i);const b=document.createElement('button');b.textContent='Start life';b.onclick=()=>{if(i.checkValidity())run('start_life',{seed:Number(i.value)});else i.reportValidity();};$('choices').append(b);return;}
+ const opts=current.legacy?.choices??current.favor?.choices??current.choices??[];
+ const kind=current.stage==='legacy'?'choose_legacy':current.stage==='favor'?'answer_family_offer':'play_one_year';
+ if(current.stage==='ended'){for(const h of current.heirs??[])action('Continue as '+(h.name??h.id),'continue_as_heir',{revision:rev,heir_id:h.id});}
+ else for(const c of opts)if(typeof c.id==='string')action(c.label??c.id,kind,{revision:rev,choice_id:c.id});
+ for(const p of current.paused??[])action('Resume '+p.name,'resume_life',{revision:rev,slot:p.slot});
+ if(current.can_start_new)action('Pause and start a new life','new_life',{revision:rev});
+}
+async function run(name,args={}){if(busy)return;busy=true;for(const b of document.querySelectorAll('button'))b.disabled=true;$('status').textContent='Working…';try{const x=await call(name,args);const card=name==='show_life_card'?x:await call('show_life_card');busy=false;render(card);$('status').textContent=x.status==='pending'?'Not yet committed. Retry the existing decision.':'Saved world loaded.';}catch(e){$('status').textContent=e.message;busy=false;}finally{for(const b of document.querySelectorAll('button'))b.disabled=false;}}
+$('refresh').onclick=()=>run('show_life_card');run('show_life_card');
+`;

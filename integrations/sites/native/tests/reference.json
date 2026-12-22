@@ -1,0 +1,548 @@
+[
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 1,
+      "name": "Alex Rivera",
+      "year": 2000,
+      "age": 5,
+      "story": "A new life begins. What will you do with this year?",
+      "can_start_new": true,
+      "paused": [],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "7430bfa12b04012ae2f700f79919452f3c10bfdf98a99f6154257449fd477565"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 2,
+      "name": "Alex Rivera",
+      "year": 2001,
+      "age": 6,
+      "story": "Year 2000. Alex Rivera is 5. Vitality 98. That year, two things stood out: Achievement: Peak Vigor, and Achievement: Old Blood. They chose to invest in family. Family priorities strengthened by 6 points. \u201cSoft is a thing your line could never afford.\u201d \u2014 The Blood, from somewhere underneath.",
+      "can_start_new": true,
+      "paused": [],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "54736919ad8d9a17fa4636add77b9821a0c40ee29f7fff0f8a84c6b38d3f1df5"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 3,
+      "name": "Alex Rivera",
+      "year": 2002,
+      "age": 7,
+      "story": "Year 2001. Alex Rivera is 6. Vitality 99. It came in pieces: two things stood out: Pandemic year 2, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. \u201cSoft is a thing your line could never afford.\u201d \u2014 The Blood, from somewhere underneath. Older threads kept tugging: A stranger's kindness. Someone Alex Rivera would never see again changed a Tuesday, and earlier still, Pandemic year 1. A worldwide pandemic enters year 1. Severity 0.45 grinds against work, travel, and trust.",
+      "can_start_new": true,
+      "paused": [],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "8c4c606bc9efbc211e867196feb35bcd5c7f1458e7bb9cc4c1f6f7fc980012a7"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 4,
+      "name": "Alex Rivera",
+      "year": 2003,
+      "age": 8,
+      "story": "Year 2002. Alex Rivera is 7. Vitality 98. Through the slow turning of seasons, two things stood out: Pandemic year 3, and A reckoning with themselves. They chose to invest in family. Family priorities strengthened by 6 points. \u201cYour blood remembers things you were never told.\u201d \u2014 The Blood, from somewhere underneath. Older threads kept tugging: A stranger's kindness. Someone Alex Rivera would never see again changed a Tuesday, and earlier still, Pandemic year 2. A worldwide pandemic enters year 2. Severity 0.45 grinds against work, travel, and trust.",
+      "can_start_new": true,
+      "paused": [],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "b36aea155aa38e821fd90e840b41e91e5ca4d241f90591d4398c7488a5a11580"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 5,
+      "name": "Alex Rivera",
+      "year": 2004,
+      "age": 9,
+      "story": "Year 2003. Alex Rivera is 8. Vitality 97. By the time the year had finished with them, two things stood out: A parent showed up, and Pandemic year 4. They chose to invest in family. Family priorities strengthened by 6 points. \u201cYour blood remembers things you were never told.\u201d \u2014 The Blood, from somewhere underneath. Older threads kept tugging: A stranger's kindness. Someone Alex Rivera would never see again changed a Tuesday, and earlier still, A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won.",
+      "can_start_new": true,
+      "paused": [],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "health",
+          "label": "Tend to health",
+          "intensity": 1.2
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "99fbb3ba2f123c06681434149e5bae84f7213d1da2a08d96c7ead01386ff3821"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 6,
+      "name": "Alex Rivera",
+      "year": 2005,
+      "age": 10,
+      "story": "Year 2004. Alex Rivera is 9. Vitality 94. Looking back, the year would later seem two things stood out: A reckoning with themselves, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. \u201cYour blood remembers things you were never told.\u201d \u2014 The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [social] A stranger's kindness. Someone Alex Rivera would never see again changed a Tuesday. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won, and earlier still, A parent showed up. A parent took the day off and was actually present.",
+      "can_start_new": true,
+      "paused": [],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "health",
+          "label": "Tend to health",
+          "intensity": 1.2
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "2e5c44bd133f99c0669fae0d5088f41242f7f7d897854db2a16acb8fb4f1683a"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 7,
+      "name": "Alex Rivera",
+      "year": 2006,
+      "age": 11,
+      "story": "Year 2005. Alex Rivera is 10. Vitality 94. Things turned, as they always do \u2014 two things stood out: Started therapy, and A reckoning with themselves. They chose to invest in family. Family priorities strengthened by 6 points. \u201cThey survived worse than this without flinching. So will you.\u201d \u2014 The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won, and earlier still, Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [social] A stranger's kindness. Someone Alex Rivera would never see again changed a Tuesday. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won.",
+      "can_start_new": true,
+      "paused": [],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "health",
+          "label": "Tend to health",
+          "intensity": 1.2
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "053c6601dee99351ec45f24115f4449334248b5ad3e8442615c192323477a29f"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 8,
+      "name": "Alex Rivera",
+      "year": 2007,
+      "age": 12,
+      "story": "Year 2006. Alex Rivera is 11. Vitality 95. The months unfolded unevenly. two things stood out: Achievement: At War Within, and A reckoning with themselves. They chose to invest in family. Family priorities strengthened by 6 points. \u201cSoft is a thing your line could never afford.\u201d \u2014 The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [health] Started therapy. Alex Rivera starts therapy \u2014 weekly sessions to ease the load. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won, and earlier still, Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won.",
+      "can_start_new": true,
+      "paused": [],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "health",
+          "label": "Tend to health",
+          "intensity": 1.2
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "f747afd3faf8a2abb48969e259a14cbfaf47c920770979d623464363e9299780"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 9,
+      "name": "Alex Rivera",
+      "year": 2000,
+      "age": 5,
+      "story": "A new life begins. What will you do with this year?",
+      "can_start_new": true,
+      "paused": [
+        {
+          "slot": 8,
+          "name": "Alex Rivera",
+          "year": 2007
+        }
+      ],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "a33c590bca7e2d5cc2386f0b3428d1784516181f23c0f3db15ba48b296f3b190"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 10,
+      "name": "Alex Rivera",
+      "year": 2001,
+      "age": 6,
+      "story": "Year 2000. Alex Rivera is 5. Vitality 99. That year, two things stood out: Achievement: Peak Vigor, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points.",
+      "can_start_new": true,
+      "paused": [
+        {
+          "slot": 8,
+          "name": "Alex Rivera",
+          "year": 2007
+        }
+      ],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "276801ce8eca8a157e970b069110e33a3c3f2c09b17e6eef1922c5a0e3a62bad"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 11,
+      "name": "Alex Rivera",
+      "year": 2002,
+      "age": 7,
+      "story": "Year 2001. Alex Rivera is 6. Vitality 96. It came in pieces: two things stood out: Fell off the bike, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. The shadow of 1 year(s) ago still moved them \u2014 Family decision. Invest in family\nFamily priorities strengthened by 6 points.",
+      "can_start_new": true,
+      "paused": [
+        {
+          "slot": 8,
+          "name": "Alex Rivera",
+          "year": 2007
+        }
+      ],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "7ffa20b630b60ff427154ee19cff8ba534c863d636e537aa562da36cdc2eb23b"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 12,
+      "name": "Alex Rivera",
+      "year": 2007,
+      "age": 12,
+      "story": "Year 2006. Alex Rivera is 11. Vitality 95. The months unfolded unevenly. two things stood out: Achievement: At War Within, and A reckoning with themselves. They chose to invest in family. Family priorities strengthened by 6 points. \u201cSoft is a thing your line could never afford.\u201d \u2014 The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [health] Started therapy. Alex Rivera starts therapy \u2014 weekly sessions to ease the load. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won, and earlier still, Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won.",
+      "can_start_new": true,
+      "paused": [
+        {
+          "slot": 11,
+          "name": "Alex Rivera",
+          "year": 2002
+        }
+      ],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "health",
+          "label": "Tend to health",
+          "intensity": 1.2
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "451bd2987b7ae72a4858174ecd06cb2fd4baec3a65cdb3777bc55d89b0ae3e58"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 13,
+      "name": "Alex Rivera",
+      "year": 2008,
+      "age": 13,
+      "story": "Year 2007. Alex Rivera is 12. Vitality 93. Across the long arc of the year, two things stood out: Started therapy, and Crossed general skill 5. They chose to invest in family. Family priorities strengthened by 6 points. \u201cThere's an old hunger in you. Stop pretending it isn't yours.\u201d \u2014 The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [health] Started therapy. Alex Rivera starts therapy \u2014 weekly sessions to ease the load. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won, and earlier still, Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [health] Started therapy. Alex Rivera starts therapy \u2014 weekly sessions to ease the load. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won.",
+      "can_start_new": true,
+      "paused": [
+        {
+          "slot": 11,
+          "name": "Alex Rivera",
+          "year": 2002
+        }
+      ],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "health",
+          "label": "Tend to health",
+          "intensity": 1.2
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "826c7887b76e099d63890c5de02de2f67ee5bd9d5796d352de5e907f3dfc3a29"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 14,
+      "name": "Alex Rivera",
+      "year": 2009,
+      "age": 14,
+      "story": "Year 2008. Alex Rivera is 13. Vitality 91. That year, two things stood out: A week of being sick, and A reckoning with themselves. They chose to invest in family. Family priorities strengthened by 2 points. \u201cYour blood remembers things you were never told.\u201d \u2014 The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [health] Started therapy. Alex Rivera starts therapy \u2014 weekly sessions to ease the load. | [health] Started therapy. Alex Rivera starts therapy \u2014 weekly sessions to ease the load. | [career] Crossed general skill 5. Years of practice pay off \u2014 general hits level 5, and earlier still, Reflection: [family] A parent showed up. A parent took the day off and was actually present. | [health] Started therapy. Alex Rivera starts therapy \u2014 weekly sessions to ease the load. | [decision] A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won.",
+      "can_start_new": true,
+      "paused": [
+        {
+          "slot": 11,
+          "name": "Alex Rivera",
+          "year": 2002
+        }
+      ],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "risk",
+          "label": "Take a bold risk",
+          "intensity": 1.0
+        },
+        {
+          "id": "health",
+          "label": "Tend to health",
+          "intensity": 1.2
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "f86c23f1b2c0fb50c1495e35d452d4898a2dcde3ae7ce72e90f87cafea7ebccf"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 15,
+      "name": "Alex Rivera",
+      "year": 2010,
+      "age": 15,
+      "story": "Year 2009. Alex Rivera is 14. Vitality 94. It came in pieces: two things stood out: Crossed music skill 3, and Crossed chess skill 3. They chose to invest in family. Family priorities were already at their maximum. \u201cThey survived worse than this without flinching. So will you.\u201d \u2014 The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [health] A week of being sick. Alex Rivera burned through tissues and bad daytime TV. | [health] Started therapy. Alex Rivera starts therapy \u2014 weekly sessions to ease the load. | [health] Started therapy. Alex Rivera starts therapy \u2014 weekly sessions to ease the load, and earlier still, Reflection: [health] Started therapy. Alex Rivera starts therapy \u2014 weekly sessions to ease the load. | [health] Started therapy. Alex Rivera starts therapy \u2014 weekly sessions to ease the load. | [career] Crossed general skill 5. Years of practice pay off \u2014 general hits level 5.",
+      "can_start_new": true,
+      "paused": [
+        {
+          "slot": 11,
+          "name": "Alex Rivera",
+          "year": 2002
+        }
+      ],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "risk",
+          "label": "Take a bold risk",
+          "intensity": 1.0
+        },
+        {
+          "id": "health",
+          "label": "Tend to health",
+          "intensity": 1.2
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "4b8e287ada8b9ef5af73cc4308910f6a2a9f8cb1ed171bd330add4219de6eb17"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 16,
+      "name": "Alex Rivera",
+      "year": 2011,
+      "age": 16,
+      "story": "Year 2010. Alex Rivera is 15. Vitality 92. Through the slow turning of seasons, the standout was: Invest in family\nFamily priorities were already at their maximum. They chose to invest in family. Family priorities were already at their maximum. \u201cThe name in your veins was never gentle. Why are you?\u201d \u2014 The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [health] A week of being sick. Alex Rivera burned through tissues and bad daytime TV. | [health] Started therapy. Alex Rivera starts therapy \u2014 weekly sessions to ease the load. | [career] Crossed general skill 5. Years of practice pay off \u2014 general hits level 5, and earlier still, Reflection: [health] A week of being sick. Alex Rivera burned through tissues and bad daytime TV. | [health] Started therapy. Alex Rivera starts therapy \u2014 weekly sessions to ease the load. | [health] Started therapy. Alex Rivera starts therapy \u2014 weekly sessions to ease the load.",
+      "can_start_new": true,
+      "paused": [
+        {
+          "slot": 11,
+          "name": "Alex Rivera",
+          "year": 2002
+        }
+      ],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "career",
+          "label": "Focus on career",
+          "intensity": 1.0
+        },
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "risk",
+          "label": "Take a bold risk",
+          "intensity": 1.0
+        },
+        {
+          "id": "health",
+          "label": "Tend to health",
+          "intensity": 1.2
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "84430ee04df88dd5ee829605090a993fc02b90ed720675b12fe40a55731e0556"
+  }
+]

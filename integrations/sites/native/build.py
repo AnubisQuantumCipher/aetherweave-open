@@ -1,0 +1,61 @@
+"""Build local Sites Worker from pinned Pyodide originals and clean game sources."""
+from pathlib import Path
+import hashlib, json, re, shutil, sys, urllib.request, zipfile
+base=Path(__file__).resolve().parent
+repo=base.parents[2]
+up=base/'node_modules/pyodide'
+src=base/'source'
+output=base/'build'
+if output.exists():
+    raise SystemExit('Remove the previous generated build directory or move it aside first.')
+def sha(b): return hashlib.sha256(b).hexdigest()
+pins=json.loads((src/'upstream-sha256.json').read_text())
+raw={}
+for n,d in pins.items():
+    f=up/n
+    if not f.is_file():
+        if not n.endswith('.whl'): raise SystemExit('Run npm ci first: missing '+n)
+        with urllib.request.urlopen('https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'+n,timeout=30) as r:
+            data=r.read(20_000_001)
+        if len(data)>20_000_000 or sha(data)!=d: raise SystemExit('Unverified wheel: '+n)
+        f.write_bytes(data)
+    data=f.read_bytes()
+    if sha(data)!=d: raise SystemExit('Upstream hash mismatch: '+n)
+    raw[n]=data
+worker=output/'worker'
+assets=worker/'assets';assets.mkdir(parents=True)
+registry=(src/'registry.mjs').read_text()
+for f in ('index.js','web.mjs','native-engine.mjs','registry.mjs'):shutil.copyfile(src/f,worker/f)
+modules={sha(raw['pyodide.asm.wasm']):raw['pyodide.asm.wasm']}
+for n in raw:
+    if n.endswith('.whl'):
+        with zipfile.ZipFile(up/n) as z:
+            for name in z.namelist():
+                if name.endswith('.so'):
+                    b=z.read(name);modules[sha(b)]=b
+for h,i in re.findall(r'"([0-9a-f]+)":m(\d+)',registry):
+    if len(h)==64 and h in modules:b=modules[h]
+    else:b=bytes.fromhex(h)
+    (assets/f'w{i}.wasm').write_bytes(b)
+for n,i in re.findall(r'"([^"]+)":d(\d+)',registry):
+    if n=='engine.zip':
+        with zipfile.ZipFile(assets/f'data{i}.bin','w',zipfile.ZIP_DEFLATED) as z:
+            for f in json.loads((src/'engine-files.json').read_text()):
+                p=(repo/f) if f.startswith(('src/','data/')) else (src/f if f in ('engine_case.py','headless_api.py') else repo/'integrations/chatgpt'/f)
+                info=zipfile.ZipInfo(f,date_time=(1980,1,1,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;z.writestr(info,p.read_bytes())
+    else:(assets/f'data{i}.bin').write_bytes(raw[n])
+asm=raw['pyodide.asm.js'].decode()
+asm=asm.replace('globalThis._createPyodideModule = _createPyodideModule;','export default _createPyodideModule;')
+asm=asm.replace('else throw new Error("Cannot determine runtime environment");','else Ft=async()=>{throw new Error("Dynamic script load refused")};')
+asm='import {StaticWebAssembly as WebAssembly,assetFetch as fetch} from "./registry.mjs";\nconst process=undefined;\nconst location=new URL("https://runtime.invalid/");\nconst setImmediate=(fn,...args)=>setTimeout(fn,0,...args),clearImmediate=clearTimeout;\n'+asm
+(worker/'pyodide.asm.mjs').write_text(asm)
+loader=raw['pyodide.mjs'].decode()
+needle='else throw new Error("Cannot determine runtime environment");'
+assert loader.count(needle)==1
+loader=loader.replace(needle,'else I=async()=>{throw new Error("Dynamic script load refused")};')
+start=loader.index('function ye(e)');end=loader.index('s(ye,"getInstantiateWasmFunc")',start)
+loader=loader[:start]+'function ye(e){return function(imports,receive){const instance=new globalThis.WebAssembly.Instance(main,imports);receive(instance,main);return instance.exports}}'+loader[end:]
+loader='import {StaticWebAssembly as WebAssembly,assetFetch as fetch,main} from "./registry.mjs";\nimport _createPyodideModule from "./pyodide.asm.mjs";\nconst process=undefined;\nconst location=new URL("https://runtime.invalid/");\n'+loader
+(worker/'pyodide.mjs').write_text(loader)
+(output/'drizzle').mkdir();shutil.copyfile(src/'0000_players.sql',output/'drizzle/0000_players.sql')
+print('Built standalone native Worker:',worker)

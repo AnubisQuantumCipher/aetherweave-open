@@ -1,0 +1,12 @@
+import {mkdirSync,writeFileSync,cpSync,existsSync} from 'node:fs';
+const id=process.argv[2];
+if(!/^appgprj_[A-Za-z0-9]+$/.test(id??''))throw Error('Use the freshly created Site project ID');
+if(!existsSync('build/worker/index.js'))throw Error('Run python3 build.py first');
+if(existsSync('dist'))throw Error('Move the old dist aside before packaging');
+mkdirSync('.openai',{recursive:true});
+writeFileSync('.openai/hosting.json',JSON.stringify({project_id:id,d1:'DB',capabilities:['mcp']},null,2)+'\n');
+mkdirSync('dist/.openai',{recursive:true});
+cpSync('build/worker','dist/server',{recursive:true});
+cpSync('build/drizzle','dist/drizzle',{recursive:true});
+cpSync('.openai/hosting.json','dist/.openai/hosting.json');
+console.log('Native Site artifact ready. No runner key or external server required.');

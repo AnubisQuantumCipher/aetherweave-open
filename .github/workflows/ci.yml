@@ -70,3 +70,22 @@ jobs:
           bash scripts/build.sh
           node scripts/validate-artifact.mjs
           node test-bridge.mjs ../.. "$RUNNER_TEMP/aetherweave-test-key/signing-key.pem"
+
+  sites-native:
+    name: Native Sites runtime (fresh isolated worlds)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: integrations/sites/native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts
+      - run: python3 build.py
+      - run: node test.mjs

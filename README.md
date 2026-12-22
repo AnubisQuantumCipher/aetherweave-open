@@ -6,6 +6,10 @@ Local-first and private by default. Runs beautifully on Apple Silicon (M-series)
 
 ---
 
+## v0.6.1 — Native Sites playtest
+
+Run the original engine directly in ChatGPT Sites with a browser client and MCP tools sharing one authenticated save. See the [native hosting guide](integrations/sites/native/README.md).
+
 ## v0.6.0 — ChatGPT and Dot interoperability playtest
 
 AetherWeave is now open source with a reusable, owner-private ChatGPT Sites bridge. Start your own fictional life from a clean seed, then use its generated plugin from ChatGPT or Dot. The game stores its world separately from chat history. An authenticated, revisioned Site database holds committed saves and queued choices; the original Python engine alone generates the events, choices, and consequences.
@@ -467,3 +471,7 @@ AetherWeave's MCP server (`aetherweave-mcp` above) is independent — you don't 
 ---
 
 Welcome to the Weave. What will you make of your one life?
+
+### Hosted native playtest (ChatGPT Sites)
+
+The [native Sites builder](integrations/sites/native/README.md) runs the original simulation directly in the hosted Worker with persistent per-player saves. It provides a simple browser game and Site-created MCP tools backed by the same save, without a separate game runner. Follow the pinned build, test and fresh Site deployment steps; no private world is included. Distribution of a single shared plugin to arbitrary ChatGPT accounts is not yet qualified.

@@ -1,0 +1,22 @@
+import {loadPyodide} from './pyodide.mjs';
+import {asset} from './registry.mjs';
+let boot;
+async function init(){
+ const py=await loadPyodide({indexURL:'https://runtime.invalid/'});
+ await py.loadPackage(['pydantic','pyyaml','sqlite3']);
+ py.FS.mkdirTree('/engine');py.unpackArchive(new Uint8Array(asset('engine.zip')),'zip',{extractDir:'/engine'});
+ py.runPython("import sys,json; sys.path[:0]=['/engine','/engine/src']; import engine_case");
+ return py;
+}
+export async function executeNative(job){
+ const encoded=JSON.stringify(job);
+ if(new TextEncoder().encode(encoded).length>1500000)throw new Error('Native engine input exceeds the boundary');
+ boot??=init();const py=await boot;
+ // No awaits while the per-request binding exists. Python's context variable is reset in a finally block.
+ py.globals.set('_aether_job_json',encoded);
+ try{
+  const out=py.runPython("json.dumps(engine_case.apply(json.loads(_aether_job_json)),ensure_ascii=False,separators=(',',':'))");
+  if(new TextEncoder().encode(out).length>1500000)throw new Error('Native engine output exceeds the boundary');
+  const p=JSON.parse(out); return {job_id:job.job_id,base_revision:job.base_revision,card:p.card,checkpoint:p.checkpoint};
+ }finally{py.globals.delete('_aether_job_json');}
+}

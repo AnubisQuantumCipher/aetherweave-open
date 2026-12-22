@@ -1,0 +1,19 @@
+{
+  "name": "aetherweave-sites-native",
+  "version": "1.0.0",
+  "description": "Native Sites playtest runtime builder",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test.mjs",
+    "build": "python3 build.py"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "miniflare": "4.20260730.0",
+    "pyodide": "0.27.7"
+  },
+  "private": true
+}

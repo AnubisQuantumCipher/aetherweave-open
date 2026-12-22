@@ -1,0 +1,161 @@
+import {page,script} from "./web.mjs";
+import {executeNative} from "./native-engine.mjs";
+/* AetherWeave native hosted engine. Only authenticated, explicit player decisions can commit. */
+const MAX_REQUEST = 1_500_000;
+const MAX_CHECKPOINT = 1_100_000;
+const ID = /^[0-9a-f]{64}$/;
+const seed = {type:"integer",minimum:0,maximum:999999};
+const rev = {type:"integer",minimum:1,maximum:999};
+const text = {type:"string",minLength:1,maxLength:200};
+const job = {type:"string",pattern:"^[0-9a-f]{64}$"};
+const schema = (properties={},required=[])=>({type:"object",properties,required,additionalProperties:false});
+const tools = [
+ {name:"show_life_card",description:"Read the current committed life and pending turn; never advances the game.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
+ {name:"start_life",description:"On explicit player request, start a new seed if no life exists. The hosted engine commits the result; if pending, wait for the trusted runner.",inputSchema:schema({seed},["seed"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
+ {name:"play_one_year",description:"On explicit player choice, execute one year against the current revision. Read the committed result; a pending result is not a completed turn.",inputSchema:schema({revision:rev,choice_id:text},["revision","choice_id"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
+ {name:"new_life",description:"On explicit player request queue pausing the current life and creating another.",inputSchema:schema({revision:rev,seed},["revision"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
+ {name:"resume_life",description:"On explicit player request queue resuming a paused life.",inputSchema:schema({revision:rev,slot:rev},["revision","slot"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
+ {name:"continue_as_heir",description:"On explicit player request queue continuing as a selected heir.",inputSchema:schema({revision:rev,heir_id:text},["revision","heir_id"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
+ {name:"choose_legacy",description:"On explicit player request queue inheritance decision.",inputSchema:schema({revision:rev,choice_id:text},["revision","choice_id"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
+ {name:"answer_family_offer",description:"On explicit player request queue a family offer answer.",inputSchema:schema({revision:rev,choice_id:text},["revision","choice_id"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
+ {name:"poll_turn",description:"Read the actual status of a queued turn; pending means not yet simulated.",inputSchema:schema({job_id:job},["job_id"]),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
+];
+tools.push({name:"retry_pending",description:"Retry only the current pending job after an explicit player request. Cannot create an additional action.",inputSchema:schema({job_id:job},["job_id"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}});
+tools.push({name:"recap_life",description:"Read the committed fictional life and available choices, without advancing time.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
+ {name:"read_life_history",description:"Read up to six recorded fictional events from the latest committed year history; does not advance the game. No recorded event is not evidence one occurred.",inputSchema:schema({year:{type:"integer",minimum:0,maximum:9999},person:{type:"string",maxLength:80}}),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}});
+const actionNames = new Set(tools.slice(1,8).map(x=>x.name));
+const enc = new TextEncoder();
+const json = (x,status=200)=>Response.json(x,{status,headers:{"Cache-Control":"no-store"}});
+const hash = async x=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(x)))).map(b=>b.toString(16).padStart(2,"0")).join("");
+function requireTrue(ok,reason){if(!ok)throw new Error(reason);}
+function obj(x){return !!x&&typeof x==="object"&&!Array.isArray(x);}
+function keys(x,allowed,required=allowed){return obj(x)&&Object.keys(x).every(k=>allowed.includes(k))&&required.every(k=>Object.hasOwn(x,k));}
+function validText(x,max=200){return typeof x==="string"&&x.length>0&&x.length<=max;}
+function int(x,min,max){return typeof x==="number"&&Number.isSafeInteger(x)&&x>=min&&x<=max;}
+async function getState(db,owner){return db.prepare("SELECT revision,card_json,checkpoint,checkpoint_sha256,last_job FROM players WHERE owner=?").bind(owner).first();}
+async function pending(db,owner){return db.prepare("SELECT job_id,base_revision,action,args_json,status FROM jobs WHERE owner=? AND status='pending' ORDER BY base_revision LIMIT 1").bind(owner).first();}
+async function getJob(db,owner,id){return db.prepare("SELECT job_id,base_revision,action,args_json,status,result_sha256 FROM jobs WHERE owner=? AND job_id=?").bind(owner,id).first();}
+const cardOf=s=>s?JSON.parse(s.card_json):{stage:"start",revision:0};
+function publicJob(j){return j?{job_id:j.job_id,base_revision:j.base_revision,action:j.action,status:j.status}:null;}
+async function readCard(db,owner){const s=await getState(db,owner),j=await pending(db,owner);return {card:cardOf(s),pending:publicJob(j),engine_status:j?"pending_engine_execution":"committed",note:"Time advances only when the hosted simulation commits the exact next revision."};}
+function validateAction(action,a,card){
+ requireTrue(actionNames.has(action),"Unsupported action");
+ if(action==="start_life"){requireTrue(keys(a,["seed"])&&int(a.seed,0,999999),"Invalid seed");return;}
+ const optional=action==="new_life"?["revision","seed"]:action==="resume_life"?["revision","slot"]:action==="continue_as_heir"?["revision","heir_id"]:["revision","choice_id"];
+ requireTrue(keys(a,optional,action==="new_life"?["revision"]:optional)&&int(a.revision,1,999)&&a.revision===card.revision,"Stale or invalid revision; read the life card");
+ if(action==="new_life"){requireTrue(a.seed===undefined||int(a.seed,0,999999),"Invalid seed");}
+ else if(action==="resume_life"){requireTrue(int(a.slot,1,999)&&card.paused?.some(x=>x.slot===a.slot),"Unknown paused slot");}
+ else if(action==="continue_as_heir"){requireTrue(card.stage==="ended"&&validText(a.heir_id)&&card.heirs?.some(x=>x.id===a.heir_id),"Unknown heir");}
+ else if(action==="play_one_year"){requireTrue(card.stage==="playing"&&validText(a.choice_id)&&(a.choice_id==="drift"||card.choices?.some(x=>x.id===a.choice_id)),"Choice is not available");}
+ else if(action==="choose_legacy"){requireTrue(card.stage==="legacy"&&validText(a.choice_id),"Legacy decision unavailable");}
+ else if(action==="answer_family_offer"){requireTrue(card.stage==="favor"&&["accept","decline"].includes(a.choice_id),"Family offer unavailable");}
+}
+async function enqueue(db,owner,action,a){
+ const state=await getState(db,owner);const card=cardOf(state);
+ validateAction(action,a,card);
+ if(action==="start_life"&&state)return {status:"already_started",card};
+ const base=state?.revision??0;
+ const canonical=JSON.stringify(Object.fromEntries(Object.entries(a).sort(([x],[y])=>x.localeCompare(y))));
+ const id=await hash(JSON.stringify([owner,base,action,canonical]));
+ // One job per owner/revision, concurrent submissions cannot create forks.
+ await db.prepare("INSERT OR IGNORE INTO jobs(owner,job_id,base_revision,action,args_json,status) SELECT ?,?,?,?,?, 'pending' WHERE COALESCE((SELECT revision FROM players WHERE owner=?),0)=?").bind(owner,id,base,action,canonical,owner,base).run();
+ const existing=await getJob(db,owner,id);
+ requireTrue(existing,"Revision already has a different queued decision; read it before requesting another");
+ return {status:existing.status,job_id:id,base_revision:base,card,notice:"Queued, not simulated. The hosted engine must commit the next revision."};
+}
+function validateCard(card,next){
+ requireTrue(obj(card)&&int(card.revision,1,1000)&&card.revision===next&&validText(card.name)&&int(card.year,1800,5000)&&int(card.age,0,200)&&["playing","ended","legacy","favor"].includes(card.stage),"Invalid signed life card");
+}
+async function commitTrusted(db,owner,result){
+ requireTrue(keys(result,["job_id","base_revision","checkpoint","card"])&&ID.test(result.job_id)&&int(result.base_revision,0,999)&&validText(result.checkpoint,MAX_CHECKPOINT),"Malformed signed result");
+ const id=result.job_id,base=result.base_revision,next=base+1;validateCard(result.card,next);
+ const j=await getJob(db,owner,id);requireTrue(j&&j.base_revision===base,"Unknown job or wrong owner");
+ const digest=await hash(result.checkpoint);
+ if(j.status==="completed"){requireTrue(j.result_sha256===digest,"Conflicting signed replay");return {status:"completed",job_id:id,revision:next,checkpoint_sha256:digest};}
+ const old=await getState(db,owner);requireTrue((old?.revision??0)===base,"Stale engine result");
+ const prev=cardOf(old);
+ if(j.action==="play_one_year")requireTrue(result.card.year===prev.year+1,"Year did not advance exactly once");
+ else if(["choose_legacy","answer_family_offer","continue_as_heir"].includes(j.action))requireTrue(result.card.year===prev.year,"Non-year action changed game year");
+ const cardJson=JSON.stringify(result.card);
+ const q1=db.prepare("INSERT INTO players(owner,revision,card_json,checkpoint,checkpoint_sha256,last_job) SELECT ?,?,?,?,?,? WHERE COALESCE((SELECT revision FROM players WHERE owner=?),0)=? AND EXISTS(SELECT 1 FROM jobs WHERE owner=? AND job_id=? AND status='pending') ON CONFLICT(owner) DO UPDATE SET revision=excluded.revision,card_json=excluded.card_json,checkpoint=excluded.checkpoint,checkpoint_sha256=excluded.checkpoint_sha256,last_job=excluded.last_job WHERE players.revision=?").bind(owner,next,cardJson,result.checkpoint,digest,id,owner,base,owner,id,base);
+ const q2=db.prepare("UPDATE jobs SET status='completed',result_sha256=? WHERE owner=? AND job_id=? AND status='pending' AND EXISTS(SELECT 1 FROM players WHERE owner=? AND revision=? AND last_job=? AND checkpoint_sha256=?)").bind(digest,owner,id,owner,next,id,digest);
+ const results=await db.batch([q1,q2]);
+ const finished=await getJob(db,owner,id);
+ requireTrue(finished?.status==="completed"&&finished.result_sha256===digest,"Atomic commit did not succeed");
+ return {status:"completed",job_id:id,revision:next,checkpoint_sha256:digest,card:result.card};
+}
+async function enqueueAndRun(db,owner,action,a){
+ const queued=await enqueue(db,owner,action,a);
+ if(queued.status!=="pending")return queued;
+ return runQueued(db,owner,queued.job_id,queued);
+}
+async function runQueued(db,owner,id,queued){
+ try{
+  const j=await getJob(db,owner,id),state=await getState(db,owner);
+  if(j?.status==="completed")return {status:"completed",job_id:id,card:cardOf(state),revision:state.revision,checkpoint_sha256:state.checkpoint_sha256};
+  requireTrue(j&&j.status==="pending"&&(state?.revision??0)===j.base_revision,"No current pending job");
+  const input={job_id:id,action:j.action,args:JSON.parse(j.args_json),base_revision:j.base_revision,checkpoint:state?.checkpoint??null,checkpoint_sha256:state?.checkpoint_sha256??null};
+  const output=await executeNative(input);
+  requireTrue(output.job_id===id&&output.base_revision===j.base_revision,"Hosted engine identity mismatch");
+  return await commitTrusted(db,owner,output);
+ }catch(e){
+  const j=await getJob(db,owner,id),state=await getState(db,owner);
+  if(j?.status==="completed"&&state?.revision===j.base_revision+1&&state.last_job===id)return {status:"completed",job_id:id,revision:state.revision,checkpoint_sha256:state.checkpoint_sha256,card:cardOf(state)};
+  console.warn("Hosted engine could not commit a queued decision",e instanceof Error?e.name:"Error");
+  return {...queued,status:"pending",notice:"The hosted engine did not finish. Your decision remains queued. Use retry_pending to retry that exact decision; do not assume time advanced."};
+ }
+}
+async function callTool(db,owner,name,a){
+ requireTrue(obj(a),"Arguments must be an object");
+ if(name==="recap_life"){
+  requireTrue(keys(a,[]),"Unexpected arguments");const state=await getState(db,owner);const card=cardOf(state);
+  if(!state)return {stage:"start",recap:"No fictional life has been started.",pending:publicJob(await pending(db,owner))};
+  return {stage:card.stage,revision:card.revision,year:card.year,name:card.name,age:card.age,options:(card.legacy||card.favor||card).choices,heirs:card.heirs,legacy:card.legacy,offer:card.favor,reason:card.favor?.reason??null,paused:card.paused,can_start_new:card.can_start_new,recap:card.story,pending:publicJob(await pending(db,owner))};
+ }
+ if(name==="read_life_history"){
+  requireTrue(keys(a,["year","person"],[])&&(a.year===undefined||int(a.year,0,9999))&&(a.person===undefined||(typeof a.person==="string"&&a.person.length<=80)),"Invalid history filter");
+  const state=await getState(db,owner);if(!state)return {stage:"start",time_resolution:"year",events:[]};
+  const cp=JSON.parse(state.checkpoint),active=JSON.parse(cp.active),world=active.world,log=world.event_log;
+  const base=Math.max(0,log.length-256),events=[],person=(a.person??"").trim().toLocaleLowerCase("en");
+  for(let i=log.length-1;i>=base&&events.length<6;i--){
+   const e=log[i];if(a.year!==undefined&&a.year!==e.year)continue;
+   if(person&&!e.description.toLocaleLowerCase("en").includes(person)&&!e.involved.some(id=>world.characters[id]?.name.toLocaleLowerCase("en").includes(person)))continue;
+   const cause=Number.isSafeInteger(e.cause_id)&&e.cause_id>=0&&e.cause_id<i?log[e.cause_id]:null;
+   events.push({event_index:i,year:e.year,title:e.title,description:e.description,origin:e.origin,cause:cause?{event_index:e.cause_id,year:cause.year,title:cause.title}:null});
+  }
+  return {time_resolution:"year",year:world.current_year,revision:state.revision,events,searched_recent_events:log.length-base};
+ }
+ if(name==="show_life_card"){requireTrue(keys(a,[]),"Unexpected arguments");return readCard(db,owner);}
+ if(actionNames.has(name))return enqueueAndRun(db,owner,name,a);
+ if(name==="poll_turn"){requireTrue(keys(a,["job_id"])&&ID.test(a.job_id),"Invalid job ID");const j=await getJob(db,owner,a.job_id);requireTrue(j,"Job not found");return {job:publicJob(j),card:cardOf(await getState(db,owner))};}
+ if(name==="retry_pending"){requireTrue(keys(a,["job_id"])&&ID.test(a.job_id),"Invalid job ID");const j=await getJob(db,owner,a.job_id);requireTrue(j?.status==="pending","No pending job for this player");return runQueued(db,owner,j.job_id,{status:"pending",job_id:j.job_id,base_revision:j.base_revision,card:cardOf(await getState(db,owner))});}
+ throw new Error("Unknown tool");
+}
+async function boundedJSON(request){
+ const reader=request.body?.getReader();requireTrue(reader,"Body required");let chunks=[],n=0;
+ for(;;){const x=await reader.read();if(x.done)break;n+=x.value.byteLength;if(n>MAX_REQUEST){await reader.cancel();throw new Error("Request too large");}chunks.push(x.value);}
+ const bytes=new Uint8Array(n);let p=0;for(const x of chunks){bytes.set(x,p);p+=x.length;}
+ return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+}
+export {callTool,tools};
+export default {async fetch(request,env){
+ const u=new URL(request.url);
+ if(u.pathname==="/"&&request.method==="GET")return new Response(page,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"}});
+ if(u.pathname==="/game.js"&&request.method==="GET")return new Response(script,{headers:{"Content-Type":"text/javascript; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+ if(u.pathname==="/play"&&request.method==="POST"){
+  const owner=request.headers.get("oai-authenticated-user-id");
+  if(!validText(owner,256)||owner.startsWith("fixture:"))return json({ok:false,error:"Authentication required"},401);
+  if(request.headers.get("origin")!==u.origin||!request.headers.get("content-type")?.startsWith("application/json"))return json({ok:false,error:"Same-origin JSON request required"},403);
+  try{const body=await boundedJSON(request);requireTrue(keys(body,["name","args"])&&validText(body.name),"Invalid request");return json({ok:true,result:await callTool(env.DB,owner,body.name,body.args)});}
+  catch(e){return json({ok:false,error:e instanceof Error?e.message:"Request refused"},400);}
+ }
+ if(u.pathname!=="/mcp"||request.method!=="POST")return new Response("Not found",{status:404});
+ let body;try{const reader=request.body?.getReader();requireTrue(reader,"Body required");let chunks=[],n=0;for(;;){const x=await reader.read();if(x.done)break;n+=x.value.byteLength;if(n>MAX_REQUEST){await reader.cancel();return json({error:"Request too large"},413);}chunks.push(x.value);}const bytes=new Uint8Array(n);let p=0;for(const x of chunks){bytes.set(x,p);p+=x.length;}body=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));requireTrue(obj(body)&&body.jsonrpc==="2.0","Invalid JSON RPC");}catch{return json({jsonrpc:"2.0",id:null,error:{code:-32700,message:"Invalid request"}},400);}
+ const {id,method,params}=body;
+ if(method==="server/discover")return json({jsonrpc:"2.0",id,result:{supportedVersions:["2026-07-28"],capabilities:{tools:{}}}});
+ if(method==="tools/list")return json({jsonrpc:"2.0",id,result:{tools}});
+ if(method!=="tools/call")return json({jsonrpc:"2.0",id,error:{code:-32601,message:"Unknown method"}});
+ const owner=request.headers.get("oai-authenticated-user-id");if(!validText(owner,256)||owner.startsWith("fixture:"))return json({jsonrpc:"2.0",id,error:{code:-32001,message:"Authentication required"}},401);
+ try{requireTrue(obj(params)&&validText(params.name),"Invalid tool request");const r=await callTool(env.DB,owner,params.name,params.arguments??{});return json({jsonrpc:"2.0",id,result:{content:[{type:"text",text:JSON.stringify(r)}],structuredContent:r,isError:false}});}
+ catch(e){return json({jsonrpc:"2.0",id,result:{content:[{type:"text",text: e instanceof Error ? e.message : "Bridge refused request"}],isError:true}});}
+}};

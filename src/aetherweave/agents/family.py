@@ -50,6 +50,7 @@ from aetherweave.models import (
 from aetherweave.models.health import HealthState
 from aetherweave.procedural import backstory, random_name, random_surname
 from aetherweave.simulation.rules import mortality_probability, resolve_cause
+from aetherweave.utils.rng import stable_hash32
 
 # Cap one-liner backstory length so a runaway grammar expansion can't
 # blow Character.goals[0] into a wall of text the UI has to truncate.
@@ -188,7 +189,7 @@ class FamilyAgent(AgentBase):
                 summary="married",
             )
         prot.values_alignment["marriage_year"] = float(year)
-        prot.values_alignment["partner_id_hash"] = float(abs(hash(partner_id)) % 100000)
+        prot.values_alignment["partner_id_hash"] = float(stable_hash32(partner_id) % 100000)
 
         partner = world.characters.get(partner_id)
         partner_name = partner.name if partner is not None else "their partner"
