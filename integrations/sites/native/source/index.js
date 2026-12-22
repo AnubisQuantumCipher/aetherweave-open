@@ -1,5 +1,6 @@
+import {dashboard} from "./dashboard.mjs";
 import {page,script} from "./web.mjs";
-import {executeNative} from "./native-engine.mjs";
+import {executeNative,inspectNative} from "./native-engine.mjs";
 /* AetherWeave native hosted engine. Only authenticated, explicit player decisions can commit. */
 const MAX_REQUEST = 1_500_000;
 const MAX_CHECKPOINT = 1_100_000;
@@ -23,7 +24,19 @@ const tools = [
 tools.push({name:"retry_pending",description:"Retry only the current pending job after an explicit player request. Cannot create an additional action.",inputSchema:schema({job_id:job},["job_id"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}});
 tools.push({name:"recap_life",description:"Read the committed fictional life and available choices, without advancing time.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
  {name:"read_life_history",description:"Read up to six recorded fictional events from the latest committed year history; does not advance the game. No recorded event is not evidence one occurred.",inputSchema:schema({year:{type:"integer",minimum:0,maximum:9999},person:{type:"string",maxLength:80}}),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}});
-const actionNames = new Set(tools.slice(1,8).map(x=>x.name));
+tools.push(
+ {name:"relationship_contacts",description:"List known fictional contacts; no state change.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
+ {name:"relationship_scene",description:"Read a fictional contact's grounded reply, recorded shared events, personality, beliefs and currently available choices; never invent events or advance time.",inputSchema:schema({target_id:text,topic:{type:"string",maxLength:200}},["target_id"]),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
+ {name:"relationship_interact",description:"Commit exactly one explicitly selected offered relationship action with current revision and evidence ID. This changes fictional relationship state but does not advance a year.",inputSchema:schema({revision:rev,target_id:text,action:text,evidence:{type:["integer","null"],minimum:0,maximum:20000}},["revision","target_id","action","evidence"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}}
+);
+tools.push(
+ {name:"family_tree",description:"Read the actual bounded family tree for the current fictional world without changing it.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
+ {name:"world_updates",description:"Read recent important committed fictional events for an opt-in recap. Use the returned cursor only for the same seed and life; no time advances.",inputSchema:schema({after:{type:"integer",minimum:-1,maximum:20000}},[]),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}}
+);
+const uiURI="ui://aetherweave/turn.html";
+for (const tool of tools)if(["show_life_card","family_tree","relationship_contacts","relationship_scene"].includes(tool.name))
+ tool._meta={ui:{resourceUri:uiURI},"openai/ui":{entrypoints:tool.name==="show_life_card"?[{type:"global"},{type:"thread"}]:[]}};
+const actionNames = new Set([...tools.slice(1,8).map(x=>x.name),"relationship_interact"]);
 const enc = new TextEncoder();
 const json = (x,status=200)=>Response.json(x,{status,headers:{"Cache-Control":"no-store"}});
 const hash = async x=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(x)))).map(b=>b.toString(16).padStart(2,"0")).join("");
@@ -41,6 +54,10 @@ async function readCard(db,owner){const s=await getState(db,owner),j=await pendi
 function validateAction(action,a,card){
  requireTrue(actionNames.has(action),"Unsupported action");
  if(action==="start_life"){requireTrue(keys(a,["seed"])&&int(a.seed,0,999999),"Invalid seed");return;}
+ if(action==="relationship_interact"){
+  requireTrue(keys(a,["revision","target_id","action","evidence"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&validText(a.target_id)&&validText(a.action)&&(a.evidence===null||int(a.evidence,0,20000)),"Invalid or stale relationship choice");
+  return;
+ }
  const optional=action==="new_life"?["revision","seed"]:action==="resume_life"?["revision","slot"]:action==="continue_as_heir"?["revision","heir_id"]:["revision","choice_id"];
  requireTrue(keys(a,optional,action==="new_life"?["revision"]:optional)&&int(a.revision,1,999)&&a.revision===card.revision,"Stale or invalid revision; read the life card");
  if(action==="new_life"){requireTrue(a.seed===undefined||int(a.seed,0,999999),"Invalid seed");}
@@ -75,7 +92,7 @@ async function commitTrusted(db,owner,result){
  const old=await getState(db,owner);requireTrue((old?.revision??0)===base,"Stale engine result");
  const prev=cardOf(old);
  if(j.action==="play_one_year")requireTrue(result.card.year===prev.year+1,"Year did not advance exactly once");
- else if(["choose_legacy","answer_family_offer","continue_as_heir"].includes(j.action))requireTrue(result.card.year===prev.year,"Non-year action changed game year");
+ else if(["choose_legacy","answer_family_offer","continue_as_heir","relationship_interact"].includes(j.action))requireTrue(result.card.year===prev.year,"Non-year action changed game year");
  const cardJson=JSON.stringify(result.card);
  const q1=db.prepare("INSERT INTO players(owner,revision,card_json,checkpoint,checkpoint_sha256,last_job) SELECT ?,?,?,?,?,? WHERE COALESCE((SELECT revision FROM players WHERE owner=?),0)=? AND EXISTS(SELECT 1 FROM jobs WHERE owner=? AND job_id=? AND status='pending') ON CONFLICT(owner) DO UPDATE SET revision=excluded.revision,card_json=excluded.card_json,checkpoint=excluded.checkpoint,checkpoint_sha256=excluded.checkpoint_sha256,last_job=excluded.last_job WHERE players.revision=?").bind(owner,next,cardJson,result.checkpoint,digest,id,owner,base,owner,id,base);
  const q2=db.prepare("UPDATE jobs SET status='completed',result_sha256=? WHERE owner=? AND job_id=? AND status='pending' AND EXISTS(SELECT 1 FROM players WHERE owner=? AND revision=? AND last_job=? AND checkpoint_sha256=?)").bind(digest,owner,id,owner,next,id,digest);
@@ -125,6 +142,23 @@ async function callTool(db,owner,name,a){
   }
   return {time_resolution:"year",year:world.current_year,revision:state.revision,events,searched_recent_events:log.length-base};
  }
+ if(name==="family_tree"||name==="world_updates"){
+  requireTrue(name==="family_tree"?keys(a,[]):keys(a,["after"],[])&&(a.after===undefined||int(a.after,-1,20000)),"Invalid read arguments");
+  const state=await getState(db,owner);return inspectNative(state?.checkpoint??null,null,"",name==="family_tree"?"family":"updates",a.after??-1);
+ }
+ if(name==="relationship_contacts"){
+  requireTrue(keys(a,[]),"Unexpected arguments");const state=await getState(db,owner);return inspectNative(state?.checkpoint??null);
+ }
+ if(name==="relationship_scene"){
+  requireTrue(keys(a,["target_id","topic"],["target_id"])&&validText(a.target_id)&&(a.topic===undefined||(typeof a.topic==="string"&&a.topic.length<=200)),"Invalid relationship query");
+  const state=await getState(db,owner);return inspectNative(state?.checkpoint??null,a.target_id,a.topic??"");
+ }
+ if(name==="relationship_interact"){
+  const state=await getState(db,owner);const card=cardOf(state);validateAction(name,a,card);
+  const scene=await inspectNative(state?.checkpoint??null,a.target_id);
+  requireTrue(scene.revision===a.revision&&scene.choices.some(c=>c.id===a.action&&c.evidence===a.evidence),"Relationship choice not offered");
+  return enqueueAndRun(db,owner,name,a);
+ }
  if(name==="show_life_card"){requireTrue(keys(a,[]),"Unexpected arguments");return readCard(db,owner);}
  if(actionNames.has(name))return enqueueAndRun(db,owner,name,a);
  if(name==="poll_turn"){requireTrue(keys(a,["job_id"])&&ID.test(a.job_id),"Invalid job ID");const j=await getJob(db,owner,a.job_id);requireTrue(j,"Job not found");return {job:publicJob(j),card:cardOf(await getState(db,owner))};}
@@ -152,8 +186,13 @@ export default {async fetch(request,env){
  if(u.pathname!=="/mcp"||request.method!=="POST")return new Response("Not found",{status:404});
  let body;try{const reader=request.body?.getReader();requireTrue(reader,"Body required");let chunks=[],n=0;for(;;){const x=await reader.read();if(x.done)break;n+=x.value.byteLength;if(n>MAX_REQUEST){await reader.cancel();return json({error:"Request too large"},413);}chunks.push(x.value);}const bytes=new Uint8Array(n);let p=0;for(const x of chunks){bytes.set(x,p);p+=x.length;}body=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));requireTrue(obj(body)&&body.jsonrpc==="2.0","Invalid JSON RPC");}catch{return json({jsonrpc:"2.0",id:null,error:{code:-32700,message:"Invalid request"}},400);}
  const {id,method,params}=body;
- if(method==="server/discover")return json({jsonrpc:"2.0",id,result:{supportedVersions:["2026-07-28"],capabilities:{tools:{}}}});
+ if(method==="server/discover")return json({jsonrpc:"2.0",id,result:{supportedVersions:["2026-07-28"],capabilities:{tools:{},resources:{}}}});
  if(method==="tools/list")return json({jsonrpc:"2.0",id,result:{tools}});
+ if(method==="resources/list")return json({jsonrpc:"2.0",id,result:{resources:[{uri:uiURI,name:"AetherWeave life dashboard",mimeType:"text/html;profile=mcp-app"}]}});
+ if(method==="resources/read"){
+  if(params?.uri!==uiURI)return json({jsonrpc:"2.0",id,error:{code:-32602,message:"Unknown resource"}});
+  return json({jsonrpc:"2.0",id,result:{contents:[{uri:uiURI,mimeType:"text/html;profile=mcp-app",text:dashboard,_meta:{ui:{csp:{connectDomains:[],resourceDomains:[]}}}}]}});
+ }
  if(method!=="tools/call")return json({jsonrpc:"2.0",id,error:{code:-32601,message:"Unknown method"}});
  const owner=request.headers.get("oai-authenticated-user-id");if(!validText(owner,256)||owner.startsWith("fixture:"))return json({jsonrpc:"2.0",id,error:{code:-32001,message:"Authentication required"}},401);
  try{requireTrue(obj(params)&&validText(params.name),"Invalid tool request");const r=await callTool(env.DB,owner,params.name,params.arguments??{});return json({jsonrpc:"2.0",id,result:{content:[{type:"text",text:JSON.stringify(r)}],structuredContent:r,isError:false}});}

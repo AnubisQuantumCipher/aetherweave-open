@@ -455,6 +455,13 @@ class Director:
             # a salary (invariant 11).
             if prot.finances is not None:
                 prot.finances.annual_income = 0.0
+        from aetherweave.simulation.living_relationships import settle_promises
+        settled = settle_promises(ws)
+        if settled:
+            result.events.extend(settled)
+            result.narrative += " " + " ".join(e.description for e in settled)
+            for event in settled:
+                self.event_stream.publish(event)
         return result
 
 

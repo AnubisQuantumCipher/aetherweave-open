@@ -2,7 +2,7 @@ import json,hashlib,sys
 from pydantic import validate_call
 from continuity import Session, Paused
 import headless_api as api
-ACTIONS={'start_life','play_one_year','new_life','resume_life','continue_as_heir','choose_legacy','answer_family_offer'}
+ACTIONS={'start_life','play_one_year','new_life','resume_life','continue_as_heir','choose_legacy','answer_family_offer','relationship_interact'}
 def apply(job):
     if type(job) is not dict or set(job)!={'job_id','action','args','base_revision','checkpoint','checkpoint_sha256'} or type(job['args']) is not dict or job['action'] not in ACTIONS or type(job['base_revision']) is not int or not 0 <= job['base_revision'] <= 999: raise ValueError('invalid job')
     old=None; cp=job['checkpoint']
@@ -22,10 +22,25 @@ def apply(job):
         before=api.show_life_card(); fn=validate_call(getattr(api,job['action']),config={'strict':True}); card=fn(**job['args'])
         if card['revision']!=job['base_revision']+1: raise ValueError('revision mismatch')
         if job['action']=='play_one_year' and card['year']!=before['year']+1: raise ValueError('year mismatch')
+        if job['action']=='relationship_interact' and card['year']!=before['year']: raise ValueError('relationship action advanced time')
         current=api.current.get(); a,p=current.payloads()
         if not current.paused:p=old['paused'] if old else None
         return {'card':card,'checkpoint':json.dumps({'active':a,'paused':p},ensure_ascii=False,separators=(',',':'))}
     finally: api.current.reset(token)
+def inspect(checkpoint, target=None, topic="", operation="contacts", after=-1):
+    if checkpoint is None:
+        return ({"revision":0,"nodes":[],"edges":[]} if operation=="family" else {"revision":0,"cursor":-1,"events":[],"has_more":False} if operation=="updates" else {"revision":0,"contacts":[]} if target is None else {"error":"Start a life first"})
+    old=json.loads(checkpoint)
+    state=Session.model_validate_json(old["active"])
+    if old["paused"] is not None:
+        state.paused=Paused.model_validate_json(old["paused"]).lives
+    token=api.current.set(state)
+    try:
+        if operation=="family": return api.family_tree()
+        if operation=="updates": return api.world_updates(after)
+        return api.relationship_contacts() if target is None else api.relationship_scene(target,topic)
+    finally:
+        api.current.reset(token)
 def cases():
     cp=None;rev=0;last=None;results=[]
     for i in range(16):

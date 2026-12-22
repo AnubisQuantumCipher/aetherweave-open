@@ -4,7 +4,7 @@ from pathlib import Path
 from mcp import ClientSession,StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-ACTIONS={"start_life","play_one_year","new_life","resume_life","continue_as_heir","choose_legacy","answer_family_offer"}
+ACTIONS={"start_life","play_one_year","new_life","resume_life","continue_as_heir","choose_legacy","answer_family_offer","relationship_interact"}
 def require(ok,msg):
     if not ok: raise ValueError(msg)
 def read_checkpoint(db):
@@ -45,6 +45,8 @@ async def run(root,job):
                 require(card["revision"]==job["base_revision"]+1,"Engine did not advance exactly one revision")
                 if job["action"]=="play_one_year":
                     require(card["year"]==before.structuredContent["year"]+1,"Engine did not advance exactly one year")
+                if job["action"]=="relationship_interact":
+                    require(card["year"]==before.structuredContent["year"],"Relationship action advanced year")
                 state=read_checkpoint(db)
                 return {"job_id":job["job_id"],"base_revision":job["base_revision"],"checkpoint":state,"card":card}
 if __name__=="__main__":

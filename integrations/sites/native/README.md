@@ -19,3 +19,11 @@ The game engine is the source of truth. No action is executed without an explici
 
 ### Dependencies and licenses
 The build downloads upstream Pyodide 0.27.7 (MPL-2.0, with bundled CPython and third-party components under their respective licenses), official wheel artifacts, and Miniflare test dependencies using the pinned npm lock. The build script modifies loader behavior locally to use static Worker modules; no upstream binaries or patched loader source are checked into this repository. Retain upstream license notices and comply with their terms if redistributing a built runtime. See [Pyodide repository and license](https://github.com/pyodide/pyodide/tree/0.27.7) and [CPython license](https://docs.python.org/3/license.html). AetherWeave's own source remains MIT.
+
+## Living Relationships
+
+Use Relationships in the browser or `relationship_contacts`, `relationship_scene`, and `relationship_interact` in ChatGPT. Read a contact’s available decisions, then explicitly authorize one using the exact current revision and evidence ID. A conversation read never changes the save. A committed relationship decision does not advance time.
+
+## Dot-native play and opt-in recaps
+
+The plugin exposes a standard MCP Apps dashboard with optional ChatGPT sidebar/thread entrypoints. It uses the same tools as the conversation and browser. Availability depends on the ChatGPT client and account. Ask your Dot to show your family tree or read a contact’s scene. Ask for a periodic recap only if desired: read `world_updates` and remember the last confirmed cursor for the same seed and protagonist; do not advance time or duplicate notices. Hosted MCP Events webhook delivery is not advertised until callback verification and connection-time address validation can be safely qualified on this host.

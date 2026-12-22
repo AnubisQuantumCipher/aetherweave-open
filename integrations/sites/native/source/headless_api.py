@@ -6,6 +6,7 @@ from pydantic import Field
 from aetherweave.models import ActionIntent, WorldState
 from aetherweave.simulation.actions import CUSTOM_SENTINEL, derive_options
 from aetherweave.simulation.engine import create_initial_world, default_director
+from aetherweave.simulation import living_relationships as relationships
 from continuity import MAX_PAUSED, Life, Session, SessionStore, advance_favor, offer_card, resolve_favor, schedule_favor
 from legacy import eligible_heirs, open_legacy, resolve_legacy
 Revision = Annotated[int, Field(strict=True, ge=1, le=1000)]
@@ -159,3 +160,50 @@ def answer_family_offer(revision: Revision, choice_id: str) -> dict[str, Any]:
         state.story = resolve_favor(staged, state.favor, choice_id)
         state.world, state.revision, state.favor = staged, state.revision + 1, None
         return _card(state)
+
+def relationship_contacts() -> dict[str, Any]:
+    """List fictional contacts without changing the current life."""
+    with _session() as state:
+        if state.world is None:
+            return {"revision": 0, "contacts": []}
+        return {"revision": state.revision, "contacts": relationships.contacts(state.world)}
+
+
+def relationship_scene(target_id: str, topic: str = "") -> dict[str, Any]:
+    """Read an evidence-grounded fictional conversation, no time or save change."""
+    with _session() as state:
+        if state.world is None:
+            raise ValueError("Start a fictional life first.")
+        result = relationships.scene(state.world, target_id, topic)
+        result["revision"] = state.revision
+        if state.legacy is not None or (state.favor is not None and state.favor.offered):
+            result["choices"] = []
+        return result
+
+
+def relationship_interact(revision: Revision, target_id: str, action: str,
+                            evidence: int | None = None) -> dict[str, Any]:
+    """Only on explicit player choice, commit one offered relationship action. No year advances."""
+    with _session(write=True) as state:
+        world = _current(state, revision)
+        if state.legacy is not None or (state.favor is not None and state.favor.offered):
+            raise ValueError("Resolve the pending family decision first.")
+        staged = world.model_copy(deep=True)
+        event = relationships.interact(staged, target_id, action, evidence)
+        state.world, state.revision, state.story = staged, state.revision + 1, event.description
+        return _card(state)
+
+def family_tree() -> dict[str, Any]:
+    """Read the fictional recorded family tree without advancing the life."""
+    with _session() as state:
+        if state.world is None:
+            return {"revision":0,"nodes":[],"edges":[]}
+        return {"revision":state.revision,**relationships.family_snapshot(state.world)}
+
+
+def world_updates(after: int = -1) -> dict[str, Any]:
+    """Read meaningful committed events for an opt-in recap; never advances game time."""
+    with _session() as state:
+        if state.world is None:
+            return {"revision":0,"cursor":-1,"events":[],"has_more":False}
+        return {"revision":state.revision,**relationships.world_updates(state.world,after)}

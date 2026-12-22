@@ -26,6 +26,7 @@ worker=output/'worker'
 assets=worker/'assets';assets.mkdir(parents=True)
 registry=(src/'registry.mjs').read_text()
 for f in ('index.js','web.mjs','native-engine.mjs','registry.mjs'):shutil.copyfile(src/f,worker/f)
+(worker/'dashboard.mjs').write_text('export const dashboard='+json.dumps((repo/'integrations/chatgpt/turn.html').read_text(),ensure_ascii=False)+';\n')
 modules={sha(raw['pyodide.asm.wasm']):raw['pyodide.asm.wasm']}
 for n in raw:
     if n.endswith('.whl'):

@@ -20,3 +20,15 @@ export async function executeNative(job){
   const p=JSON.parse(out); return {job_id:job.job_id,base_revision:job.base_revision,card:p.card,checkpoint:p.checkpoint};
  }finally{py.globals.delete('_aether_job_json');}
 }
+
+export async function inspectNative(checkpoint,target=null,topic="",operation="contacts",after=-1) {
+ const encoded=JSON.stringify([checkpoint,target,topic,operation,after]);
+ if(new TextEncoder().encode(encoded).length>1500000)throw new Error("Native read input exceeds the boundary");
+ boot??=init();const py=await boot;
+ py.globals.set("_aether_social_json",encoded);
+ try {
+  const out=py.runPython("json.dumps(engine_case.inspect(*json.loads(_aether_social_json)),ensure_ascii=False,separators=(',',':'))");
+  if(new TextEncoder().encode(out).length>200000)throw new Error("Native read output limit");
+  const value=JSON.parse(out);if(value.error)throw new Error(value.error);return value;
+ } finally {py.globals.delete("_aether_social_json");}
+}

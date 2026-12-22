@@ -1,0 +1,349 @@
+"""Evidence-grounded fictional conversations and consequential commitments.
+
+The existing WorldState event log and directed graph remain authoritative.
+No LLM output, text prompt, or inferred memory can change game state.
+"""
+from __future__ import annotations
+
+import math
+import re
+from typing import Any
+
+from aetherweave.models import Event, WorldState, Memory
+from aetherweave.models.family import FamilyTree
+
+ORIGIN = "rule:living_relationships"
+MAX_EVENTS = 20_000
+MAX_CONTACTS = 12
+MAX_MEMORIES = 6
+MAX_PENDING = 8
+ACTIONS = ("appreciate", "apologize", "make_promise", "keep_promise", "break_promise", "gift_support")
+RESOLVED = {"kept", "broken", "missed", "cancelled"}
+LABELS = {
+    "appreciate": "Tell them you appreciate them",
+    "apologize": "Apologize for a recorded hurt",
+    "make_promise": "Promise to spend meaningful time together next year",
+    "keep_promise": "Keep your promise by spending meaningful time together",
+    "break_promise": "Tell them you cannot keep your promise",
+    "gift_support": "Give them $50 from your fictional savings",
+}
+
+
+def _ledger(world: WorldState) -> list[Event]:
+    if len(world.event_log) > MAX_EVENTS:
+        raise ValueError("Relationship evidence limit reached; no relationship change applied.")
+    return world.event_log
+
+
+def _live(world: WorldState, pid: str) -> bool:
+    person = world.characters.get(pid)
+    return person is not None and person.birth_year <= world.current_year and person.death_year is None
+
+
+def _known(world: WorldState, target: str) -> bool:
+    actor = world.protagonist_id
+    return target != actor and target in world.characters and bool(
+        world.graph.get(actor, target) or world.graph.get(target, actor)
+    )
+
+
+def _kind(event: Event) -> str | None:
+    if event.origin != ORIGIN or not event.tags or event.tags[0] != "living_relationship":
+        return None
+    return event.tags[1] if len(event.tags) > 1 else None
+
+
+def _pending(world: WorldState, *, settlement: bool = False) -> dict[int, Event]:
+    pending: dict[int, Event] = {}
+    # New relationship records cannot be created beyond MAX_EVENTS; old worlds
+    # without active commitments can still progress beyond the social query cap.
+    events = world.event_log[:MAX_EVENTS] if settlement else _ledger(world)
+    for i, e in enumerate(events):
+        kind = _kind(e)
+        if kind == "promise":
+            pending[i] = e
+        elif kind in RESOLVED and e.cause_id is not None:
+            pending.pop(e.cause_id, None)
+    return pending
+
+
+def contacts(world: WorldState) -> list[dict[str, Any]]:
+    actor = world.protagonist_id
+    ids = {b if a == actor else a for a, b in world.graph.edges if actor in (a, b)}
+    ranked = []
+    for target in sorted(ids):
+        if not _known(world, target):
+            continue
+        rel = world.graph.get(target, actor) or world.graph.get(actor, target)
+        assert rel is not None
+        ranked.append((-rel.salience, target))
+    return [
+        {"id": i, "name": world.characters[i].name, "alive": _live(world, i)}
+        for _, i in sorted(ranked)[:MAX_CONTACTS]
+    ]
+
+
+def _tokens(text: str) -> set[str]:
+    return set(re.findall(r"[\w'-]{2,32}", text.lower())[:32])
+
+
+def _memories(world: WorldState, target: str, topic: str) -> list[dict[str, Any]]:
+    actor = world.protagonist_id
+    wanted = _tokens(topic)
+    parent_ids = FamilyTree.from_graph(world.graph, character_ids=world.characters).parents.get(actor, set())
+    ranked = []
+    for i, event in enumerate(_ledger(world)):
+        if event.year > world.current_year or target not in event.involved:
+            continue
+        direct = actor in event.involved
+        inherited = not direct and bool(parent_ids.intersection(event.involved))
+        if not direct and not inherited:
+            continue
+        # Only participation is supported; no private thoughts or invented witnessing.
+        # Ancestor memories are explicitly labelled rather than credited to the heir.
+        tags = set(event.tags)
+        importance = 12 if _kind(event) in {"promise", *RESOLVED, "apologize"} else (
+            8 if tags & {"death", "loss", "inheritance", "marriage", "birth", "betrayal"} else 2
+        )
+        recency = max(0, 12 - max(0, world.current_year - event.year))
+        relevance = 4 * len(wanted & _tokens(event.title + " " + event.description))
+        ranked.append((-(importance + recency + relevance), -i, i, event, direct))
+    return [
+        {"event_index": i, "year": e.year, "title": e.title, "description": e.description[:500],
+         "scope": "shared_event" if direct else "parent_generation_event",
+         "kind": _kind(e), "cause_id": e.cause_id}
+        for _, _, i, e, direct in sorted(ranked, key=lambda r: (r[0], r[1]))[:MAX_MEMORIES]
+    ]
+
+
+def _open_for(world: WorldState, target: str, pending: dict[int, Event]) -> list[tuple[int, Event]]:
+    return [(i, e) for i, e in pending.items() if e.involved == [world.protagonist_id, target]]
+
+
+def _hurt(world: WorldState, target: str) -> int | None:
+    actor = world.protagonist_id
+    apologized = {e.cause_id for e in _ledger(world) if _kind(e) == "apologize"}
+    for i in range(len(world.event_log) - 1, -1, -1):
+        e = world.event_log[i]
+        if i not in apologized and e.involved == [actor, target] and _kind(e) in {"broken", "missed"}:
+            return i
+    return None
+
+
+def _spent(world: WorldState, target: str) -> bool:
+    return any(
+        e.year == world.current_year and e.involved == [world.protagonist_id, target]
+        and _kind(e) in {*ACTIONS, *RESOLVED, "promise"}
+        for e in _ledger(world)
+    )
+
+
+def scene(world: WorldState, target: str, topic: str = "") -> dict[str, Any]:
+    if not _known(world, target) or type(topic) is not str or len(topic) > 200:
+        raise ValueError("Choose an existing contact and a short topic.")
+    if not _live(world, world.protagonist_id):
+        raise ValueError("This life has ended.")
+    actor = world.protagonist_id
+    npc = world.characters[target]
+    rel = world.graph.get(target, actor)
+    active = _live(world, target)
+    pending = _pending(world)
+    promises = _open_for(world, target, pending)
+    memories = _memories(world, target, topic)
+    trust = rel.trust if rel else 40.0
+    affection = rel.affection if rel else 0.0
+    if not active:
+        reply = "This person is no longer available for a conversation. The shared history remains."
+    elif trust < 30:
+        reply = "I need to see what you do, not just hear what you say."
+    elif affection < -15:
+        reply = "Things between us have been difficult. I am not ready to pretend otherwise."
+    elif npc.traits.extraversion > 0.7:
+        reply = "I'm glad we can talk. What's on your mind?"
+    else:
+        reply = "I'm listening. Tell me what matters to you."
+    topic_matches = [m for m in memories if _tokens(topic) & _tokens(m["title"] + " " + m["description"])]
+    if active and topic.strip() and topic_matches:
+        first = topic_matches[0]
+        scope = "Something from our shared past" if first["scope"] == "shared_event" else "Something involving your parent"
+        reply += f" {scope} is recorded in {first['year']}: {first['description']}"
+    elif active and topic.strip():
+        reply += " I don't have a recorded shared memory about that."
+    direct_commitments = [(i, e) for i, e in enumerate(_ledger(world))
+                          if e.involved == [actor, target] and _kind(e) in {"kept", "broken", "missed"}]
+    kept = sum(_kind(e) == "kept" for _, e in direct_commitments)
+    failed = len(direct_commitments) - kept
+    summary = (f"{kept} commitment(s) kept and {failed} broken or missed between you two."
+               if direct_commitments else "No resolved commitment between you two is recorded yet.")
+    options: list[dict[str, Any]] = []
+    if active and not _spent(world, target):
+        if promises:
+            i, e = promises[0]
+            due = int(e.impacts["due_year"])
+            if world.current_year == due:
+                options.extend({"id": k, "label": LABELS[k], "evidence": i} for k in ("keep_promise", "break_promise"))
+            elif world.current_year < due:
+                options.append({"id": "break_promise", "label": LABELS["break_promise"], "evidence": i})
+        else:
+            options.append({"id": "appreciate", "label": LABELS["appreciate"], "evidence": None})
+            hurt = _hurt(world, target)
+            if hurt is not None:
+                options.append({"id": "apologize", "label": LABELS["apologize"], "evidence": hurt})
+            player = world.protagonist()
+            balance = player.finances.liquid_savings
+            recipient = npc.finances.liquid_savings
+            if (world.current_year-player.birth_year >= 18 and 100.0 <= balance <= 1e12
+                    and math.isfinite(recipient) and abs(recipient) <= 1e12
+                    and balance-(balance-50.0)==50.0 and (recipient+50.0)-recipient==50.0):
+                options.append({"id": "gift_support", "label": LABELS["gift_support"], "evidence": None})
+            if len(pending) < MAX_PENDING and trust >= 15:
+                options.append({"id": "make_promise", "label": LABELS["make_promise"], "evidence": None})
+    return {
+        "contact_id": target, "name": npc.name, "year": world.current_year, "alive": active,
+        "reply": reply, "reply_is_simulated": True, "trust": round(trust, 2),
+        "affection": round(affection, 2), "personality": npc.traits.model_dump(),
+        "belief_about_player": dict(rel.read) if rel else {},
+        "belief_confidence": rel.read_confidence if rel else 0.0,
+        "memories": memories,
+        "reflection": {"kind": "derived", "evidence_ids": [i for i, _ in direct_commitments][-MAX_MEMORIES:],
+                       "summary": summary, "kept": kept, "broken_or_missed": failed},
+        "pending_promises": [{"event_index": i, "due_year": int(e.impacts["due_year"])}
+                             for i, e in promises],
+        "choices": options,
+        "note": "This fictional reply is a simulation. Use the recorded facts; never invent a memory or promise. Reading does not advance time.",
+    }
+
+
+def _emit(world: WorldState, actor: str, target: str, kind: str, summary: str,
+          affection: float, trust: float, cause: int | None = None,
+          due: int | None = None) -> Event:
+    if len(_ledger(world)) >= MAX_EVENTS:
+        raise ValueError("Relationship evidence capacity reached.")
+    # The NPC's attitude is authoritative and changes asymmetrically.
+    old = world.graph.get(target, actor)
+    before_aff = old.affection if old else 0.0
+    before_trust = old.trust if old else 40.0
+    rel = world.graph.update_from_event(target, actor, world.current_year, ORIGIN,
+                                        affection, trust, summary)
+    impacts = {"affection_delta": rel.affection - before_aff, "trust_delta": rel.trust - before_trust}
+    if due is not None:
+        impacts["due_year"] = float(due)
+    event = Event(year=world.current_year, category="social", title=kind.replace("_", " ").title(),
+                  description=summary, involved=[actor, target], tags=["living_relationship", kind],
+                  impacts=impacts, origin=ORIGIN, cause_id=cause)
+    index = len(world.event_log)
+    world.event_log.append(event)
+    npc = world.characters[target]
+    npc.memories.append(Memory(year=world.current_year, text=summary, valence=max(-1., min(1., trust / 8)),
+                               tags=["living_relationship", kind, f"event_index:{index}"],
+                               salience=2.0 if kind in RESOLVED else 1.0, involved=[actor, target]))
+    return event
+
+
+def interact(world: WorldState, target: str, action: str, evidence: int | None = None) -> Event:
+    view = scene(world, target)
+    if type(action) is not str or action not in ACTIONS or (evidence is not None and type(evidence) is not int):
+        raise ValueError("Invalid relationship decision.")
+    if not any(c["id"] == action and c["evidence"] == evidence for c in view["choices"]):
+        raise ValueError("Decision not available. Read the current relationship scene.")
+    actor = world.protagonist_id
+    npc = world.characters[target]
+    name = npc.name
+    # Trait-sensitive response; bounded actual delta is recorded after graph clamping.
+    warmth = 1 + npc.traits.agreeableness * 0.15
+    if action == "appreciate":
+        return _emit(world, actor, target, action, f"You expressed appreciation to {name}.", 3.0 * warmth, 1.0)
+    if action == "apologize":
+        return _emit(world, actor, target, action, f"You apologized to {name} for the recorded broken commitment.", 2.0 * warmth, 2.0, evidence)
+    if action == "gift_support":
+        if len(_ledger(world)) >= MAX_EVENTS:
+            raise ValueError("Relationship evidence capacity reached.")
+        event = _emit(world, actor, target, action, f"You gave {name} $50 from your fictional savings.", 2.0 * warmth, 3.0)
+        world.protagonist().finances.liquid_savings -= 50.0
+        npc.finances.liquid_savings += 50.0
+        event.impacts["gift_amount"] = 50.0
+        return event
+    if action == "make_promise":
+        return _emit(world, actor, target, "promise", f"You promised to spend meaningful time with {name} next year.", 1.0, 0.0, due=world.current_year + 1)
+    if action == "keep_promise":
+        return _emit(world, actor, target, "kept", f"You kept your promise and spent meaningful time with {name}.", 5.0 * warmth, 8.0, evidence)
+    return _emit(world, actor, target, "broken", f"You told {name} that you would not keep your promise.", -3.0, -6.0, evidence)
+
+
+def settle_promises(world: WorldState) -> list[Event]:
+    """After a year advances, close overdue or impossible commitments once."""
+    results = []
+    pending = _pending(world, settlement=True)
+    if not pending:
+        return results
+    if len(world.event_log) >= MAX_EVENTS:
+        raise ValueError("Relationship evidence capacity reached with an unresolved promise.")
+    if len(pending) > MAX_PENDING:
+        raise ValueError("Invalid commitment ledger.")
+    for i, e in pending.items():
+        actor, target = e.involved
+        if not _live(world, actor) or not _live(world, target):
+            # Neither loss nor an heir's different identity is a broken promise.
+            name = world.characters[target].name if target in world.characters else "the contact"
+            event = Event(year=world.current_year, category="social", title="Promise closed",
+                          description=f"The promise involving {name} is no longer possible.",
+                          involved=[actor, target], tags=["living_relationship", "cancelled"],
+                          origin=ORIGIN, cause_id=i)
+            if len(_ledger(world)) >= MAX_EVENTS:
+                raise ValueError("Relationship evidence capacity reached.")
+            world.event_log.append(event)
+            results.append(event)
+        elif world.current_year > int(e.impacts["due_year"]):
+            name = world.characters[target].name
+            results.append(_emit(world, actor, target, "missed",
+                                 f"You missed your commitment to {name}.", -4.0, -8.0, i))
+    return results
+
+
+def family_snapshot(world: WorldState) -> dict[str, Any]:
+    """Bounded, read-only family graph around the current life."""
+    actor = world.protagonist_id
+    tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
+    known = {actor}
+    frontier = [actor]
+    for _ in range(3):
+        found: set[str] = set()
+        for node in frontier:
+            found.update(tree.parents.get(node, set()))
+            found.update(tree.children.get(node, set()))
+        next_layer = sorted((found & world.characters.keys()) - known)
+        frontier = next_layer[:max(0, 48-len(known))]
+        known.update(frontier)
+        if not frontier:
+            break
+    nodes = [{"id": i, "name": world.characters[i].name,
+              "birth_year": world.characters[i].birth_year,
+              "death_year": world.characters[i].death_year,
+              "is_player": i == actor, "is_contact": _known(world, i)}
+             for i in sorted(known)]
+    edges = [{"parent": p, "child": c} for c in sorted(known)
+             for p in sorted(tree.parents.get(c, set()) & known)]
+    return {"protagonist_id": actor, "year": world.current_year, "nodes": nodes,
+            "edges": edges[:128], "bounded": len(known) >= 48 or len(edges) > 128,
+            "note": "Recorded kinship only. No invented relatives."}
+
+
+def world_updates(world: WorldState, after: int = -1) -> dict[str, Any]:
+    """A bounded feed for opt-in recap subscriptions; never advances a world."""
+    events = _ledger(world)
+    if type(after) is not int or not -1 <= after < len(events):
+        raise ValueError("Invalid event cursor; refresh the active life.")
+    selected = []
+    for i in range(after+1, len(events)):
+        e = events[i]
+        if world.protagonist_id not in e.involved:
+            continue
+        if _kind(e) is None and not (set(e.tags) & {"death", "birth", "inheritance", "marriage", "promotion"}):
+            continue
+        selected.append({"event_index": i, "year": e.year, "title": e.title,
+                         "description": e.description[:500], "kind": _kind(e), "cause_id": e.cause_id})
+        if len(selected) == 20:
+            break
+    next_cursor = selected[-1]["event_index"] if len(selected) == 20 else len(events)-1
+    return {"seed": world.seed, "protagonist_id": world.protagonist_id, "year": world.current_year,
+            "cursor": next_cursor, "events": selected, "has_more": len(selected)==20 and next_cursor<len(events)-1}

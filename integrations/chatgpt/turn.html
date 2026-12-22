@@ -8,7 +8,7 @@
 body{margin:0;padding:18px}
 main{max-width:610px;margin:auto;background:#231e21;border:1px solid #66504d;border-radius:18px;padding:20px}
 small{color:#f2bb8e;letter-spacing:.15em;text-transform:uppercase}
-h1{margin:.35em 0 .15em;font-family:Georgia,serif}p{line-height:1.55}
+h1{margin:.35em 0 .15em;font-family:Georgia,serif}p{line-height:1.55;white-space:pre-wrap}
 #buttons{display:flex;flex-wrap:wrap;gap:8px}button{font:inherit;cursor:pointer;border:1px solid #ac8270;background:#352a2c;color:#fff3e7;padding:9px 12px;border-radius:10px}button:disabled{opacity:.55;cursor:wait}button:focus-visible{outline:2px solid #f2bb8e}
 #error{color:#ffd0b5;min-height:1em;margin-bottom:0}
 </style>
@@ -20,7 +20,7 @@ h1{margin:.35em 0 .15em;font-family:Georgia,serif}p{line-height:1.55}
 </main>
 <script>
 const byId = id => document.getElementById(id);
-let seq = 0, current = null, busy = false;
+let seq = 0, current = null, panel = null, busy = false;
 const pending = new Map();
 const post = message => parent.postMessage({jsonrpc:"2.0",...message},"*");
 function rpc(method, params) {
@@ -33,9 +33,16 @@ function rpc(method, params) {
 }
 function consume(result) {
   if (result?.isError) throw Error("The simulation rejected that action. Reopen the card and try again.");
-  const state = result?.structuredContent;
+  const response = result?.structuredContent;
+  if (response?.status==="pending" || response?.pending) {
+    current=response.card??current;panel={pending:response.pending??response};draw();return true;
+  }
+  if (Array.isArray(response?.contacts)||Array.isArray(response?.nodes)||response?.contact_id) {
+    panel=response;draw();return true;
+  }
+  const state = response?.card??response;
   if (!state || !["start","playing","ended","legacy","favor"].includes(state.stage)) return false;
-  current = state; draw(); return true;
+  current = state; panel=null; draw(); return true;
 }
 window.addEventListener("message", e => {
   if (e.source !== parent || e.data?.jsonrpc !== "2.0") return;
@@ -61,8 +68,37 @@ function button(label, name, args) {
   byId("buttons").append(b);
 }
 function draw() {
-  if (!current) return;
+  if (!current && !panel) return;
   byId("buttons").replaceChildren();
+  if(panel){
+    byId("legacy").textContent="";
+    byId("when").textContent="";
+    if(panel.pending){
+      byId("title").textContent="A decision is pending";
+      byId("story").textContent="The decision has not been committed. Read the current life before trying again.";
+      if(panel.pending.job_id)button("Retry pending decision","retry_pending",{job_id:panel.pending.job_id});
+    }else if(Array.isArray(panel.contacts)){
+      byId("title").textContent="Your relationships";
+      byId("story").textContent="Speak to a character, or select them here to see their recorded memories.";
+      for(const c of panel.contacts)button(c.name+(c.alive?"":" (remember)"),"relationship_scene",{target_id:c.id});
+    }else if(Array.isArray(panel.nodes)){
+      byId("title").textContent="Your family";
+      const lookup=Object.fromEntries(panel.nodes.map(n=>[n.id,n]));
+      byId("story").textContent=panel.nodes.map(n=>n.name+" · "+n.birth_year+"–"+(n.death_year??"living")+(n.is_player?" · current life":"")).join("\n");
+      byId("legacy").textContent=panel.edges.map(e=>(lookup[e.parent]?.name??"Unknown")+" → "+(lookup[e.child]?.name??"Unknown")).join("\n");
+      for(const n of panel.nodes)if(n.is_contact)button("Talk to "+n.name,"relationship_scene",{target_id:n.id});
+    }else{
+      byId("title").textContent=panel.name;
+      byId("when").textContent="Fictional relationship · "+panel.year;
+      byId("story").textContent=panel.reply+"\n\n"+(panel.memories??[]).map(m=>m.year+": "+m.description+" ["+m.scope+"]").join("\n");
+      byId("legacy").textContent="Trust "+panel.trust+" · Affection "+panel.affection+" · "+(panel.reflection?.summary??"");
+      for(const c of panel.choices??[])button(c.label,"relationship_interact",{revision:panel.revision,target_id:panel.contact_id,action:c.id,evidence:c.evidence});
+      button("Other relationships","relationship_contacts",{});
+    }
+    button("Back to life","show_life_card",{});
+    post({method:"ui/notifications/size-changed",params:{height:document.documentElement.scrollHeight}});
+    return;
+  }
   byId("title").textContent=current.name || "One life. A world that goes on.";
   byId("when").textContent=current.name ? `${current.year} · Age ${current.age}` : "";
   byId("story").textContent=current.story || "Start as a fictional character. Every year is a choice.";
@@ -80,7 +116,7 @@ function draw() {
     byId("legacy").textContent=`${f.sibling} offers ${amount} in the simulation. In ${f.reason.year}: ${f.reason.description}`;
     for (const c of f.choices) button(c.label,"answer_family_offer",{revision:current.revision,choice_id:c.id});
   }
-  if (current.stage==="start") button("Start a life","start_life",{});
+  if (current.stage==="start") button("Start a life","start_life",{seed:Math.floor(Math.random()*1000000)});
   if (current.stage==="playing") {
     for (const c of current.choices) button(c.label,"play_one_year",{revision:current.revision,choice_id:c.id});
     button("Let a year pass","play_one_year",{revision:current.revision,choice_id:"drift"});
@@ -89,6 +125,7 @@ function draw() {
     button(`Continue as ${h.name}`,"continue_as_heir",{revision:current.revision,heir_id:h.id});
   }
   if (current.stage==="ended" && current.heirs.length===0) byId("when").textContent+=" · No eligible heirs";
+  if (current.stage==="playing") {button("Relationships","relationship_contacts",{});button("Family tree","family_tree",{});}
   if (current.can_start_new) button("New life · save current","new_life",{revision:current.revision});
   for (const life of current.paused || []) {
     button(`Resume ${life.name} · ${life.year} (#${life.slot})`,"resume_life",

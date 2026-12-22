@@ -1,4 +1,6 @@
-# AetherWeave on ChatGPT Sites (private interoperability playtest)
+# AetherWeave on ChatGPT Sites — legacy signed runner bridge
+
+**For new installations, use [the native Sites builder](native/README.md).** It executes the same game engine directly in Sites, offers relationship gameplay and a Dot-native dashboard, and does not require a separate runner for native turns. The instructions below apply specifically to the older v0.6.0 bridge; they are retained for owner-private fallback deployments.
 
 AetherWeave keeps the original Python rules engine. ChatGPT Sites hosts the owner-private MCP
 transport and revisioned D1 store. The linked plugin accepts explicit player decisions and reports

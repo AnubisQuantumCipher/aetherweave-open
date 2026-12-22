@@ -1,30 +1,34 @@
 # AetherWeave: Sovereign Life Simulator
 
-**A deeply emergent, local-first life simulation game.** One life (birth → death) with compounding consequences, a Gompertz–Makeham mortality model, 44 specialist agents, multi-generation family tree, data-driven legacy ribbons, full postmortem with god-view lineage, Markdown memoir + matplotlib viz exports, an internal Auditor that runs a 20-life strategy sweep, and a structured-state SSOT (single source of truth) contract that keeps every narrator faithful to the same world.
+**AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
-Local-first and private by default. Runs beautifully on Apple Silicon (M-series) or any decent PC. Optional hybrid with local Ollama or xAI/Grok for prose and natural-language action parsing — never authoritative for stat truth. Beautiful dark-themed Textual TUI; full MCP server so you can play from Claude Desktop, Claude iOS, Grok mobile, or any MCP-aware client — same life resumable from supported connected clients while a trusted engine runner is available.
+The underlying Python simulation has 44 specialist agents, a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices; it cannot invent events, overwrite state or decide that time passed independently of a committed turn.
 
----
+## v0.6.2 — Living Relationships and Dot-native playtest
 
-## v0.6.1 — Native Sites playtest
+- **Conversation as gameplay:** ask about a contact's recorded past, their traits, trust, affection and existing beliefs about the player.
+- **Consequential relationships:** appreciate someone, apologize for a recorded hurt, make a next-year promise, keep or break it, or offer bounded fictional financial support. Missing a promise changes trust; death closes an impossible commitment without blame. Each consequence links to its source event.
+- **Family legacy:** inspect recorded family connections, replay evidenced memories, pause/resume lives and continue as a living heir. Family history is preserved rather than regenerated.
+- **Native ChatGPT dashboard:** relationship scenes, exact decision controls and family tree through standard MCP Apps resources and optional ChatGPT entrypoints. Client support varies.
+- **Same life everywhere:** authenticated native Sites hosting runs the original Python simulation through a pinned WebAssembly runtime. No separate Python runner needs to be online for successful native turns. The browser and MCP tools share one committed save; stale and competing decisions are refused.
+- **Opt-in recaps:** a cursor-based read-only world update feed is available for player-requested Dot schedules. Automatic aging and unrestricted event-webhook delivery are not enabled.
 
-Run the original engine directly in ChatGPT Sites with a browser client and MCP tools sharing one authenticated save. See the [native hosting guide](integrations/sites/native/README.md).
-
-## v0.6.0 — ChatGPT and Dot interoperability playtest
-
-AetherWeave is now open source with a reusable, owner-private ChatGPT Sites bridge. Start your own fictional life from a clean seed, then use its generated plugin from ChatGPT or Dot. The game stores its world separately from chat history. An authenticated, revisioned Site database holds committed saves and queued choices; the original Python engine alone generates the events, choices, and consequences.
-
-| Surface | What works |
+| Play path | Supported experience |
 |---|---|
-| Local terminal / standard MCP | Existing full local-first Python simulation and player-owned saves |
-| Private ChatGPT MCP app | Life card, start, year decisions, family and inheritance choices, pause/resume, recap and recorded history |
-| ChatGPT Sites bridge | Authenticated player-owned save, revision protection, signed engine commits and queued turns |
-| Dot | Runs the existing engine against queued decisions on its cloud computer, with backups external to that computer |
-| Independently hosted Python runner | Process queued decisions without the player’s desktop being online |
+| ChatGPT / Dot voice and chat | Read your committed life and explicitly choose a listed decision using the connected Site plugin. |
+| Native Sites browser | Sign in with ChatGPT; start, continue, inspect contacts and family, and make decisions with the same save. |
+| Standard local MCP | Use the local playtest server and its separate player-owned SQLite save. |
+| Local terminal / full MCP | Run the broader original local simulation and its optional narration tools. |
+| Legacy signed Sites bridge | Optional older owner-only configuration using an independently available Python runner. |
 
-[Set up ChatGPT Sites and the trusted engine runner](integrations/sites/README.md) · [Local MCP setup](integrations/chatgpt/README.md).
+**Start here:** [Native Sites deployment (recommended)](integrations/sites/native/README.md) · [Local MCP playtest](integrations/chatgpt/README.md) · [Living Relationships design and evidence](reports/living_relationships.md) · [Legacy runner bridge](integrations/sites/README.md)
 
-**Important:** the Site is a durable authenticated transport, not a port of the Python engine to JavaScript. A queued decision does not advance the world until a trusted runner processes it. Standalone immediate play requires an available runner; ordinary ChatGPT cannot wake an offline Mac. Each installation starts empty. No developer save, private credentials, or personal Site configuration is shipped. This is an interoperability playtest rather than production multi-tenant hosting.
+Every fresh installation starts empty. No personal saves, account-specific deployment identity or private keys are included. This is an interoperability **playtest**: the engine and hosted interactions have been tested, but cross-account shared-plugin installation, native UI availability on every client, secure MCP push events and public-scale operation are not qualified. Hosting availability and quotas depend on ChatGPT Sites. No claim is made that simulated personalities predict real human behavior.
+
+## Previous interoperability releases
+
+- v0.6.1: native Sites engine, playable browser client, shared-save and isolation controls, pinned runtime builder.
+- v0.6.0: signed, revisioned owner-private Sites transport with Python runner; [original evidence](reports/sites_interop_v0.6.0.md). The legacy bridge still functions, but it is no longer the recommended hosted path.
 
 ## What's fixed in v0.5.3
 
@@ -41,13 +45,14 @@ AetherWeave is now open source with a reusable, owner-private ChatGPT Sites brid
 
 ## Tested verification (fresh clone)
 
+The v0.6.2 local Debian regression run passed all **1,526 tests**, with one dependency deprecation warning and no skipped tests. Native Worker replay, browser/MCP isolation, relationship causality, family tree and dashboard host-bridge checks also passed. See the [design and evidence report](reports/living_relationships.md).
+
 The v0.6.0 public snapshot passed all 1,516 inherited game tests in a fresh macOS ARM64 environment, and the separate ChatGPT/Sites tests passed; see [interoperability evidence](reports/sites_interop_v0.6.0.md).
 
-Every command below passes on the current `master`. GitHub Actions
+The following are the project’s established verification commands. GitHub Actions
 (`.github/workflows/ci.yml`) runs the test suite, the SSOT property
 invariants, the deterministic sim smoke, the strategy harness, and an MCP
-tool-registration self-check on every push and pull request; the rest are
-verified manually before release.
+tool-registration self-check, plus the local and native Sites integration checks. Review the actual CI result for the release you install.
 
 ```bash
 cd /path/to/aetherweave
@@ -471,7 +476,3 @@ AetherWeave's MCP server (`aetherweave-mcp` above) is independent — you don't 
 ---
 
 Welcome to the Weave. What will you make of your one life?
-
-### Hosted native playtest (ChatGPT Sites)
-
-The [native Sites builder](integrations/sites/native/README.md) runs the original simulation directly in the hosted Worker with persistent per-player saves. It provides a simple browser game and Site-created MCP tools backed by the same save, without a separate game runner. Follow the pinned build, test and fresh Site deployment steps; no private world is included. Distribution of a single shared plugin to arbitrary ChatGPT accounts is not yet qualified.
