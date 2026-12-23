@@ -4,8 +4,8 @@ import hashlib
 import sys
 from seal_exports import sections, encode_u32
 
-PIN_SCALAR = "1bb908005f15d465970085e2a8fdb952897a6504b13690f9cc846f6d9ebdb4e9"
-PIN_TAGGED = "b53ba6c720115e2bbf6080360b1dcf7a8a10f2f7cd4af52bdbce0a0063d81d80"
+PIN_SCALAR = "663fce543083ede432d25c4c4c4206975a63a9f15396c19b2d01917ff9a66526"
+PIN_TAGGED = "094e136fa41328fcafe06d1c1f64a140ca6a5928afba12bc2d8faee53814ce85"
 NAME = b"aetherweave.authority.profile"
 
 def tag(raw: bytes, meta: bytes) -> bytes:

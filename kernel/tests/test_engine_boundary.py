@@ -47,8 +47,8 @@ class ActualEngine(unittest.TestCase):
         from aetherweave.simulation import living_relationships as rel
         target=rel.contacts(w)[0]["id"]
         w.current_year=w.protagonist().birth_year+18
-        w.protagonist().finances.liquid_savings=125.0
-        w.characters[target].finances.liquid_savings=10.0
+        w.protagonist().finances.set_cents("liquid_savings",12500)
+        w.characters[target].finances.set_cents("liquid_savings",1000)
         data["active"]=active.payloads()[0]
         state["checkpoint"]=json.dumps(data,separators=(",",":"))
         # Re-read actual card so synthetic fixture's age/year are consistent.

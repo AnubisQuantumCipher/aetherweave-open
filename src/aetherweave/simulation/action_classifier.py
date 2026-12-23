@@ -25,6 +25,7 @@ import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Callable, Optional
 
+from aetherweave.models import money
 from aetherweave.models import CrimeRecord, Event, WorldState
 from aetherweave.simulation.magnitude import parse_duration_years, parse_money
 from aetherweave.simulation.rules.finance_growth import (
@@ -227,8 +228,10 @@ def _set_location(loc_id: str) -> Mutation:
 def _adjust_finances(delta_savings: float = 0.0, delta_debt: float = 0.0) -> Mutation:
     def _fn(world: WorldState) -> None:
         fin = world.protagonist().finances
-        fin.liquid_savings = max(0.0, fin.liquid_savings + delta_savings)
-        fin.debt_principal = max(0.0, fin.debt_principal + delta_debt)
+        for field, delta in (("liquid_savings", delta_savings), ("debt_principal", delta_debt)):
+            amount = money.round_cents(abs(delta))
+            fin.post(field, credit=amount if delta > 0 else 0,
+                     debit=min(fin.cents(field), amount) if delta < 0 else 0)
     return _fn
 
 
@@ -249,7 +252,7 @@ def _seize_assets_on_caught(kind: str, force_caught: Optional[bool]) -> Mutation
             return
         fin = world.protagonist().finances
         new_fin, _seized = apply_asset_forfeiture(fin, kind)
-        fin.liquid_savings = new_fin.liquid_savings
+        world.protagonist().finances = new_fin
     return _fn
 
 

@@ -26,6 +26,7 @@ from __future__ import annotations
 import random
 
 from aetherweave.models.finances import FinancesState
+from aetherweave.models import money
 from aetherweave.models.reputation import ReputationVector
 from aetherweave.models.traits import TraitVector
 
@@ -97,6 +98,8 @@ def inherit_dynastic_wealth(
     """
     if parent_finances is None:
         return child_finances.model_copy(deep=True)
+    if parent_finances.money_cents is not None or child_finances.money_cents is not None:
+        raise ValueError("Canonical inheritance requires estate settlement")
     bequest = max(0.0, parent_finances.net_worth) * inheritance_rate
     return child_finances.model_copy(
         update={"liquid_savings": child_finances.liquid_savings + bequest}

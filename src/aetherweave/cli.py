@@ -247,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"    {ch.description}")
             return 0
         seed = args.seed or (hash(str(time.time())) % 999999)
-        world = create_initial_world(seed)
+        world = create_initial_world(seed, canonical_money=True)
         applied: str | None = None
         if args.challenge:
             try:
@@ -510,7 +510,7 @@ def main(argv: list[str] | None = None) -> int:
             # Director from the assigned world the same way `play` does.
             from aetherweave.simulation import default_director
             from aetherweave.ui import AetherWeaveApp
-            world = create_initial_world(seed)
+            world = create_initial_world(seed, canonical_money=True)
             apply_challenge(world, chosen_challenge)
             app = AetherWeaveApp(seed=seed)
             app.world = world

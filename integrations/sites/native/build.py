@@ -27,15 +27,15 @@ assets=worker/'assets';assets.mkdir(parents=True)
 # Static hosted authority profile must be exact; never derive bytes at runtime.
 # Bind the unchanged proved Ada sources to the qualified module metadata.
 for f,h in {
- 'authority.ads':'17530010f0ff0effb70668ff1b85d06fbd967bca2d59b42aa476115593ffd59b',
- 'authority.adb':'3f570735e3217ee377e3a8aa5976e32e959f1179fdab101c35708c682b897598'}.items():
+ 'authority.ads':'31bcff37dc36b37ec6bc6e25a0c1d73a31d6fd4ba7449e0a09d429f037b8690f',
+ 'authority.adb':'dfe6b8bce6ef61237881f60a1b3c5b91facefec32480ddc34715f017a6b978e8'}.items():
     if sha((repo/'kernel'/'src'/f).read_bytes()) != h:raise SystemExit('Authority source digest mismatch')
 # Bind the exact mandatory host glue and Python profile to this worker build.
-for f,h in {'src/aetherweave/authority.py': '9c9a77d334c1dbf610d8eac46ffe73048b0499c1ff43a4b51619f924d976e1b2', 'integrations/sites/native/source/authority-profile.py.in': 'f13ea4c6744f501cb5efa07c2b0639eaddb20e7e491681b881ef6bfe0948e100', 'src/aetherweave/_authority_profile.py': '771c4f25ea43bebe1cedc5591a29f5a4fb4f5db49be96f094da1358d5a042085', 'integrations/sites/native/source/native-engine.mjs': '183e18207c1a152c3675ce2c3431761a8129ab71f7d8dcf92c16aad481c13439'}.items():
+for f,h in {'src/aetherweave/authority.py': '33935498d08e0826cd5ae250479021729d7b040a55c9b514cdd2e31506f1421f', 'integrations/sites/native/source/authority-profile.py.in': '272e30bab1fc1958b15265d9c9317b4fb9fd3aff7683a4e06b102f7626689669', 'src/aetherweave/_authority_profile.py': '771c4f25ea43bebe1cedc5591a29f5a4fb4f5db49be96f094da1358d5a042085', 'integrations/sites/native/source/native-engine.mjs': '36d7fef459f2d07e04c09a0a1a77c7b530bef184f77cf7cd2f0fb014972955ec'}.items():
     if sha((repo/f).read_bytes()) != h:raise SystemExit('Hosted authority profile digest mismatch')
-authority_wasm=(src/'authority-m0.wasm').read_bytes()
-if sha(authority_wasm) != 'b53ba6c720115e2bbf6080360b1dcf7a8a10f2f7cd4af52bdbce0a0063d81d80':raise SystemExit('Authority Wasm digest mismatch')
-(assets/'authority-m0.wasm').write_bytes(authority_wasm)
+authority_wasm=(src/'authority-m1.wasm').read_bytes()
+if sha(authority_wasm) != '094e136fa41328fcafe06d1c1f64a140ca6a5928afba12bc2d8faee53814ce85':raise SystemExit('Authority Wasm digest mismatch')
+(assets/'authority-m1.wasm').write_bytes(authority_wasm)
 registry=(src/'registry.mjs').read_text()
 for f in ('index.js','web.mjs','native-engine.mjs','registry.mjs','pilot-limits.mjs'):shutil.copyfile(src/f,worker/f)
 (worker/'dashboard.mjs').write_text('export const dashboard='+json.dumps((repo/'integrations/chatgpt/turn.html').read_text(),ensure_ascii=False)+';\n')

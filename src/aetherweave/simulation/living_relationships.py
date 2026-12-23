@@ -259,9 +259,8 @@ def interact(world: WorldState, target: str, action: str, evidence: int | None =
     if action == "gift_support":
         if len(_ledger(world)) >= MAX_EVENTS:
             raise ValueError("Relationship evidence capacity reached.")
+        world.protagonist().finances.transfer_to(npc.finances, 5000, donor_id=actor, recipient_id=target)
         event = _emit(world, actor, target, action, f"You gave {name} $50 from your fictional savings.", 2.0 * warmth, 3.0)
-        world.protagonist().finances.liquid_savings -= 50.0
-        npc.finances.liquid_savings += 50.0
         event.impacts["gift_amount"] = 50.0
         return event
     if action == "make_promise":

@@ -28,10 +28,10 @@ def ignore(directory, names):
 
 shutil.copytree(src, dest, ignore=ignore)
 package = dest / "src/aetherweave"
-shutil.copy2(binary, package / "_authority_m0")
+shutil.copy2(binary, package / "_authority_m1")
 profile = (here / "profile.py.in").read_text().replace("@DIGEST@", digest)
 (package / "_authority_profile.py").write_text(profile)
 # A native test image must not be packaged accidentally as a portable Worker.
 (dest / "integrations/sites/native/build.py").write_text(
     'raise SystemExit("Linux M0 profile cannot be packaged for Pyodide")\n')
-print("linux-m0-v1", digest)
+print("linux-m1-v1", digest)

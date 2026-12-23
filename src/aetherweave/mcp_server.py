@@ -282,7 +282,7 @@ def start_new_life(
     import time as _time
     if seed is None:
         seed = int(_time.time()) % 999_999
-    world = create_initial_world(seed=seed, name=name)
+    world = create_initial_world(seed=seed, name=name, canonical_money=True)
     challenge_info = None
     if challenge_id:
         try:

@@ -76,3 +76,27 @@ def test_v2_complete_result_and_world_restart_equivalence(seed, categories, max_
             spouse = retained.characters[spouse_id]
             assert spouse.values_alignment["marriage_year"] == marriage.year
             assert "npc_partner_hash" not in spouse.values_alignment
+
+
+def test_historical_money_mode_is_explicit_and_not_serialized(tmp_path, monkeypatch):
+    explicit = create_initial_world(42, ruleset_version=1)
+    assert explicit._historical_money_replay
+    assert not explicit._historical_replay_advanced
+    default_director(explicit).run_year(None)
+    assert explicit._historical_replay_advanced
+    assert explicit.protagonist().finances.money_cents is None
+    from aetherweave.persistence import store
+    monkeypatch.setattr(store, "get_data_dir", lambda: tmp_path)
+    with pytest.raises(store.SaveError, match="Historical library replay"):
+        store.save_world(explicit, "historical")
+    assert not (tmp_path / "lives" / "historical.json").exists()
+    payload = explicit.model_dump_json()
+    assert "_historical_money_replay" not in payload
+    loaded = WorldState.model_validate_json(payload)
+    assert not loaded._historical_money_replay
+    default_director(loaded).run_year(None)
+    assert loaded.protagonist().finances.money_cents is not None
+    # A new normal world never inherits the context flag.
+    normal = create_initial_world(42, ruleset_version=2)
+    default_director(normal).run_year(None)
+    assert normal.protagonist().finances.money_cents is not None

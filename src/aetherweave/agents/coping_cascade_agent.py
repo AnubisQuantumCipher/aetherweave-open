@@ -68,6 +68,7 @@ projection). Wired in engine.default_agents accordingly.
 from __future__ import annotations
 
 from aetherweave.agents.base import AgentBase, RngFactory
+from aetherweave.models import money
 from aetherweave.models import Event, Relationship, WorldState
 
 # The psychological coping traits this agent governs. Deliberately a
@@ -183,7 +184,10 @@ class CopingCascadeAgent(AgentBase):
                 # Bleed only positive savings — a drunkard in debt doesn't
                 # bleed further here (debt accrual is FinancesAgent's lane).
                 if fin.liquid_savings > 0.0:
-                    fin.liquid_savings = fin.liquid_savings * (1.0 - _DRUNKARD_SAVINGS_BLEED)
+                    if money.historical_replay():
+                        fin.liquid_savings = fin.liquid_savings * (1.0 - _DRUNKARD_SAVINGS_BLEED)
+                    else:
+                        fin.post("liquid_savings", debit=money.ratio(fin.cents("liquid_savings"), _DRUNKARD_SAVINGS_BLEED))
 
         if "isolated" in traits:
             stress_bump += _ISOLATED_STRESS_BUMP
@@ -208,10 +212,13 @@ class CopingCascadeAgent(AgentBase):
                 and prot.career.current_occupation is not None
                 and prot.finances.annual_income > 0.0
             ):
-                prot.finances.liquid_savings = (
-                    prot.finances.liquid_savings
-                    + prot.finances.annual_income * _WORKAHOLIC_SAVINGS_BONUS
-                )
+                if money.historical_replay():
+                    prot.finances.liquid_savings = (
+                        prot.finances.liquid_savings
+                        + prot.finances.annual_income * _WORKAHOLIC_SAVINGS_BONUS
+                    )
+                else:
+                    prot.finances.post("liquid_savings", credit=money.ratio(prot.finances.cents("annual_income"), _WORKAHOLIC_SAVINGS_BONUS))
             events.extend(self._erode_ties(
                 world, year,
                 affection_decay=_WORKAHOLIC_AFFECTION_DECAY,

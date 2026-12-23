@@ -37,4 +37,35 @@ package body Authority_Wasm with SPARK_Mode => On is
          when others => return Count;
       end case;
    end Collect_Field;
+   function Money_Post_Field (Old, Credit, Debit, Field : N) return N is
+      Next : N;
+      Accepted : Boolean;
+   begin
+      if Field not in 0 .. 1 then return -1; end if;
+      Post_Money (Old, Credit, Debit, Next, Accepted);
+      if not Accepted then return -1; end if;
+      if Field = 0 then return Next; end if;
+      return 0;
+   end Money_Post_Field;
+
+   function Money_Move_Field (Donor, Recipient, Amount, Field : N) return N is
+      Next_Donor, Next_Recipient : N;
+      Accepted : Boolean;
+   begin
+      if Field not in 0 .. 1 then return -1; end if;
+      Move_Money (Donor, Recipient, Amount, Next_Donor, Next_Recipient, Accepted);
+      if not Accepted then return -1; end if;
+      if Field = 0 then return Next_Donor; end if;
+      return Next_Recipient;
+   end Money_Move_Field;
+   function Money_Borrow_Field (Old, Deficit, Reserved, Field : N) return N is
+      Next, Borrowed : N;
+      Accepted : Boolean;
+   begin
+      if Field not in 0 .. 1 then return -1; end if;
+      Borrow_Consumer (Old, Deficit, Reserved, Next, Borrowed, Accepted);
+      if not Accepted then return -1; end if;
+      if Field = 0 then return Next; end if;
+      return Borrowed;
+   end Money_Borrow_Field;
 end Authority_Wasm;

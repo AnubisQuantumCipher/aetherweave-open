@@ -51,7 +51,7 @@ def test_author_event_charity_grows_positive_karma(sandbox: Path) -> None:
     import aetherweave.persistence.store as store
     from aetherweave.persistence import load_world, save_world
     world = load_world(life_id)
-    world.protagonist().finances.liquid_savings = 50_000.0
+    world.protagonist().finances.post("liquid_savings", credit=5_000_000)
     save_world(world, life_id=life_id)
 
     res = mcp_server.author_event(sandbox_confirmed=True,

@@ -90,7 +90,7 @@ class CoherenceAgent(AgentBase):
         if prot.career.current_occupation is not None:
             prot.career.current_occupation = None
         if getattr(prot, "finances", None) is not None:
-            prot.finances.annual_income = 0.0
+            prot.finances.set_cents("annual_income", 0)
 
         return events
 

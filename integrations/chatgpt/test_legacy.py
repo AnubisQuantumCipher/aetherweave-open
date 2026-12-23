@@ -69,7 +69,9 @@ class LegacyTest(unittest.TestCase):
         self.assertEqual(parent.model_dump(mode="json"), parent_before)
 
     def test_nonpositive_estate_does_not_offer_sharing(self):
-        parent, kids = self.fixture(cash=-100.0)
+        # Negative net estate is valid as debt, not a negative cash stock.
+        parent, kids = self.fixture(cash=0.0)
+        parent.protagonist().finances.debt_principal = 100.0
         legacy = open_legacy(parent, kids[0].id)
         self.assertEqual(legacy.inherited_cents, 0)
         self.assertEqual([c["id"] for c in legacy.card()["choices"]], ["keep"])
@@ -77,6 +79,14 @@ class LegacyTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             resolve_legacy(parent, legacy, "share")
         self.assertEqual(parent.model_dump(mode="json"), prior)
+
+
+    def test_negative_legacy_cash_refuses_without_change(self):
+        parent, kids = self.fixture(cash=-100.0)
+        prior = parent.model_dump_json()
+        with self.assertRaises(ValueError):
+            open_legacy(parent, kids[0].id)
+        self.assertEqual(parent.model_dump_json(), prior)
 
 
 if __name__ == "__main__":

@@ -132,7 +132,7 @@ class AetherWeaveApp(App):
         # minting a sibling. Stays None for `new` / demo paths so the
         # first save mints a fresh id from seed+timestamp.
         self.life_id: str | None = life_id
-        self.world: WorldState = create_initial_world(seed)
+        self.world: WorldState = create_initial_world(seed, canonical_money=True)
         self.director: Director = default_director(self.world)
         # NullLLM by default — get_client() honors AETHERWEAVE_LLM env
         # selection and falls back gracefully when the optional path

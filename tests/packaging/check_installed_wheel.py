@@ -24,7 +24,7 @@ assert not package.is_relative_to(source.resolve()), package
 assert not Path.cwd().is_relative_to(source.resolve()), Path.cwd()
 
 with zipfile.ZipFile(wheel) as archive:
-    assert not any(n.endswith("/_authority_m0") or n.endswith(".wasm") for n in archive.namelist()), "Portable wheel leaked native/hosted artifact"
+    assert not any(n.endswith(("/_authority_m0", "/_authority_m1", ".wasm")) for n in archive.namelist()), "Portable wheel leaked native/hosted artifact"
     catalogs = sorted((source / "data").glob("*.yaml"))
     assert len(catalogs) >= 15
     assert {f"aetherweave/data/{c.name}" for c in catalogs} == {
@@ -51,6 +51,9 @@ assert life_recap(world,1,opt_in=False)["status"] == "opt_in_required"
 assert life_journal(world,1)["format"] == "aetherweave-life-journal-v1"
 default_director(world).run_year()
 assert world.current_year == before + 1
+from aetherweave.models.money import verify_snapshot
+verify_snapshot(world, canonical=True)
+assert world.protagonist().finances.money_cents is not None
 
 async def render():
     app = AetherWeaveApp(seed=42)

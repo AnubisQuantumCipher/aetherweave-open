@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const dir='build/worker';
 const files=['index.js','dashboard.mjs','web.mjs','pilot-limits.mjs','native-engine.mjs','registry.mjs','pyodide.mjs','pyodide.asm.mjs',...fs.readdirSync(dir+'/assets').filter(p=>p.endsWith('.wasm')||p.endsWith('.bin')).map(p=>'assets/'+p)];
-const authority='assets/authority-m0.wasm';
+const authority='assets/authority-m1.wasm';
 const baseline=fs.readFileSync(dir+'/'+authority);
 const meta='aetherweave.authority.profile';
 const raw=fs.readFileSync(process.argv[2]);
@@ -49,7 +49,7 @@ try {
  console.log('PASS mandatory real-profile start, year commit');
 }finally{await mf.dispose()}
 await refused('wrong untagged module',{[authority]:raw});
-await refused('wrong profile marker',{[authority]:Buffer.from(baseline).map((b,i)=>i===baseline.indexOf('wasm-m0-v1')?b^1:b)});
+await refused('wrong profile marker',{[authority]:Buffer.from(baseline).map((b,i)=>i===baseline.indexOf('wasm-m1-v1')?b^1:b)});
 await refused('mismatched Python binding',{'native-engine.mjs':bridge.replace('const authorityBinding=','const authorityBinding="wrong";const unusedAuthorityBinding=')});
 await refused('injected trap during successor',{'native-engine.mjs':bridge.replace('const outcome=evaluate(authorityModule,[mode,...args]);','if(mode==="start")throw new WebAssembly.RuntimeError("synthetic trap");const outcome=evaluate(authorityModule,[mode,...args]);')});
 await refused('missing compiled module',{[authority]:null});

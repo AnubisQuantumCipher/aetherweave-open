@@ -203,8 +203,7 @@ def resolve_favor(world: WorldState, favor: Favor, decision: str) -> str:
     sibling = world.characters[favor.sibling_id]
     if decision == "accept":
         amount = favor.cents / 100
-        sibling.finances.liquid_savings -= amount
-        world.protagonist().finances.liquid_savings += amount
+        sibling.finances.transfer_to(world.protagonist().finances, favor.cents, donor_id=sibling.id, recipient_id=world.protagonist_id)
         story = f"You accepted ${amount:,.2f} in fictional help from {card['sibling']}."
     else:
         story = f"You thanked {card['sibling']} and declined the fictional offer."

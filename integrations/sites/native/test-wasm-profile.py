@@ -9,9 +9,9 @@ import zipfile
 here = Path(__file__).resolve().parent
 fixtures = here.parents[2] / "kernel" / "wasm" / "fixtures"
 pins = {
-    "authority-scalar.wasm": "1bb908005f15d465970085e2a8fdb952897a6504b13690f9cc846f6d9ebdb4e9",
-    "mutant-trap.wasm": "31ba3cbf5eeaa42733e23bc2a080da6627e3b92167a404aa98c9db59a28b55f0",
-    "mutant-wrong.wasm": "1857f5c70a454f208dd41533318fab29dfb04efd5a9708c2c4880ab0ce339270",
+    "authority-scalar.wasm": "663fce543083ede432d25c4c4c4206975a63a9f15396c19b2d01917ff9a66526",
+    "mutant-trap.wasm": "d80e5c49291b925b9837689f39d34a4e2193ca2b09e29c0f0b8a1bfdeef7e930",
+    "mutant-wrong.wasm": "070e1ec555ef87245716b29162a23af22e63c76be9c3c626310a1cb561f2a0eb",
 }
 for name, digest in pins.items():
     if hashlib.sha256((fixtures / name).read_bytes()).hexdigest() != digest:
@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory(prefix="m0-hosted-faults-") as tmp:
         for info in z.infolist():
             data = z.read(info)
             if info.filename == "src/aetherweave/_authority_profile.py":
-                old = b'PROFILE = "wasm-m0-v1"'
+                old = b'PROFILE = "wasm-m1-v1"'
                 if data.count(old) != 1:
                     raise SystemExit("hosted profile not mandatory")
                 data = data.replace(old, b'PROFILE = "python-v1"')

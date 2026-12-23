@@ -263,7 +263,7 @@ class CareerAgent(AgentBase):
         occ = prot.career.current_occupation
         if occ is None:
             return []
-        occ.income = round(occ.income * 0.88, 2)
+        prot.career.reprice_wage(round(occ.income * 0.88, 2))
         prot.career.current_occupation = occ
         # Still tick performance so a late firing can still happen,
         # but promo is gated out by the underperforming branch.
@@ -291,7 +291,7 @@ class CareerAgent(AgentBase):
         base = _SECTOR_BASELINE.get(occ.sector, (30.0, 0.0))[0]
         cap = base * (3000.0 if prot.career.effective_income_unit() == "usd" else 3.0)
         before = occ.income
-        occ.income = round(min(before * (1.0 + raise_pct), max(before, cap)), 2)
+        prot.career.reprice_wage(round(min(before * (1.0 + raise_pct), max(before, cap)), 2))
         raise_pct = (occ.income-before)/before if before > 0 else 0.0
         occ.prestige = round(min(1.0, occ.prestige + 0.05 + rng.random() * 0.05), 3)
         prot.career.current_occupation = occ

@@ -58,6 +58,78 @@ package Authority with SPARK_Mode => On is
              and then New_Donor = Old_Donor - Amount
              and then New_Recipient = Old_Recipient + Amount
              and then New_Donor + New_Recipient = Old_Donor + Old_Recipient);
+   -- External postings are one direction only. This deliberately does not decide
+   -- whether a game rule deserves the credit or debit; the caller owns provenance.
+   function Posting_Allowed (Old, Credit, Debit : Number) return Boolean is
+     (Old in Money_Cents and then Credit in Money_Cents
+      and then Debit in Money_Cents
+      and then (Credit = 0 or else Debit = 0)
+      and then Debit <= Old
+      and then Credit <= Money_Cents'Last - Old)
+     with Global => null;
+
+   procedure Post_Money (Old, Credit, Debit : Number;
+                         Next : out Number; Accepted : out Boolean)
+     with Global => null, Always_Terminates,
+          Depends => ((Next, Accepted) => (Old, Credit, Debit)),
+          Contract_Cases =>
+            (Posting_Allowed (Old, Credit, Debit) =>
+               Accepted and then Next in Money_Cents
+               and then Next = Old + Credit - Debit,
+             not Posting_Allowed (Old, Credit, Debit) =>
+               not Accepted and then Next = Old);
+
+   function Move_Allowed (Donor, Recipient, Amount : Number) return Boolean is
+     (Donor in Money_Cents and then Recipient in Money_Cents
+      and then Amount in Money_Cents
+      and then Transfer_Allowed (Donor, Recipient, Amount))
+     with Global => null;
+
+   procedure Move_Money (Donor, Recipient, Amount : Number;
+                         Next_Donor, Next_Recipient : out Number;
+                         Accepted : out Boolean)
+     with Global => null, Always_Terminates,
+          Depends => ((Next_Donor, Next_Recipient, Accepted) =>
+                        (Donor, Recipient, Amount)),
+          Contract_Cases =>
+            (Move_Allowed (Donor, Recipient, Amount) =>
+               Accepted and then Next_Donor in Money_Cents
+               and then Next_Recipient in Money_Cents
+               and then Next_Donor = Donor - Amount
+               and then Next_Recipient = Recipient + Amount
+               and then Next_Donor + Next_Recipient = Donor + Recipient,
+             not Move_Allowed (Donor, Recipient, Amount) =>
+               not Accepted and then Next_Donor = Donor
+               and then Next_Recipient = Recipient);
+
+   Consumer_Limit : constant Money_Cents := 3_000_000;
+   Annual_Borrow_Limit : constant Money_Cents := 1_200_000;
+
+   function Consumer_Borrowing (Old, Deficit : Money_Cents) return Money_Cents is
+     (if Old >= Consumer_Limit then 0
+      else Number'Min (Deficit, Number'Min (Annual_Borrow_Limit,
+                                         Consumer_Limit - Old)))
+     with Global => null;
+
+   function Borrow_Request_Allowed (Old, Deficit, Reserved : Number) return Boolean is
+     (Old in Money_Cents and then Deficit in Money_Cents and then Reserved = 0)
+     with Global => null;
+
+   procedure Borrow_Consumer (Old, Deficit, Reserved : Number;
+                              Next, Borrowed : out Number;
+                              Accepted : out Boolean)
+     with Global => null, Always_Terminates,
+          Depends => ((Next, Borrowed, Accepted) => (Old, Deficit, Reserved)),
+          Contract_Cases =>
+            (Borrow_Request_Allowed (Old, Deficit, Reserved) =>
+               Accepted and then Borrowed = Consumer_Borrowing (Old, Deficit)
+               and then Borrowed in 0 .. Annual_Borrow_Limit
+               and then Borrowed <= Deficit
+               and then Next = Old + Borrowed and then Next in Money_Cents
+               and then (if Old >= Consumer_Limit then Borrowed = 0
+                         else Next <= Consumer_Limit),
+             others => not Accepted and then Borrowed = 0 and then Next = Old);
+
    -- Local file revisions are content digests outside this numeric protocol.
    type Operation is (Start, New_Life, Resume, Year, Same, Tick, Hold);
    subtype Seconds is Number range 0 .. 4_102_444_800;

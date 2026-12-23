@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from aetherweave.agents.base import AgentBase, RngFactory
 from aetherweave.models import Event, WorldState
+from aetherweave.models import money
+from decimal import Decimal
 from aetherweave.simulation.rules.finance_growth import apply_passive_growth
 
 _ESSENTIAL_COST = 18_000.0
@@ -23,6 +25,92 @@ class FinancesAgent(AgentBase):
     name = "finances"
 
     def tick(self, world: WorldState, year: int, rng_factory: RngFactory) -> list[Event]:
+        if money.historical_replay():
+            return self._tick_historical(world, year, rng_factory)
+        prot = world.protagonist()
+        ctx = getattr(world, "_life_context", None)
+        if world.schema_version >= 2:
+            from aetherweave.simulation.life_context import derive_life_context
+            ctx = derive_life_context(world)
+        age = year - prot.birth_year
+        fin = prot.finances.model_copy()
+        fin.education_years = float(min(25, max(0, prot.education_record.years_attended)))
+        if prot.death_year is not None or (ctx is not None and ctx.status == "incarcerated"):
+            fin.set_cents("annual_income", 0)
+            prot.finances = fin
+            return []
+        occupation = prot.career.current_occupation
+        employed = age >= 18 and occupation is not None
+        # The occupation record already contains the simulated wage: do
+        # not conjure a second wage from schooling, or pay an unemployed person.
+        income = Decimal(prot.career.wage_cents()) / 100 if employed else Decimal(0)
+        if employed and ctx is not None and ctx.status == "hospitalized":
+            income *= Decimal("0.50")  # bounded sick-pay approximation
+        # An intensive chosen study year trades paid hours for learning;
+        # only apply to real wages and confirmed attendance.
+        if employed and getattr(world, "_adult_study_attended", False):
+            income *= Decimal("0.70")
+        income_cents = money.round_cents(income)
+        fin.set_cents("annual_income", income_cents)
+        if employed:
+            fin.work_experience_years = min(70.0, fin.work_experience_years + 1.0)
+        factor = 1.0 if ctx is None else ctx.investment_growth_factor
+        fin = apply_passive_growth(fin, growth_factor=factor)
+        rng = rng_factory("finances")
+        fin.set_cents("real_estate_value", money.ratio(fin.cents("real_estate_value"), Decimal("1.03") + money.decimal(rng.uniform(-0.01, 0.01))))
+        fin.set_cents("depreciating_assets", money.ratio(fin.cents("depreciating_assets"), Decimal("0.90")))
+        fin.set_cents("debt_principal", money.ratio(fin.cents("debt_principal"), 1 + money.decimal(fin.debt_rate)))
+        if age < 18:
+            prot.finances = fin
+            return []
+        after_tax = income_cents - money.ratio(income_cents, _INCOME_TAX_RATE)
+        # Discretionary spending rises only when essentials are covered.
+        budgeting = getattr(world, "_annual_focus", "") == "financial_focus" and (
+            ctx is None or ctx.status in {"free","unemployed","retired"}
+        )
+        discretionary_rate = 0.30 if budgeting else _DISCRETIONARY_RATE
+        essential = money.round_cents(_ESSENTIAL_COST)
+        costs = essential + money.ratio(max(0, after_tax - essential), discretionary_rate)
+        surplus = after_tax - costs
+        if surplus >= 0:
+            # Pay down outstanding consumer debt before accumulating new cash.
+            debt_payment = min(fin.cents("debt_principal"), surplus)
+            fin.post("debt_principal", debit=debt_payment)
+            fin.post("liquid_savings", credit=surplus - debt_payment)
+            unmet = 0.0
+        else:
+            draw = min(fin.cents("liquid_savings"), -surplus)
+            fin.post("liquid_savings", debit=draw)
+            deficit = -surplus - draw
+            from aetherweave import authority
+            next_debt, borrowing = authority.consumer_borrow(fin.cents("debt_principal"), deficit)
+            fin.post("debt_principal", credit=borrowing)
+            if fin.cents("debt_principal") != next_debt:
+                raise ValueError("Consumer credit posting disagrees with authority")
+            unmet = deficit - borrowing
+        prot.finances = fin
+        events: list[Event] = []
+        if unmet > 0:
+            events.append(Event(
+                year=year, category="chaos", title="Household budget shortfall",
+                description=f"After wages, available savings and bounded borrowing, essential costs of ${unmet/100:,.2f} remained unmet.",
+                impacts={"stress_load": 0.05},
+                tags=["finance", "hardship"], involved=[prot.id],
+                origin="agent:finances",
+            ))
+        # Do not imply a legal court discharge or invent cash: record distress.
+        if fin.debt_principal > max(30_000.0, 5.0 * (income_cents/100)) and fin.liquid_savings <= 0:
+            events.append(Event(
+                year=year, category="chaos", title="Severe debt distress",
+                description="Outstanding debt exceeded the household solvency threshold; no debt was automatically forgiven.",
+                impacts={"stress_load": 0.08},
+                tags=["finance", "debt_distress"], involved=[prot.id],
+                origin="agent:finances",
+            ))
+        return events
+
+
+    def _tick_historical(self, world: WorldState, year: int, rng_factory: RngFactory) -> list[Event]:
         prot = world.protagonist()
         ctx = getattr(world, "_life_context", None)
         if world.schema_version >= 2:

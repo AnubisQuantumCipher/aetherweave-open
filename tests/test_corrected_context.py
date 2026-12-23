@@ -119,7 +119,7 @@ def test_forbidden_event_aborts_whole_candidate_not_just_record(monkeypatch):
     class BadContextAgent:
         name = "synthetic"
         def tick(self, world, year, rng_factory):
-            world.protagonist().finances.liquid_savings += 1000
+            world.protagonist().finances.post("liquid_savings", credit=100_000)
             return [Event(year=year, category="career", title="Hidden forbidden job",
                           description="Never accept this in custody.")]
     w=adult()

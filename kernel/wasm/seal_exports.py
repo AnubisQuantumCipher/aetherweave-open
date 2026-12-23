@@ -1,7 +1,7 @@
 from pathlib import Path
 import sys
 MAGIC=b"\x00asm\x01\x00\x00\x00"
-EXPECTED={b"aw_turn_check",b"aw_transfer_check",b"aw_advance_field",b"aw_collect_field"}
+EXPECTED={b"aw_turn_check",b"aw_transfer_check",b"aw_advance_field",b"aw_collect_field",b"aw_money_post_field",b"aw_money_move_field",b"aw_money_borrow_field"}
 def read_u32(data,pos):
     v=0
     for shift in (0,7,14,21,28):
@@ -34,7 +34,7 @@ def seal(data):
     for kind,raw,payload in parts:
         if kind!=7:out+=raw;continue
         n,pos=read_u32(payload,0);seen=set();selected=[]
-        if n!=7:raise ValueError("unexpected original export count")
+        if n!=10:raise ValueError("unexpected original export count")
         extra={b"memory":2,b"__gnat_last_chance_handler":0,b"system__assertions__raise_assert_failure":0}
         for _ in range(n):
             st=pos;size,pos=read_u32(payload,pos);name=payload[pos:pos+size];pos+=size

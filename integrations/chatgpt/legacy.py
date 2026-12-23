@@ -49,7 +49,7 @@ def open_legacy(staged: WorldState, heir_id: str) -> Legacy:
     if heir_id not in {child.id for child in heirs}:
         raise ValueError("That heir is not eligible for this life.")
     heir = staged.characters[heir_id]
-    before = heir.finances.liquid_savings
+    before = heir.finances.cents("liquid_savings")
     sibling = next((child for child in heirs if child.id != heir_id), None)
     # Search only recent, attributed history; an empty result is honest.
     offset = max(0, len(staged.event_log) - 256)
@@ -65,9 +65,9 @@ def open_legacy(staged: WorldState, heir_id: str) -> Legacy:
         break
     continue_as_child(staged, heir_id)
     heir = staged.protagonist()  # root replacement invalidates prior references
-    actual = max(0, round((staged.protagonist().finances.liquid_savings - before) * 100))
+    actual = max(0, staged.protagonist().finances.cents("liquid_savings") - before)
     share_cents = min(100_000, actual // 10,
-                      floor(max(0.0, heir.finances.liquid_savings) * 100)) if sibling else 0
+                      heir.finances.cents("liquid_savings")) if sibling else 0
     return Legacy(parent.id, parent.name, parent.death_year, heir_id, actual,
                   sibling.id if sibling else None, sibling.name if sibling else None,
                   share_cents, memory)
@@ -87,8 +87,7 @@ def resolve_legacy(staged: WorldState, legacy: Legacy, choice_id: str) -> str:
         amount = legacy.share_cents / 100
         if sibling is None or sibling.death_year is not None or heir.finances.liquid_savings < amount:
             raise ValueError("That transfer is no longer available.")
-        heir.finances.liquid_savings -= amount
-        sibling.finances.liquid_savings += amount
+        heir.finances.transfer_to(sibling.finances, legacy.share_cents, donor_id=heir.id, recipient_id=sibling.id)
         relationship = staged.graph.get(sibling.id, heir.id)
         if relationship is None:
             relationship = Relationship(from_id=sibling.id, to_id=heir.id)

@@ -221,7 +221,7 @@ class TravelAgent(AgentBase):
         # +0.02 base * delta — a Hometown → Capitol leap (delta ~0.55)
         # pays ~1.1% / yr, a marginal upgrade (delta ~0.05) pays ~0.1%.
         scale = 1.0 + _POST_MOVE_INCOME_BUMP_BASE * delta
-        occ.income = round(occ.income * scale, 2)
+        prot.career.reprice_wage(round(occ.income * scale, 2))
         prot.career.current_occupation = occ
 
 

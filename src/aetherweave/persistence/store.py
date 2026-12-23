@@ -288,6 +288,8 @@ def save_world(world: WorldState, life_id: str | None = None) -> Path:
     lid = _valid_id(life_id or f"life_{world.seed}_{uuid.uuid4().hex}")
     path = get_data_dir() / "lives" / f"{lid}.json"
     try:
+        if getattr(world, "_historical_replay_advanced", False):
+            raise ValueError("Historical library replay cannot become a live save")
         _lives_dir()
         with _write_lock(lid):
             prior = None
@@ -300,9 +302,29 @@ def save_world(world: WorldState, life_id: str | None = None) -> Path:
                 prior = WorldState.model_validate_json(previous)
             elif token is not None and token[0] == str(path.resolve()):
                 raise ValueError("Prior local snapshot disappeared; restore explicitly")
-            payload = world.model_dump_json(indent=2).encode()
+            # Journal replay must run against the in-memory staged model BEFORE
+            # serialization discards its private operation receipts. A successor
+            # save is a separate branch, but its balances still derive from the
+            # exact loaded source snapshot, not from an unchecked empty account.
             from aetherweave import authority
+            from aetherweave.models.money import verify_transition, verify_snapshot
+            financial_prior = prior
+            if financial_prior is None and token is not None:
+                source_path = Path(token[0])
+                if (source_path.parent != _lives_dir().resolve()
+                        or source_path.suffix != ".json"
+                        or source_path == path.resolve()):
+                    raise ValueError("Invalid source snapshot for successor")
+                source_payload = source_path.read_bytes()
+                if hashlib.sha256(source_payload).hexdigest() != token[1]:
+                    raise ValueError("Stale source snapshot for successor")
+                financial_prior = WorldState.model_validate_json(source_payload)
+            verify_snapshot(world, canonical=False)
+            if financial_prior is not None:
+                verify_transition(financial_prior, world)
+            payload = world.model_dump_json(indent=2).encode()
             candidate = WorldState.model_validate_json(payload)
+            verify_snapshot(candidate, canonical=False)
             candidate._local_year_span = world._local_year_span
             candidate._local_authorization = world._local_authorization
             authority.snapshot(prior, candidate)
@@ -311,6 +333,10 @@ def save_world(world: WorldState, life_id: str | None = None) -> Path:
             _atomic_write(path, payload)
             world._local_year_span = None
             world._local_save_token = (str(path.resolve()), hashlib.sha256(payload).hexdigest())
+            for character in world.characters.values():
+                character.finances._money_journal.clear()
+                if hasattr(character.career, "_money_journal"):
+                    character.career._money_journal.clear()
     except (OSError, ValueError, RuntimeError, LifeLockedError) as exc:
         raise SaveError(lid, path, exc) from exc
     return path

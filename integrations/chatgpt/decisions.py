@@ -74,7 +74,7 @@ def _current(state: Session, revision: int) -> WorldState:
 def _start_life(state, next_revision, seed: Seed = 42) -> dict[str, Any]:
     """Start one fictional life, or return the existing life without resetting it."""
     if state.world is None:
-        state.world = create_initial_world(seed)
+        state.world = create_initial_world(seed, canonical_money=True)
         state.revision = next_revision
         state.story = "A new life begins. What will you do with this year?"
     return _card(state)
@@ -97,7 +97,7 @@ def _new_life(state, next_revision, revision: Revision, seed: Seed | None = None
             raise DecisionRefused("No unused seed found.")
     if seed in used:
         raise DecisionRefused("That seed is already in use. Resume its life instead.")
-    state.switch(Life(world=create_initial_world(seed),
+    state.switch(Life(world=create_initial_world(seed, canonical_money=True),
                       story="A new life begins. What will you do with this year?"), next_revision=next_revision)
     return _card(state)
 
@@ -225,6 +225,10 @@ def _validate(old, new, action, args, expected):
     cutoff = person.death_year if person.death_year is not None else w.current_year
     require(0 <= cutoff - person.birth_year <= 200, "Invalid session age")
     validate_lives(new)
+    if action in {"start_life", "new_life"}:
+        from aetherweave.models.money import verify_snapshot, verify_transition
+        verify_snapshot(w, canonical=True)
+        verify_transition(None, w)
     if action == "start_life":
         require(not new.paused and w.seed == args["seed"], "Unexpected initial world")
     elif action in authority.SWITCH:
@@ -245,6 +249,12 @@ def _validate(old, new, action, args, expected):
                     and new.legacy is None and new.favor is None, "Unexpected new world")
         require(new.paused == archive, "Unexpected archive change")
     else:
+        if action != "ambient_transition":
+            from aetherweave.models.money import verify_transition
+            for char in w.characters.values():
+                char.finances.canonicalize()
+                char.career.canonicalize_wage()
+            verify_transition(old.world, w)
         authority.world(old.world, w, action, heir=args.get("heir_id"))
         require(new.paused == old.paused, "Ordinary turn changed paused lives")
         if action == "ambient_transition":
@@ -283,6 +293,8 @@ def validate_lives(state):
         require(w is not None and w.seed not in seeds and w.protagonist_id in w.characters,
                 "Invalid active or paused identity")
         seeds.add(w.seed)
+        from aetherweave.models.money import verify_snapshot
+        verify_snapshot(w, canonical=False)
         actor = w.protagonist()
         require(actor.id == w.protagonist_id and actor.is_protagonist and
                 all(k == p.id and p.is_protagonist == (k == actor.id) for k, p in w.characters.items()),

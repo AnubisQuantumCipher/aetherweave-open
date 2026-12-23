@@ -230,8 +230,8 @@ def core_rules_tick(
                 from aetherweave.agents.career import _SECTOR_BASELINE
                 base_pay = _SECTOR_BASELINE.get(occupation.sector, (30.0, 0.0))[0]
                 ceiling = base_pay * (3000.0 if prot.career.effective_income_unit() == "usd" else 3.0)
-                occupation.income = round(min(old_income * (1.0 + 0.012 * action.intensity),
-                                              max(old_income, ceiling)), 2)
+                prot.career.reprice_wage(round(min(old_income * (1.0 + 0.012 * action.intensity),
+                                              max(old_income, ceiling)), 2))
                 if old_income != occupation.income:
                     effects.append(f"Strong performance and extra work raised occupational pay by {(occupation.income / old_income - 1)*100:.1f}%.")
 
@@ -334,6 +334,17 @@ def commit_staged_world(world: WorldState, staged: WorldState, *, action: str, h
     References to nested objects are snapshots and must be reacquired.
     This is an in-process commit; persistence adapters own their own CAS.
     """
+    from aetherweave.models import money
+    if money.historical_replay():
+        if not (authority.PROFILE == "python-v1" and world.schema_version == 1
+                and world._historical_money_replay and world._local_save_token is None
+                and staged._historical_replay_advanced):
+            raise ValueError("Historical replay not authorized for this commit")
+    else:
+        for char in staged.characters.values():
+            char.finances.canonicalize()
+            char.career.canonicalize_wage()
+        money.verify_transition(world, staged)
     authority.world(world, staged, action, heir=heir)
     if action in authority.YEAR_ACTIONS and world._local_save_token is not None:
         previous = world._local_year_span
@@ -415,6 +426,10 @@ class Director:
         """
         if not self._turn_lock.acquire(blocking=False):
             raise TurnAbortedError("Another simulation turn is in progress.")
+        from aetherweave.models import money
+        historical = (self.world.schema_version == 1 and self.world._historical_money_replay
+                      and self.world._local_save_token is None and authority.PROFILE == "python-v1")
+        replay_token = money._historical_replay.set(historical)
         try:
             if self._turn_aborted:
                 raise TurnAbortedError("Prior turn failed; rebuild the Director from the committed world.")
@@ -425,9 +440,15 @@ class Director:
                 )
             staged = original.model_copy(deep=True)
             try:
+                if not historical:
+                    for char in staged.characters.values():
+                        char.finances.canonicalize()
+                        char.career.canonicalize_wage()
                 from aetherweave.simulation.life_paths import snapshot, record
                 before = snapshot(original) if action is not None else None
                 result = self._simulate_year(staged, action)
+                if historical:
+                    staged._historical_replay_advanced = True
                 if before is not None:
                     record(staged, result.year, len(original.event_log), before)
                 if (
@@ -461,6 +482,7 @@ class Director:
                 self.event_stream.publish(event.model_copy(deep=True))
             return result
         finally:
+            money._historical_replay.reset(replay_token)
             self._turn_lock.release()
 
     def _simulate_year(self, ws: WorldState, action: ActionIntent | None) -> YearResult:
@@ -575,12 +597,12 @@ class Director:
                 prot.death_year = year
                 prot.health.vitality = 0.0
                 prot.career.current_occupation = None
-                prot.finances.annual_income = 0.0
+                prot.finances.set_cents("annual_income", 0)
                 events.append(terminal)
                 ws.event_log.append(terminal)
             final_ctx = derive_life_context(ws)
             if final_ctx.income_must_be_zero:
-                prot.finances.annual_income = 0.0
+                prot.finances.set_cents("annual_income", 0)
             if final_ctx.status == "incarcerated":
                 prot.career.current_occupation = None
             ws._life_context = final_ctx
@@ -645,7 +667,7 @@ class Director:
             # the persisted state shows a dead protagonist still drawing
             # a salary (invariant 11).
             if prot.finances is not None:
-                prot.finances.annual_income = 0.0
+                prot.finances.set_cents("annual_income", 0)
         from aetherweave.simulation.living_relationships import settle_promises
         settled = settle_promises(ws)
         if settled:
@@ -792,7 +814,7 @@ def _seed_initial_social_circle(ws: WorldState, rng: random.Random) -> None:
         add(friend)
 
 
-def create_initial_world(seed: int, name: str | None = None, *, ruleset_version: int = 2) -> WorldState:
+def create_initial_world(seed: int, name: str | None = None, *, ruleset_version: int = 2, canonical_money: bool = False) -> WorldState:
     """Bootstrap a brand new life with protagonist + seeded social circle,
     on top of a pre-simulated world history (named figures, civilizational
     events, three-generation ancestry). The grandparents' traits blend
@@ -847,6 +869,12 @@ def create_initial_world(seed: int, name: str | None = None, *, ruleset_version:
     # Dedicated social-seed RNG: keeps the protagonist trait roll bit-stable
     # if we later change family generation logic.
     _seed_initial_social_circle(ws, random.Random(seed ^ 0x50C1A1))
+    ws._historical_money_replay = (ruleset_version == 1 and not canonical_money
+                                   and authority.PROFILE == "python-v1")
+    if canonical_money:
+        from aetherweave.models.money import migrate_world, verify_transition
+        migrate_world(ws)
+        verify_transition(None, ws)
     authority.seal(ws)
     return ws
 
@@ -1212,9 +1240,24 @@ def _stage_child(
     child_finances = getattr(new_prot, "finances", None)
     if parent_finances is not None and child_finances is not None:
         rate = inheritance_rate if inheritance_rate is not None else DEFAULT_DYNASTIC_INHERITANCE_RATE
-        new_prot.finances = inherit_dynastic_wealth(
-            parent_finances, child_finances, inheritance_rate=rate
-        )
+        from aetherweave.models import money
+        from decimal import Decimal, ROUND_HALF_EVEN
+        rate_value = money.decimal(rate)
+        if not 0 <= rate_value <= 1:
+            raise ValueError("Inheritance rate outside 0..1")
+        # Estate settles at handoff. Convert existing asset value rather
+        # than crediting a second copy of deceased holdings.
+        bequest = int((Decimal(max(0, parent_finances.net_worth_cents)) * rate_value).to_integral_value(rounding=ROUND_HALF_EVEN))
+        money.checked(bequest)
+        if child_finances.cents("liquid_savings") + bequest > money.MAX_CENTS:
+            raise ValueError("Heir cash capacity exceeded")
+        for field in ("liquid_savings", "real_estate_value", "depreciating_assets"):
+            amount = min(bequest, parent_finances.cents(field))
+            if amount:
+                parent_finances.transfer_to(child_finances, amount, field=field, donor_id=prot.id, recipient_id=new_prot.id)
+                bequest -= amount
+        if bequest:
+            raise ValueError("Estate does not fund inheritance")
 
     # Clock advances to whichever is later: the year the parent died
     # or the child's current age tick. The child has already been

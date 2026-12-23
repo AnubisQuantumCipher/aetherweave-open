@@ -89,7 +89,7 @@ def test_budgeting_and_health_tradeoffs_tangible_over_multiple_years():
     source = world_at(5, 30)
     p=source.protagonist()
     p.career.current_occupation=Occupation(title="Engineer",sector="tech",income=60000.,income_unit="usd")
-    p.finances.liquid_savings=1000.;p.finances.debt_principal=2000.
+    p.finances.set_cents("liquid_savings", 100_000); p.finances.set_cents("debt_principal", 200_000)
     p.health.stress_load=.55;p.health.vitality=70.;p.health.mental_stability=70.
     budget, health = [WorldState.model_validate_json(source.model_dump_json()) for _ in range(2)]
     for _ in range(3):

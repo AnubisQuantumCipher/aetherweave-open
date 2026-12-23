@@ -53,6 +53,7 @@ incarceration is recognized at the TOP of next tick's derive_life_context.
 from __future__ import annotations
 
 from aetherweave.agents.base import AgentBase, RngFactory
+from aetherweave.models import money
 from aetherweave.models import Event, Hook, Secret, WorldState
 from aetherweave.utils.rng import make_rng
 
@@ -261,8 +262,15 @@ class SecretsAgent(AgentBase):
         fin = prot.finances
         price = 0.0
         if fin.liquid_savings > 0.0:
-            price = fin.liquid_savings * (_BLACKMAIL_FRACTION * secret.severity)
-            fin.liquid_savings = fin.liquid_savings - price
+            if money.historical_replay():
+                price = fin.liquid_savings * (_BLACKMAIL_FRACTION * secret.severity)
+                fin.liquid_savings = fin.liquid_savings - price
+            else:
+                cents = money.ratio(fin.cents("liquid_savings"), money.decimal(_BLACKMAIL_FRACTION) * money.decimal(secret.severity))
+                holder = world.characters.get(hook.holder_id)
+                if cents and holder is not None and holder.id != prot.id and holder.death_year is None:
+                    fin.transfer_to(holder.finances, cents, donor_id=prot.id, recipient_id=holder.id)
+                    price = cents / 100
         holder = world.characters.get(hook.holder_id)
         holder_name = holder.name if holder is not None else "someone"
         return Event(

@@ -25,7 +25,31 @@ procedure Authority_Check is
       Set_Exit_Status (Failure);
    end Decline;
 begin
-   if Argument_Count = 4 then
+   if Argument_Count = 4 and then Argument (1) = "money_post" then
+      Post_Money (Value (2), Value (3), Value (4), A, Accepted);
+      if Accepted then
+         Ada.Text_IO.Put_Line ("M0" & Number'Image (A) & " 0");
+      else
+         Decline;
+      end if;
+      return;
+   elsif Argument_Count = 4 and then Argument (1) = "money_transfer" then
+      Move_Money (Value (2), Value (3), Value (4), A, B, Accepted);
+      if Accepted then
+         Ada.Text_IO.Put_Line ("M0" & Number'Image (A) & Number'Image (B));
+      else
+         Decline;
+      end if;
+      return;
+   elsif Argument_Count = 4 and then Argument (1) = "money_borrow" then
+      Borrow_Consumer (Value (2), Value (3), Value (4), A, B, Accepted);
+      if Accepted then
+         Ada.Text_IO.Put_Line ("M0" & Number'Image (A) & Number'Image (B));
+      else
+         Decline;
+      end if;
+      return;
+   elsif Argument_Count = 4 then
       if Argument (1) = "start" then Kind := Start;
       elsif Argument (1) = "new" then Kind := New_Life;
       elsif Argument (1) = "resume" then Kind := Resume;

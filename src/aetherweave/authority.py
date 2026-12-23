@@ -17,7 +17,7 @@ def require(condition: bool, reason: str) -> None:
 def _decide(mode: str, args: tuple[int, ...], expected: tuple[int, ...]) -> tuple[int, ...]:
     if PROFILE == "python-v1":
         return expected
-    if PROFILE not in {"linux-m0-v1", "wasm-m0-v1"}:
+    if PROFILE not in {"linux-m1-v1", "wasm-m1-v1"}:
         raise RuntimeError("Unrecognized authority profile")
     result = invoke(mode, *args)
     if result != expected or not all(type(n) is int for n in result):
@@ -70,6 +70,40 @@ def collect(clock: int, now: int, seq: int, skipped: int) -> tuple[int, int, int
                     min(cap, skipped + slots - count), count))
 
 
+MAX_MONEY_CENTS = 1_000_000_000_000
+
+
+def _money_values(*values: int) -> None:
+    require(all(type(n) is int and 0 <= n <= MAX_MONEY_CENTS for n in values),
+            "Money must be bounded integer cents")
+
+
+def money_post(old: int, credit: int, debit: int) -> int:
+    """One explicit external posting; no netting, underflow, overflow or rounding."""
+    _money_values(old, credit, debit)
+    require(credit == 0 or debit == 0, "Post credits and debits separately")
+    require(debit <= old and credit <= MAX_MONEY_CENTS - old,
+            "Posting exceeds account bounds")
+    return _decide("money_post", (old, credit, debit), (old + credit - debit, 0))[0]
+
+
+def money_transfer(old_donor: int, old_recipient: int, amount: int) -> tuple[int, int]:
+    """Internal movement, an exact conserved pair of fictional cent balances."""
+    _money_values(old_donor, old_recipient, amount)
+    require(amount > 0 and amount <= old_donor and amount <= MAX_MONEY_CENTS - old_recipient,
+            "Transfer exceeds account bounds")
+    return _decide("money_transfer", (old_donor, old_recipient, amount),
+                   (old_donor - amount, old_recipient + amount))
+
+
+def consumer_borrow(old_debt: int, deficit: int) -> tuple[int, int]:
+    """One annual consumer-credit award: no new borrowing above $30,000 debt."""
+    _money_values(old_debt, deficit)
+    amount = min(deficit, 1_200_000, max(0, 3_000_000 - old_debt))
+    return _decide("money_borrow", (old_debt, deficit, 0),
+                   (old_debt + amount, amount))
+
+
 def world(before, after, action: str, *, heir: str | None = None) -> None:
     """Check final root, including the outer plan's late receipt and history."""
     require(action in YEAR_ACTIONS | SAME_YEAR, "Unclassified world change")
@@ -98,7 +132,7 @@ def world(before, after, action: str, *, heir: str | None = None) -> None:
 
 def seal(world) -> None:
     """Bind a native approval to the exact game payload. No persisted field."""
-    if PROFILE == "linux-m0-v1":
+    if PROFILE == "linux-m1-v1":
         import hashlib
         world._local_authorization = hashlib.sha256(world.model_dump_json().encode()).hexdigest()
 
@@ -109,7 +143,7 @@ def snapshot(old, new) -> None:
     The unversioned Python storage API also supports same-year fixture edits.
     Multiple unsaved TUI years must have an unbroken Director sequence.
     """
-    if PROFILE == "linux-m0-v1":
+    if PROFILE == "linux-m1-v1":
         import hashlib
         require(new._local_authorization == hashlib.sha256(new.model_dump_json().encode()).hexdigest(),
                 "No approval for this exact snapshot")

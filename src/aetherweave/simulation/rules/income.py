@@ -65,6 +65,10 @@ def tick_finances(
     - Bankruptcy triggers when debt exceeds 5x annual income AND liquid
       savings are non-positive.
     """
+    # Historical standalone calculator; never an authorized mutation of
+    # canonical accounts. The live budget agent uses exact postings instead.
+    if finances.money_cents is not None:
+        raise ValueError("Legacy finance calculator cannot mutate canonical balances")
     income = mincer_annual_income(
         finances.education_years,
         finances.work_experience_years,

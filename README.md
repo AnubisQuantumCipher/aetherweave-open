@@ -1,10 +1,21 @@
 # AetherWeave: Sovereign Life Simulator
 
-> **v0.12.0 release candidate (playtest).** Source preparation and isolated verification are separate from publishing, installing an app, and migrating existing hosted worlds. See [M0 authority kernel and recovery](kernel/README.md) and [hosted Wasm build](kernel/wasm/README.md).
+> **v0.13.0 candidate (playtest).** Verification, publication and existing-world cutover are separate gates. See [M1 financial authority](kernel/README.md) and [migration notes](reports/financial_authority_v0.13.0.md).
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
+
+## v0.13.0 — Verified Financial Authority (playtest candidate)
+
+The financial simulation records bounded integer cents for savings, property, other assets, debt principal and realized annual income. Existing dollar fields remain compatibility mirrors; mismatches or unposted edits refuse. The annual budget uses exact cent postings; internal gifts, sibling support and heir settlement transfer exactly the same amount from one recorded account to the other, including debiting the deceased estate. External wages, expenses, borrowing, interest and asset revaluation are explicit rule-driven postings, not a globally conserved economy.
+
+- A new playable life starts with canonical cent balances. Historical archives are read/exported without silently rewriting their money or history. The explicit Python-only historical replay path retains the prior frozen ruleset-1 reference hashes and cannot write back a replayed world as a live save. At the next authorized financial mutation, a detached candidate converts legacy decimal-dollar amounts using round-half-even; values already expressed to cents are unchanged. A legacy subcent amount rounds by at most half a cent. Negative, nonfinite or out-of-domain monetary values refuse rather than being silently repaired.
+- Each stock is bounded to 0–1,000,000,000,000 cents (USD-equivalent $10 billion); debt remains a separate stock. New annual consumer borrowing cannot exceed the amount of the deficit, $12,000, or the available $30,000 consumer limit; accrued debt above that ceiling is preserved rather than forgiven. Wage quotes carry unit information and bounded exact cents. Historical narrative amounts are not balances.
+- Runtime financial operations are replayed against the prior account, with paired transfers bound to donor/recipient identities and fields. A missing, malformed or wrong arithmetic result refuses the staged commit.
+- The qualified profiles are intended to be mandatory `linux-m1-v1` (staged x86-64 Linux) and `wasm-m1-v1` (Sites). The portable source/wheel `python-v1` performs the same checked reference arithmetic but does not execute Ada; it is not an Ada-authority deployment. Do not use portable writers against a mandatory-native save without a qualified transition.
+
+See the [M1 financial authority report](reports/financial_authority_v0.13.0.md). Tests and SPARK contract proof apply to their stated boundaries, not real-world economic calibration, all platform behavior or the entire simulation. This is a playtest, not a real-money system.
 
 ## v0.12.0 — M0 authority kernel and hosted interoperability (playtest)
 

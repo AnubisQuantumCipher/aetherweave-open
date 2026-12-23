@@ -14,6 +14,7 @@ chain them inside agent ticks or builder mutations with confidence.
 from __future__ import annotations
 
 from aetherweave.models.finances import FinancesState
+from aetherweave.models import money
 
 # WHY: 5% nominal yield is the long-run broad-market real-return proxy
 # (the original 2% was post-inflation and inconsistent with the engine's
@@ -53,9 +54,15 @@ def apply_passive_growth(
     """
     if finances.liquid_savings <= PASSIVE_GROWTH_FLOOR or growth_factor <= 0.0:
         return finances.model_copy()
-    growable = finances.liquid_savings - PASSIVE_GROWTH_FLOOR
-    new_savings = finances.liquid_savings + growable * PASSIVE_GROWTH_RATE * growth_factor
-    return finances.model_copy(update={"liquid_savings": new_savings})
+    if money.historical_replay():
+        growable = finances.liquid_savings - PASSIVE_GROWTH_FLOOR
+        new_savings = finances.liquid_savings + growable * PASSIVE_GROWTH_RATE * growth_factor
+        return finances.model_copy(update={"liquid_savings": new_savings})
+    growable = finances.cents("liquid_savings") - money.round_cents(PASSIVE_GROWTH_FLOOR)
+    new = finances.model_copy(deep=True)
+    new.post("liquid_savings", credit=money.ratio(growable, money.decimal(PASSIVE_GROWTH_RATE) * money.decimal(growth_factor)))
+    return new
+
 
 
 def apply_asset_forfeiture(
@@ -70,11 +77,11 @@ def apply_asset_forfeiture(
     """
     if crime_kind not in FORFEITURE_KINDS:
         return (finances.model_copy(), 0.0)
-    seized = finances.liquid_savings * ASSET_FORFEITURE_RATE
-    new = finances.model_copy(
-        update={"liquid_savings": finances.liquid_savings - seized}
-    )
-    return (new, seized)
+    seized = money.ratio(finances.cents("liquid_savings"), ASSET_FORFEITURE_RATE)
+    new = finances.model_copy(deep=True)
+    new.post("liquid_savings", debit=seized)
+    return new, seized / 100
+
 
 
 __all__ = [

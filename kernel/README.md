@@ -1,62 +1,13 @@
-# Native Sites playtest
+# AetherWeave authority kernel (M1 candidate)
 
-Run the original AetherWeave simulation directly inside a ChatGPT Site, without a continuously running Mac, Python server or external runner. The browser interface and Site-created MCP plugin use the same authenticated, Site-scoped player identity and revisioned D1 save. Each new player starts empty. The deployment does not contain any saved worlds, credentials or private account identities.
+The Python simulation proposes a bounded fictional state transition. An explicitly selected authority profile checks its scalar year/revision/ambient counters, exact financial postings and same-amount two-account transfers. The SPARK package exposes contracts over integer arithmetic and refusal; Python controls eligibility, actor identity, journal replay, state validation and the persistence transaction. None of the latter is established by Ada proof alone.
 
-## Build from source
+## Profiles
 
-Requires Node 24, Python 3, and Internet access for pinned Pyodide dependencies. The hosted build is mandatory `wasm-m0-v1`, while the portable local source stays `python-v1`. It uses the checked-in qualified static Ada-origin module; no extra server or native subprocess is required. See [toolchain and proof boundary](../../../kernel/wasm/README.md).
+- `python-v1`: reference arithmetic, portable source/wheel; no Ada calls.
+- `linux-m1-v1`: isolated x86-64 Linux stage; the hash-pinned native process executes every authority request. Run `kernel/ci_linux.sh` on a normal Linux host; its strict GNATprove full-contract gate must not be skipped. `python kernel/stage_linux.py /fresh/path` creates a separate staging tree after proof/build. A missing or mismatched binary fails closed.
+- `wasm-m1-v1`: mandatory static compiled Ada-origin Wasm module in Sites. See [reproducible build](wasm/README.md).
 
-1. In this directory, run `npm ci --ignore-scripts`.
-2. Run `python3 build.py`. It checks every upstream input and the exact authority source, policy, profile template, bridge and module digest. It embeds the hosted-only profile inside the engine ZIP, generates static Wasm assets and packages only enumerated source files from this repository. It refuses to overwrite an existing build.
-3. Run `node test.mjs`, `node test-ambient.mjs`, `node test-guided-restart.mjs`, `node test-onboarding.mjs`, `node test-pilot-limits.mjs`, `node test-recovery.mjs`, `python3 test-wasm-profile.py`, and `python3 tests/ui-correction/run.py`. These exercise exact synthetic-game checkpoint comparisons, player isolation, duplicate/concurrent decisions, browser/API interoperability, mandatory Wasm profile, fail-closed module/bridge faults and metadata compliance in disposable fixtures.
-4. Create a fresh ChatGPT Site with Worker hosting, then run `node configure.mjs <your-fresh-site-project-id>` here. The generated `dist` is the deployment artifact; it contains the Worker, schema, and hosting manifest. Use the official Sites publishing workflow to publish the new Site. Never reuse another player's project ID.
-5. Open the Site, sign in with ChatGPT, and start a new life. If the Site-generated MCP plugin is available in your ChatGPT account, install/connect it and use it in conversation rather than creating a second save.
+M1 preserves the bounded time and ambient contracts and adds `Post_Money` and `Move_Money`. Domain 0..10^12 cents per stock, one credit or debit at a time, refusal for out-of-range, underflow or overflow. The consumer-credit contract additionally limits each annual new borrowing decision to $12,000, available deficit and the $30,000 consumer ceiling; accrued debt above that ceiling cannot take new borrowing. Accepted internal pair transfers have exact conservation; rejected operations leave both inputs unchanged. Seven scalar exports carry canonical signed-64 decimal strings over the JS boundary; no JS Number is used for authority computations.
 
-The release template does not require a runner key, tunnel or extra paid server. Do not substitute a legacy signed runner for the mandatory Wasm authority. Existing signed private Sites need a separately qualified migration and native mandatory fallback binding; do not use this public deployment to overwrite their recovery wrapper. ChatGPT Sites access, sharing, availability, quotas and plugin installation are governed by the platform. A Site-created plugin is initially private to its owner; installation by arbitrary other accounts is **not yet qualified**. A standalone shared playtest is staged separately, and the self-deploy recipe remains a fallback. Do not promise unlimited free hosting. As of December 22, 2026, [official Sites usage and cost documentation](https://learn.chatgpt.com/docs/sites/usage-and-cost) describes a free hosting window through January 31, 2027, followed by planned charges above account-specific monthly allowances. Database-backed Sites have a base cost plus storage and traffic; app request limits are not platform billing limits. Recheck current account usage and terms before broadening a hosted playtest.
-
-### Boundaries
-The game engine is the source of truth. No action is executed without an explicit decision. A successful turn commits exactly one next revision. If interrupted, `retry_pending` can retry the same current pending job without creating another. Unsupported guest identities, stale revisions, cross-player job IDs and anonymous/cross-origin browser writes are refused. This playtest has finite revision and checkpoint limits; it is not an unlimited-scale production service. The web page offers a guided first session and returning-player review, not the full terminal UI.
-
-### Dependencies and licenses
-The build downloads upstream Pyodide 0.27.7 (MPL-2.0, with bundled CPython and third-party components under their respective licenses), official wheel artifacts, and Miniflare test dependencies using the pinned npm lock. The build script modifies loader behavior locally to use static Worker modules; upstream Pyodide binaries and patched loader source are not checked in. The Ada-origin authority module and small synthetic failure-test Wasm fixtures are checked in as hash-pinned application artifacts generated from reviewed source, not third-party compiler or runtime binaries. Retain upstream license notices and comply with their terms if redistributing a built runtime. See [Pyodide repository and license](https://github.com/pyodide/pyodide/tree/0.27.7) and [CPython license](https://docs.python.org/3/license.html). AetherWeave's own source remains MIT.
-
-## Living Relationships
-
-Use Relationships in the browser or `relationship_contacts`, `relationship_scene`, and `relationship_interact` in ChatGPT. Read a contact’s available decisions, then explicitly authorize one using the exact current revision and evidence ID. A conversation read never changes the save. A committed relationship decision does not advance time.
-
-## Dot-native play and opt-in recaps
-
-The plugin exposes a standard MCP Apps dashboard with optional ChatGPT sidebar/thread entrypoints. The v0.12 metadata correction keeps the dashboard bytes, URI, tool descriptors and CSP unchanged and fixes complete/private/no-cache discovery/resource envelopes; synthetic metadata checks do not establish that every client renders the widget. It uses the same tools as the conversation and browser. Availability depends on the ChatGPT client and account. Ask your Dot to show your family tree or read a contact’s scene. Ask for a periodic recap only if desired: read `life_recap` with explicit opt-in and remember the last confirmed next_cursor for the same life; do not advance time or duplicate notices. Hosted MCP Events webhook delivery is not advertised until callback verification and connection-time address validation can be safely qualified on this host.
-
-## Player-owned worlds and planned years
-
-The browser's checkpoint panel supports an authenticated JSON download and empty-account restore. See [portable saves](PORTABLE-SAVES.md). To erase the active playtest game, export a copy first if desired, type ERASE MY WORLD and confirm while the current revision is still current; pending decisions are refused. This removes the active records, jobs and pilot counters in a single database batch; it does not make promises about service-side retention/backups.
-
-Ask for `year_plan` or choose Plan the year to see actual scenario-specific options with reasons and tradeoffs. Only an explicitly chosen offered plan ID and exact revision may be executed by `play_planned_year`. One year advances; receipts distinguish initial effects from observed whole-year changes. Old menu choices remain available. The guide presents at most three recommended eligible plans by default, with a local expand control for the full list. Returning players can see the last measured outcome and follow a recorded relationship lead, when one exists. Opening a guide or memory is read-only. A pending decision offers only recovery; the guide cannot create a competing turn. Run `node test-guided-restart.mjs` to reproduce two explicit years across a fresh Worker process and durable local D1 save.
-
-The limited shared pilot uses 100 account admissions and 360 expensive/mutating requests per owner per server-clock hour. Direct personal Site-hosted plugin sharing is not supported by current personal-account policy; see [official guidance](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites). Public plugin directory review is a separate process.
-
-Optional real browser qualification: after building, run `node tests/mobile-preview.mjs --synthetic-test-only` locally; in a separate terminal with Playwright and Chromium installed, run `AETHERWEAVE_TEST_CHROMIUM=/path/to/chromium python tests/mobile_preview_check.py`. This fixture uses only a disposable synthetic owner on loopback. It is not a deployed authentication path and must never be deployed.
-
-
-## Dot-native conversations (v0.10.0)
-
-- Ask “What are my choices this year?” Use `voice_plan` for at most three actual eligible choices. For follow-ups use its exact `plan_id` and optionally a known `target_id`; the result explains constraints and current recorded attitudes, not a guaranteed future reaction.
-- Ask “What does this person remember from 2038?” Use `relationship_contacts` to identify the person, then `inspect_contact` with that contact ID and `memory_year`; omit the year for ranked recent shared records. No evidence means no recorded qualifying event, not proof nothing happened.
-- When the player explicitly chooses a plan, call `play_planned_year` once using its exact current revision and offered plan ID. Do not turn a question into a decision, or describe a pending turn as committed.
-- Ask for a life briefing only on request: `life_recap(opt_in=true)`. Keep the returned `next_cursor` and page through `has_more`; on a life/generation switch refresh intentionally. A recurring Dot recap requires separate user opt-in. It should read committed state, remain quiet if no meaningful new event or changed commitment, and never advance time. No scheduled task is created by the game.
-- Ask for a life journal: `life_journal` returns a bounded JSON page with evidence indexes and family context. Follow `next_cursor` only at the same committed revision. If stale, start a fresh journal. The browser can download each page. This is fictional history, not a complete restore archive or authenticated record. The checksummed portable save remains the transfer/recovery mechanism.
-
-New lives use simulation ruleset 2. A loaded historical ruleset-1 save
-remains readable without rewriting committed events. Read-only plan
-previews describe the eligible future corrected rules; the authorized
-next-year commit upgrades only the staged copy. Historical records and
-paused worlds are preserved. No automatic life advancement is performed.
-A save checksum protects integrity against accidental corruption, not
-authenticity; prior conversation memories are not the save.
-
-Voice-first means the tool output can be read aloud without a dashboard; transport tests exercise MCP and browser with synthetic worlds. They do not prove every device supports the same tools, actual speech recognition, external account installation, or public retention. See the [official capability research](../../../reports/dot_native_research_v0.10.0.md) for the platform boundaries.
-
-## While you were away (v0.11.0)
-
-The optional hosted ambient journal records small moments on return, using the host clock. It never advances the annual simulation or changes major decisions. Use the browser panel, or the revision-bound `ambient_status`, `configure_ambient` and `collect_ambient` tools from Dot or ChatGPT. See the [ambient guide](AMBIENT-LIFE.md) for caps, pause and restore. No automatic schedule is enabled.
+The native executable tests are independent integer comparisons; transport probes and fault controls are tested. The whole Python/JS simulation, compiler, database, import provenance and actual hosting availability are not formally proved. Legacy external runner writes remain refused on mandatory hosted profiles. See [M1 report](../reports/financial_authority_v0.13.0.md).

@@ -20,5 +20,6 @@ with outfile.open("w") as f:
     spec=importlib.util.spec_from_file_location("original_m0_matrix",p);mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
     r=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromModule(mod));assert r.wasSuccessful()
     runpy.run_path(str(native/"tests/test_successors.py"),run_name="__main__")
+    runpy.run_path(str(native/"tests/test_money.py"),run_name="__main__")
  finally:subprocess.run=orig
 print("RECORDED",sum(counts.values()),counts)

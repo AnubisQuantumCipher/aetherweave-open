@@ -2,8 +2,8 @@
 import json
 import re
 
-PROFILE = "wasm-m0-v1"
-_BINDING = 'profile=wasm-m0-v1;abi=scalar-i64-v1;ads=17530010f0ff0effb70668ff1b85d06fbd967bca2d59b42aa476115593ffd59b;adb=3f570735e3217ee377e3a8aa5976e32e959f1179fdab101c35708c682b897598;base=1bb908005f15d465970085e2a8fdb952897a6504b13690f9cc846f6d9ebdb4e9;module-sha256=b53ba6c720115e2bbf6080360b1dcf7a8a10f2f7cd4af52bdbce0a0063d81d80'
+PROFILE = "wasm-m1-v1"
+_BINDING = 'profile=wasm-m1-v1;abi=scalar-i64-v3;ads=31bcff37dc36b37ec6bc6e25a0c1d73a31d6fd4ba7449e0a09d429f037b8690f;adb=dfe6b8bce6ef61237881f60a1b3c5b91facefec32480ddc34715f017a6b978e8;base=663fce543083ede432d25c4c4c4206975a63a9f15396c19b2d01917ff9a66526;module-sha256=094e136fa41328fcafe06d1c1f64a140ca6a5928afba12bc2d8faee53814ce85'
 _call = None
 
 def bind_authority(callback, binding):
@@ -13,9 +13,11 @@ def bind_authority(callback, binding):
     _call = callback
     if invoke("start", 0, 0, 0) != (2000, 1):
         raise RuntimeError("Hosted authority probe failed")
+    if invoke("money_post",75,25,0)!=(100,0) or invoke("money_transfer",75,25,50)!=(25,75) or invoke("money_borrow",2500000,1800000,0)!=(3000000,500000):
+        raise RuntimeError("Hosted money authority probe failed")
 
 def invoke(mode, *values):
-    arities = {"start":3,"new":3,"resume":3,"same":3,"year":3,"tick":3,"hold":3,"collect":4}
+    arities = {"start":3,"new":3,"resume":3,"same":3,"year":3,"tick":3,"hold":3,"collect":4,"money_post":3,"money_transfer":3,"money_borrow":3}
     if (_call is None or type(mode) is not str or arities.get(mode) != len(values)
             or not all(type(n) is int and -(2**63) <= n < 2**63 for n in values)):
         raise RuntimeError("Hosted M0 unavailable or invalid request")

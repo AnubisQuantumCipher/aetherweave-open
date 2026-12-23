@@ -16,7 +16,7 @@ sys.path[:0] = [str(root / name) for name in
                 ("src", "integrations/chatgpt", "integrations/sites/native/source")]
 os.environ.pop("AETHERWEAVE_ALPHA_DB", None)
 from aetherweave import authority, _authority_profile as adapter
-assert authority.PROFILE == "linux-m0-v1" and Path(adapter.__file__).is_relative_to(root)
+assert authority.PROFILE == "linux-m1-v1" and Path(adapter.__file__).is_relative_to(root)
 from aetherweave.persistence import store
 from aetherweave import mcp_server as mcp
 from aetherweave.simulation.engine import default_director, create_initial_world, TurnAbortedError

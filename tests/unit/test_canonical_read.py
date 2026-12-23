@@ -110,7 +110,7 @@ def test_canonical_prose_mentions_incarcerated_when_status_is_incarcerated(
     ))
     # Drop occupation + income so the structural invariants hold.
     prot.career.current_occupation = None
-    prot.finances.annual_income = 0.0
+    prot.finances.set_cents("annual_income", 0)
     save_world(world, life_id=minted["life_id"])
 
     res = _call(mcp_server.get_canonical, life_id=minted["life_id"])
@@ -169,7 +169,7 @@ def test_canonical_invariants_fail_when_incarcerated_protagonist_has_income(
     ))
     # Deliberately violate the SSOT: incarcerated protagonist with a wage.
     prot.career.current_occupation = None
-    prot.finances.annual_income = 75_000.0
+    prot.finances.set_cents("annual_income", 7_500_000)
     save_world(world, life_id=minted["life_id"])
 
     res = _call(mcp_server.get_canonical, life_id=minted["life_id"])

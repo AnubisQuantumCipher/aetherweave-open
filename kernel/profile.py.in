@@ -4,13 +4,13 @@ import hashlib
 import subprocess
 import re
 
-PROFILE = "linux-m0-v1"
+PROFILE = "linux-m1-v1"
 _DIGEST = "@DIGEST@"
-_EXE = Path(__file__).resolve().with_name("_authority_m0")
+_EXE = Path(__file__).resolve().with_name("_authority_m1")
 
 
 def invoke(mode: str, *values: int) -> tuple[int, ...]:
-    if (mode not in {"start", "new", "resume", "same", "year", "tick", "hold", "collect"}
+    if (mode not in {"start", "new", "resume", "same", "year", "tick", "hold", "collect", "money_post", "money_transfer", "money_borrow"}
             or len(values) != (4 if mode == "collect" else 3)
             or not all(type(n) is int and -(2**63) <= n < 2**63 for n in values)):
         raise RuntimeError("Invalid M0 request")

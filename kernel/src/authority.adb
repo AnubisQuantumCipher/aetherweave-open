@@ -61,6 +61,42 @@ package body Authority with SPARK_Mode => On is
       Transfer (Donor, Recipient, Amount, Accepted);
       return Accepted and then New_Donor = Donor and then New_Recipient = Recipient;
    end Transfer_Receipt_Allowed;
+   procedure Post_Money (Old, Credit, Debit : Number;
+                         Next : out Number; Accepted : out Boolean) is
+   begin
+      Next := Old;
+      Accepted := Posting_Allowed (Old, Credit, Debit);
+      if Accepted then
+         Next := Old + Credit - Debit;
+      end if;
+   end Post_Money;
+
+   procedure Move_Money (Donor, Recipient, Amount : Number;
+                         Next_Donor, Next_Recipient : out Number;
+                         Accepted : out Boolean) is
+   begin
+      Next_Donor := Donor;
+      Next_Recipient := Recipient;
+      Accepted := Move_Allowed (Donor, Recipient, Amount);
+      if Accepted then
+         Next_Donor := Donor - Amount;
+         Next_Recipient := Recipient + Amount;
+      end if;
+   end Move_Money;
+
+   procedure Borrow_Consumer (Old, Deficit, Reserved : Number;
+                              Next, Borrowed : out Number;
+                              Accepted : out Boolean) is
+   begin
+      Next := Old;
+      Borrowed := 0;
+      Accepted := Borrow_Request_Allowed (Old, Deficit, Reserved);
+      if Accepted then
+         Borrowed := Consumer_Borrowing (Old, Deficit);
+         Next := Old + Borrowed;
+      end if;
+   end Borrow_Consumer;
+
    procedure Advance (Kind : Operation; Y, R, Target : Number;
                       Next_Y, Next_R : out Number; Accepted : out Boolean) is
    begin
