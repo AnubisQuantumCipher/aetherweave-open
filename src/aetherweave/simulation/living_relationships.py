@@ -335,6 +335,9 @@ def _recap_kind(event: Event) -> str | None:
     if direct is not None:
         return direct
     tags = set(event.tags)
+    if event.origin == "rule:shared_ambition" and len(event.tags)==3 and event.tags[0]=="shared_ambition" and event.tags[1] in {
+            "proposed", "counter_proposed", "accept", "counter", "decline", "annual_measurement", "withdrawn", "achieved", "expired", "impossible", "declined"}:
+        return "shared_ambition_"+event.tags[1]
     if event.origin == "rule:engine" and event.title.startswith("Death by "):
         if {"death", "terminal_year"} <= tags:
             return "death"  # v2 uses the actual applied vitality delta.

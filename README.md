@@ -1,12 +1,23 @@
 # AetherWeave: Sovereign Life Simulator
 
-> **v0.13.0 candidate (playtest).** Verification, publication and existing-world cutover are separate gates. See [M1 financial authority](kernel/README.md) and [migration notes](reports/financial_authority_v0.13.0.md).
+> **v0.14.0 candidate (playtest).** Build a Future Together: an independently negotiated fictional shared goal built on exact-cent authority. Publication, hosted cutover, physical device qualification and player evidence are separate gates.
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
 
-## v0.13.0 — Verified Financial Authority (playtest candidate)
+## v0.14.0 — Build a Future Together (playtest candidate)
+
+Propose a fictional home-readiness ambition to a known adult contact. The other character has a separate, bounded prospective budget and can independently accept, counter, decline, or refuse if the recorded facts are inadequate. Nothing is agreed on a preview alone. Exact terms, the participant's response, both consents, dated actual measurements and the end of the agreement persist as causal records. A successful goal represents individually owned liquid savings above each agreed reserve, with zero outstanding debt at settlement; it does not buy a home, open a joint account, transfer assets or establish romance.
+
+- Ask Dot or ChatGPT for `shared_ambition_status`, then `preview_shared_ambition` using a real contact, fictional targets and reserves, and a prospective review and deadline (up to five years). The NPC policy uses its actual recorded wages, circumstances, trust and values; no unrecorded past income is invented. A known result requires an explicit confirmed, exact revision-bound `shared_ambition_propose`. For counteroffers, confirm the exact updated terms or withdraw with `shared_ambition_decide`.
+- Only the usual explicit yearly decisions advance time. The participant's own modeled budget ticks once within an accepted agreement's actual annual turn, with no new NPC borrowing and no pooled funds. The game tracks measured progress, delay, respectful withdrawal, refusal, expiration and impossible closure (including death). The single bounded goal arc per world retains terminal records; no replacement arc or inherited consent is supported yet. Existing saved lives acquire no goal automatically.
+- The private stdio MCP playtest, hosted browser and compatible ChatGPT/Dot MCP tools expose the same goal logic. Current shared hosted saves have a finite 1,000-revision limit, a 1.1 MB raw checkpoint limit and 1.5 MB request/native envelopes. Life-card reads now show measured capacity; read-only conversation does not consume revisions. No claim of unlimited platform voice, hosting or campaign length. Export before capacity is exhausted; no quiet truncation or rollover.
+- M1's unchanged bounded Ada/SPARK scalar contracts still protect same-year/year advances and exact monetary postings. The new Python NPC/consent policy, causal event validation, UI, identity and storage logic are tested application controls, not whole-system formal proof. Device-specific behavior and player enjoyment require separate evidence.
+
+See [shared-ambition design and qualification boundaries](reports/shared_ambition_v0.14.0.md).
+
+## v0.13.0 — Verified Financial Authority (playtest)
 
 The financial simulation records bounded integer cents for savings, property, other assets, debt principal and realized annual income. Existing dollar fields remain compatibility mirrors; mismatches or unposted edits refuse. The annual budget uses exact cent postings; internal gifts, sibling support and heir settlement transfer exactly the same amount from one recorded account to the other, including debiting the deceased estate. External wages, expenses, borrowing, interest and asset revaluation are explicit rule-driven postings, not a globally conserved economy.
 

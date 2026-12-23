@@ -14,6 +14,10 @@ from continuity import MAX_PAUSED, Life, Session, advance_favor, offer_card, res
 from legacy import eligible_heirs, open_legacy, resolve_legacy
 Revision = Annotated[int, Field(strict=True, ge=1, le=1000)]
 Seed = Annotated[int, Field(strict=True, ge=0, le=999_999)]
+GoalCents = Annotated[int, Field(strict=True, ge=0, le=10**12)]
+GoalYear = Annotated[int, Field(strict=True, ge=1800, le=5000)]
+GoalDigest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+GOAL_ACTIONS = {"shared_ambition_propose", "shared_ambition_decide"}
 
 
 class DecisionRefused(ValueError):
@@ -41,7 +45,7 @@ def _card(state: Session) -> dict[str, Any]:
     favor = state.favor
     stage = ("ended" if person.death_year is not None else "legacy" if state.legacy is not None
              else "favor" if favor is not None and favor.offered else "playing")
-    return {
+    result = {
         "stage": stage, "revision": state.revision, "name": person.name, "year": year,
         "age": (year if person.death_year is None else person.death_year) - person.birth_year,
         "story": state.story,
@@ -60,6 +64,17 @@ def _card(state: Session) -> dict[str, Any]:
         "heirs": [{"id": child.id, "name": child.name, "age": year-child.birth_year}
                  for child in eligible_heirs(world)] if stage == "ended" else [],
     }
+    goal=world.shared_ambition
+    if goal is not None:
+        terms=goal.current_terms
+        latest=goal.measurements[-1] if goal.measurements else None
+        result["shared_ambition"]={"status":goal.status,"participant_name":world.characters[terms.participant_id].name,
+            "participant_id":terms.participant_id,"combined_target_cents":terms.combined_target_cents,
+            "latest_measured_combined_ready_cents":None if latest is None else latest.protagonist_ready_cents+latest.participant_ready_cents,
+            "latest_measurement_year":None if latest is None else latest.year,
+            "latest_measurement_event_index":None if latest is None else latest.event_index,
+            "note":"Read shared_ambition_status for actual current balances, exact terms and evidence; past measurement is not current compliance."}
+    return result
 
 
 def _current(state: Session, revision: int) -> WorldState:
@@ -190,6 +205,99 @@ def _play_planned_year(state, next_revision, revision: Revision, plan_id: Annota
     return {**_card(state), "plan_receipt": receipt}
 
 
+def shared_ambition_status_for(state: Session) -> dict[str, Any]:
+    """A compact canonical rejoin projection; no world writes or fabricated facts."""
+    world = state.world
+    if world is None:
+        return {"stage":"start", "revision":0, "goal":None, "choices":[]}
+    from aetherweave.simulation import shared_ambitions as ambition
+    ambition.validate_committed_world(world)
+    goal = world.shared_ambition
+    blocked = state.revision >= 1000 or _card(state)["stage"] != "playing"
+    if goal is None:
+        return {"stage":"unstarted", "revision":state.revision, "year":world.current_year,
+                "goal":None, "choices":[] if blocked else ["preview_shared_ambition"],
+                "note":"No shared ambition is recorded. A known living adult may consider a proposal; no relationship status is implied."}
+    terms = goal.current_terms
+    result = {"stage":goal.status, "revision":state.revision, "year":world.current_year,
+              "goal":goal.model_dump(), "terms_digest":terms.digest(), "choices":[],
+              "participant_name":world.characters[terms.participant_id].name,
+              "protagonist_name":world.characters[terms.protagonist_id].name,
+              "review_due":goal.status=="active" and world.current_year>=terms.review_year,
+              "note":"Fictional home-readiness agreement; no joint account, purchase, legal ownership or guaranteed outcome."}
+    if not blocked and terms.protagonist_id == world.protagonist_id:
+        if goal.status == "countered": result["choices"] = ["confirm_counter", "withdraw"]
+        elif goal.status == "active": result["choices"] = ["withdraw", "preview_shared_ambition"]
+    # Historical achievement is not a claim of continued compliance. Return
+    # current actual owned stocks only when both people still exist and live.
+    p = world.characters.get(terms.protagonist_id); n = world.characters.get(terms.participant_id)
+    if p is not None and n is not None and p.death_year is None and n.death_year is None:
+        pc=p.finances.cents("liquid_savings"); nc=n.finances.cents("liquid_savings")
+        pd=p.finances.cents("debt_principal"); nd=n.finances.cents("debt_principal")
+        pr=min(terms.protagonist_target_cents,max(0,pc-terms.protagonist_reserve_cents))
+        nr=min(terms.participant_target_cents,max(0,nc-terms.participant_reserve_cents))
+        result["current_readiness"]={"protagonist_ready_cents":pr,"participant_ready_cents":nr,
+           "combined_ready_cents":pr+nr,"currently_compliant":pr+nr==terms.combined_target_cents and pd==nd==0,
+           "basis":"Current owned balances after respective reserve; not earmarked or jointly owned funds."}
+    return result
+
+
+def shared_ambition_preview_for(state: Session, target_id: str, *, protagonist_target_cents: GoalCents,
+                                participant_target_cents: GoalCents, protagonist_reserve_cents: GoalCents,
+                                participant_reserve_cents: GoalCents, review_year: GoalYear, deadline_year: GoalYear) -> dict[str, Any]:
+    world = state.world
+    if world is None or state.revision >= 1000 or _card(state)["stage"] != "playing":
+        raise DecisionRefused("No shared ambition is available in this stage or at this capacity.")
+    from aetherweave.simulation import shared_ambitions as ambition
+    ambition.validate_committed_world(world)
+    terms=ambition.make_terms(world,target_id,protagonist_target_cents=protagonist_target_cents,
+                              participant_target_cents=participant_target_cents,
+                              protagonist_reserve_cents=protagonist_reserve_cents,
+                              participant_reserve_cents=participant_reserve_cents,
+                              review_year=review_year,deadline_year=deadline_year)
+    return {"revision":state.revision,"year":world.current_year,**ambition.preview(world,terms),
+            "participant_name": world.characters[target_id].name,
+            "note":"Preview only: no agreement, money movement, dating or time advancement until an explicit confirmed commit."}
+
+
+def _shared_ambition_propose(state, next_revision, revision: Revision, target_id: str,
+                               protagonist_target_cents: GoalCents, participant_target_cents: GoalCents,
+                               protagonist_reserve_cents: GoalCents, participant_reserve_cents: GoalCents,
+                               review_year: GoalYear, deadline_year: GoalYear, offer_digest: GoalDigest) -> dict[str, Any]:
+    from aetherweave.simulation import shared_ambitions as ambition
+    staged = _current(state, revision).model_copy(deep=True)
+    try:
+        terms = ambition.make_terms(staged, target_id, protagonist_target_cents=protagonist_target_cents,
+                                    participant_target_cents=participant_target_cents,
+                                    protagonist_reserve_cents=protagonist_reserve_cents,
+                                    participant_reserve_cents=participant_reserve_cents,
+                                    review_year=review_year, deadline_year=deadline_year)
+        goal = ambition.propose(staged, terms, offer_digest)
+    except ValueError as exc:
+        raise DecisionRefused(str(exc)) from exc
+    state.world, state.revision = staged, next_revision
+    state.story = staged.event_log[-1].description
+    return _card(state)
+
+
+def _shared_ambition_decide(state, next_revision, revision: Revision, decision: str,
+                            terms_digest: GoalDigest) -> dict[str, Any]:
+    from aetherweave.simulation import shared_ambitions as ambition
+    staged = _current(state, revision).model_copy(deep=True)
+    try:
+        if decision == "confirm_counter":
+            ambition.confirm_counter(staged, terms_digest)
+        elif decision == "withdraw":
+            ambition.withdraw(staged, terms_digest)
+        else:
+            raise ValueError("Unknown shared-ambition decision")
+    except ValueError as exc:
+        raise DecisionRefused(str(exc)) from exc
+    state.world, state.revision = staged, next_revision
+    state.story = staged.event_log[-1].description
+    return _card(state)
+
+
 def _ambient_transition(state, next_revision, revision: Revision, mode: ambient.Mode, authoritative_now: int) -> dict[str, Any]:
     """Internal host-clock operation; never pass a client-supplied clock."""
     world = _current(state, revision)
@@ -212,6 +320,8 @@ _WRITERS = {
     "play_one_year": _play_one_year,
     "play_planned_year": _play_planned_year,
     "relationship_interact": _relationship_interact,
+    "shared_ambition_propose": _shared_ambition_propose,
+    "shared_ambition_decide": _shared_ambition_decide,
     "resume_life": _resume_life,
     "start_life": _start_life,
 }
@@ -251,11 +361,20 @@ def _validate(old, new, action, args, expected):
     else:
         if action != "ambient_transition":
             from aetherweave.models.money import verify_transition
-            for char in w.characters.values():
-                char.finances.canonicalize()
-                char.career.canonicalize_wage()
+            if action not in GOAL_ACTIONS:
+                for char in w.characters.values():
+                    char.finances.canonicalize()
+                    char.career.canonicalize_wage()
+            else:
+                # Negotiation is a same-year agreement only. Even legacy
+                # subcent balances must not be silently migrated here.
+                require(w.model_dump(exclude={"shared_ambition", "event_log"}) ==
+                        old.world.model_dump(exclude={"shared_ambition", "event_log"}),
+                        "Goal negotiation changed unrelated state")
             verify_transition(old.world, w)
         authority.world(old.world, w, action, heir=args.get("heir_id"))
+        from aetherweave.simulation.shared_ambitions import verify_goal_transition
+        verify_goal_transition(old.world,w,action)
         require(new.paused == old.paused, "Ordinary turn changed paused lives")
         if action == "ambient_transition":
             require(new.model_dump(exclude={"revision", "ambient"}) ==
@@ -270,7 +389,7 @@ def _validate(old, new, action, args, expected):
                     "Invalid legacy closure")
         if action == "answer_family_offer":
             require(new.favor is None, "Offer not consumed")
-        if action == "relationship_interact":
+        if action == "relationship_interact" or action in GOAL_ACTIONS:
             require(new.legacy == old.legacy and new.favor == old.favor,
                     "Unexpected family state change")
         if action in authority.YEAR_ACTIONS:
@@ -295,6 +414,8 @@ def validate_lives(state):
         seeds.add(w.seed)
         from aetherweave.models.money import verify_snapshot
         verify_snapshot(w, canonical=False)
+        from aetherweave.simulation.shared_ambitions import validate_committed_world
+        validate_committed_world(w)
         actor = w.protagonist()
         require(actor.id == w.protagonist_id and actor.is_protagonist and
                 all(k == p.id and p.is_protagonist == (k == actor.id) for k, p in w.characters.items()),

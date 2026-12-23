@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_serializer
 
 from .aspirations import Aspiration
 from .career import CareerState
@@ -24,6 +24,7 @@ from .secrets import Hook, Secret
 from .skill_progress import SkillProgress
 from .substance import SubstanceHabit
 from .traits import TraitVector
+from .shared_ambition import SharedAmbition
 
 
 class Memory(BaseModel):
@@ -260,6 +261,15 @@ class WorldState(BaseModel):
     # the world (and across continue_as_child — the lineage persists).
     # Optional so legacy saves without a prehistory load cleanly.
     world_history: Optional["WorldHistory"] = None
+
+    shared_ambition: SharedAmbition | None = None
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler):
+        out = handler(self)
+        if self.shared_ambition is None:
+            out.pop("shared_ambition", None)
+        return out
 
     @field_validator("schema_version", mode="before")
     @classmethod

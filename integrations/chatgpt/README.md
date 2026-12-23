@@ -48,3 +48,8 @@ A save checksum protects integrity against accidental corruption, not
 authenticity; prior conversation memories are not the save.
 
 Voice-first means the tool output can be read aloud without a dashboard; transport tests exercise MCP and browser with synthetic worlds. They do not prove every device supports the same tools, actual speech recognition, external account installation, or public retention. See the [official capability research](../../reports/dot_native_research_v0.10.0.md) for the platform boundaries.
+
+
+### Shared fictional home-readiness ambition (v0.14 candidate)
+
+`shared_ambition_status` reads a recorded agreement; `preview_shared_ambition` takes an actual adult contact ID, positive individual integer-cent savings targets, separate reserves, review and deadline. Record only the exact offered proposal with explicit player confirmation and `shared_ambition_propose`; `shared_ambition_decide` confirms an exact counteroffer or withdraws. Both writes require current revision (and owner epoch for shared hosted Site) and destructive annotations. No real money, transfer, home purchase, automatic aging or forced romance. The bounded participant budget settles only during an ordinary committed annual turn. Reports/qualification distinguish current readiness from historical achievements and device/hosting limitations.

@@ -507,7 +507,8 @@ def _salient_npcs(world: WorldState, *, max_n: int) -> list[Character]:
         if char is None or char.is_protagonist:
             continue
         out.append(char)
-    return out
+    from aetherweave.simulation.participant_budget import include_tracked_participant
+    return include_tracked_participant(world, out, max_n)
 
 
 def _network_proxy(world: WorldState) -> float:

@@ -325,6 +325,8 @@ def save_world(world: WorldState, life_id: str | None = None) -> Path:
             payload = world.model_dump_json(indent=2).encode()
             candidate = WorldState.model_validate_json(payload)
             verify_snapshot(candidate, canonical=False)
+            from aetherweave.simulation.shared_ambitions import validate_committed_world
+            validate_committed_world(candidate)
             candidate._local_year_span = world._local_year_span
             candidate._local_authorization = world._local_authorization
             authority.snapshot(prior, candidate)
@@ -349,6 +351,8 @@ def load_world(life_id: str, *, acquire: bool = False) -> WorldState:
     try:
         payload = path.read_bytes()
         world = WorldState.model_validate_json(payload)
+        from aetherweave.simulation.shared_ambitions import validate_committed_world
+        validate_committed_world(world)
         world._local_save_token = (str(path.resolve()), hashlib.sha256(payload).hexdigest())
         from aetherweave import authority
         authority.seal(world)
@@ -373,6 +377,8 @@ def list_lives() -> list[dict[str, Any]]:
                 payload = fh.read()
                 updated = int(os.fstat(fh.fileno()).st_mtime)
             world = WorldState.model_validate_json(payload)
+            from aetherweave.simulation.shared_ambitions import validate_committed_world
+            validate_committed_world(world)
             result.append({"id": path.stem, "seed": world.seed, "current_year": world.current_year,
                            "protagonist": world.protagonist().name, "updated": updated})
         except (OSError, ValueError, KeyError) as exc:

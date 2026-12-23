@@ -25,7 +25,7 @@ async def smoke() -> None:
 
             tools = {tool.name: tool for tool in (await session.list_tools()).tools}
             assert set(tools) == {"show_life_card", "start_life", "play_one_year", "continue_as_heir", "choose_legacy",
-                                  "new_life", "resume_life", "recap_life", "answer_family_offer", "read_life_history", "relationship_contacts", "relationship_scene", "relationship_interact", "family_tree", "world_updates", "year_plan", "play_planned_year", "voice_plan", "inspect_contact", "life_recap", "life_journal"}
+                                  "new_life", "resume_life", "recap_life", "answer_family_offer", "read_life_history", "relationship_contacts", "relationship_scene", "relationship_interact", "family_tree", "world_updates", "year_plan", "play_planned_year", "voice_plan", "inspect_contact", "life_recap", "life_journal", "shared_ambition_status", "preview_shared_ambition", "shared_ambition_propose", "shared_ambition_decide"}
             uri = tools["show_life_card"].meta["ui"]["resourceUri"]
             content = (await session.read_resource(uri)).contents[0]
             assert content.mimeType == "text/html;profile=mcp-app"

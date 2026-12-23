@@ -141,3 +141,25 @@ assert.equal(recallReq.params.name,"relationship_scene");assert.equal(recallReq.
 reply({isError:true},recallReq.id);await recall;
 assert.equal(el("title").textContent,"Refresh your saved life");assert.deepEqual(labels(),["Back to life"]);
 console.log("PASS guided subset, local expansion, exact source-linked memory read and uncertain response recovery.");
+
+const sharedEpoch='a'.repeat(32), offer='b'.repeat(64), digest='c'.repeat(64);
+const terms={participant_id:'peer_2020_0',protagonist_id:'p',version:1,protagonist_target_cents:500000,participant_target_cents:300000,protagonist_reserve_cents:100000,participant_reserve_cents:0,combined_target_cents:800000,review_year:2024,deadline_year:2026};
+const readyCard={stage:'playing',revision:42,epoch:sharedEpoch,name:'Test player',year:2023,age:28,choices:[]};
+notify({card:readyCard,capacity:{remaining_revision_writes:40,raw_checkpoint:{headroom_bytes:10000},portable_envelope:{headroom_bytes:9000},low_headroom:true}});assert.match(el('guideHint').textContent,/Low capacity/);
+notify({contact_id:'peer_2020_0',name:'Eli Chen',alive:true,revision:42,epoch:sharedEpoch,year:2023,reply:'Hello',choices:[]});
+el('buttons').children.find(b=>b.textContent==='Check eligibility and preview shared goal').click();
+const beforePreview=messages.filter(m=>m.method==='tools/call').length;
+el('buttons').children.filter(b=>b.children?.length)[0].children[0].value='5000.005';
+el('buttons').children.find(b=>b.textContent==='Preview these terms (read only)').click();assert.equal(messages.filter(m=>m.method==='tools/call').length,beforePreview);
+el('buttons').children.filter(b=>b.children?.length)[0].children[0].value='5000.01';
+el('buttons').children.find(b=>b.textContent==='Preview these terms (read only)').click();const prev=messages.at(-1);assert.equal(prev.params.name,'preview_shared_ambition');assert.equal(prev.params.arguments.protagonist_target_cents,500001);assert.equal(prev.params.arguments.target_id,'peer_2020_0');assert.equal(prev.params.arguments.epoch,undefined);
+reply({structuredContent:{terms:{...terms,protagonist_target_cents:500001,combined_target_cents:800001},offer_digest:offer,revision:42,epoch:sharedEpoch,response:'accept',reason:'compatible',participant_name:'Eli Chen'}},prev.id);await new Promise(r=>setImmediate(r));
+assert.match(el('story').textContent,/\$5000[.]01/);assert.match(el('story').textContent,/not an agreement/);
+const staleGoal=el('buttons').children.find(b=>b.textContent==='Confirm this exact proposal');notify({card:{...readyCard,revision:43,epoch:'d'.repeat(32)}});const n=messages.filter(m=>m.method==='tools/call').length;await staleGoal.click();assert.equal(messages.filter(m=>m.method==='tools/call').length,n);
+notify({card:readyCard});notify({terms,offer_digest:offer,revision:42,epoch:sharedEpoch,response:'refuse',reason:'unknown_budget'});assert.ok(!labels().some(s=>s.startsWith('Confirm this exact')||s.startsWith('Record proposal')));
+notify({terms,offer_digest:offer,revision:42,epoch:sharedEpoch,response:'counter',reason:'unreasonable_target',counter:{...terms,version:2,participant_target_cents:100000,combined_target_cents:600000}});assert.match(el('story').textContent,/Counteroffer/);
+const submitGoal=el('buttons').children.find(b=>b.textContent==='Record proposal and NPC counteroffer').click();const pReq=messages.at(-1);assert.equal(pReq.params.name,'shared_ambition_propose');assert.equal(pReq.params.arguments.offer_digest,offer);assert.equal(pReq.params.arguments.epoch,sharedEpoch);assert.equal(pReq.params.arguments.revision,42);assert.equal(pReq.params.arguments.participant_target_cents,300000);
+reply({structuredContent:{status:'completed',card:{...readyCard,revision:43}}},pReq.id);await submitGoal;
+const goal={status:'countered',terms_history:[{terms:{...terms,version:2,participant_target_cents:100000,combined_target_cents:600000},consents:[]}],measurements:[]};
+notify({stage:'countered',goal,terms_digest:digest,revision:43,epoch:sharedEpoch,choices:['confirm_counter','withdraw']});const counter=el('buttons').children.find(b=>b.textContent==='Confirm this exact counteroffer').click();const cReq=messages.at(-1);assert.equal(cReq.params.name,'shared_ambition_decide');assert.equal(cReq.params.arguments.terms_digest,digest);assert.equal(cReq.params.arguments.decision,'confirm_counter');assert.equal(cReq.params.arguments.epoch,sharedEpoch);reply({structuredContent:{status:'pending',pending:{job_id:'job'},epoch:sharedEpoch}},cReq.id);await counter;assert.ok(!labels().some(x=>x.includes('counteroffer')||x.includes('Withdraw')));
+console.log('PASS shared goal exact fictional cents, offer/terms digests, stale generation refusal, read-only preview and pending suppression');

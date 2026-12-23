@@ -13,6 +13,21 @@ python kernel/stage_linux.py "$dest/review"
 python kernel/tests/test_engine_boundary.py "$dest/review"
 python kernel/tests/test_authoritative.py "$dest/review"
 AETHER_SOURCE="$dest/review" python -m pytest -q "$dest/review/tests/test_financial_transport.py"
+# Qualify the new goal actions and import integrity under the compiled authority,
+# not merely under the portable Python profile. Fail if the imports resolve
+# outside the exact staged native tree.
+(
+    cd "$dest/review"
+    PYTHONPATH="$PWD/src:$PWD/integrations/chatgpt:$PWD/integrations/sites/native/source" python -c '
+from pathlib import Path
+import pytest
+from aetherweave import authority
+assert authority.PROFILE == "linux-m1-v1"
+assert Path(authority.__file__).resolve().is_relative_to(Path.cwd())
+raise SystemExit(pytest.main(["-q", "tests/test_shared_ambition_integration.py",
+                              "tests/test_goal_integrity_audit.py"]))
+'
+)
 python kernel/tests/test_local_stdio.py "$PWD" python-v1
 python kernel/tests/test_local_stdio.py "$dest/review" linux-m1-v1
 echo "Candidate checks passed. Isolated review tree: $dest/review"

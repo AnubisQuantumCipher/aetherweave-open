@@ -115,6 +115,8 @@ jobs:
       - run: node test-epoch.mjs
       - run: python3 test-wasm-profile.py
       - run: node test-financial-hosted.mjs
+      - run: node test-capacity.mjs
+      - run: node test-shared-ambition-hosted.mjs
       - run: FAULT_MODE=wrong-successor node test-financial-hosted.mjs
       - run: FAULT_MODE=trap node test-financial-hosted.mjs
       - run: python3 tests/ui-correction/run.py

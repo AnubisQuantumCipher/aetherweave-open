@@ -12,7 +12,7 @@ from aetherweave.simulation import conversational as conversation
 from aetherweave.simulation import life_journal as journal
 from aetherweave.simulation import ambient_life as ambient
 from continuity import MAX_PAUSED, Life, Session, SessionStore, advance_favor, offer_card, resolve_favor, schedule_favor
-from decisions import execute, _card, _current
+from decisions import execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for
 Revision = Annotated[int, Field(strict=True, ge=1, le=1000)]
 Seed = Annotated[int, Field(strict=True, ge=0, le=999_999)]
 current = ContextVar('aetherweave_request_state')
@@ -187,3 +187,37 @@ def ambient_transition(revision: Revision, mode: ambient.Mode, authoritative_now
     """Internal host-clock operation; never pass a client-supplied clock."""
     with _session(write=True) as state:
         return execute(state, "ambient_transition", dict(revision=revision, mode=mode, authoritative_now=authoritative_now))
+
+
+def shared_ambition_status() -> dict[str, Any]:
+    """Read the current fictional shared goal; no time or save change."""
+    with _session() as state:
+        return shared_ambition_status_for(state)
+
+
+def preview_shared_ambition(target_id: Annotated[str,Field(min_length=1,max_length=128)], protagonist_target_cents: GoalCents,
+                            participant_target_cents: GoalCents, protagonist_reserve_cents: GoalCents,
+                            participant_reserve_cents: GoalCents, review_year: GoalYear, deadline_year: GoalYear) -> dict[str, Any]:
+    """Preview fictional terms and independent NPC response; no commitment."""
+    with _session() as state:
+        return shared_ambition_preview_for(state,target_id,protagonist_target_cents=protagonist_target_cents,
+            participant_target_cents=participant_target_cents,protagonist_reserve_cents=protagonist_reserve_cents,
+            participant_reserve_cents=participant_reserve_cents,review_year=review_year,deadline_year=deadline_year)
+
+
+def shared_ambition_propose(revision: Revision, target_id: Annotated[str,Field(min_length=1,max_length=128)],
+                            protagonist_target_cents: GoalCents,participant_target_cents: GoalCents,
+                            protagonist_reserve_cents: GoalCents,participant_reserve_cents: GoalCents,
+                            review_year: GoalYear,deadline_year: GoalYear,offer_digest: GoalDigest) -> dict[str, Any]:
+    """Commit the explicitly chosen, exact previewed proposal. No year or funds move."""
+    with _session(write=True) as state:
+        return execute(state,"shared_ambition_propose",dict(revision=revision,target_id=target_id,
+            protagonist_target_cents=protagonist_target_cents,participant_target_cents=participant_target_cents,
+            protagonist_reserve_cents=protagonist_reserve_cents,participant_reserve_cents=participant_reserve_cents,
+            review_year=review_year,deadline_year=deadline_year,offer_digest=offer_digest))
+
+
+def shared_ambition_decide(revision: Revision, decision: str, terms_digest: GoalDigest) -> dict[str, Any]:
+    """Confirm the exact counteroffer or withdraw; no year or funds move."""
+    with _session(write=True) as state:
+        return execute(state,"shared_ambition_decide",dict(revision=revision,decision=decision,terms_digest=terms_digest))

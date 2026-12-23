@@ -13,6 +13,7 @@ from aetherweave.models import Event, WorldState
 from aetherweave.models import money
 from decimal import Decimal
 from aetherweave.simulation.rules.finance_growth import apply_passive_growth
+from aetherweave.simulation.budget_policy import allocate
 
 _ESSENTIAL_COST = 18_000.0
 _INCOME_TAX_RATE = 0.20
@@ -63,31 +64,26 @@ class FinancesAgent(AgentBase):
         if age < 18:
             prot.finances = fin
             return []
-        after_tax = income_cents - money.ratio(income_cents, _INCOME_TAX_RATE)
-        # Discretionary spending rises only when essentials are covered.
         budgeting = getattr(world, "_annual_focus", "") == "financial_focus" and (
             ctx is None or ctx.status in {"free","unemployed","retired"}
         )
-        discretionary_rate = 0.30 if budgeting else _DISCRETIONARY_RATE
-        essential = money.round_cents(_ESSENTIAL_COST)
-        costs = essential + money.ratio(max(0, after_tax - essential), discretionary_rate)
-        surplus = after_tax - costs
-        if surplus >= 0:
-            # Pay down outstanding consumer debt before accumulating new cash.
-            debt_payment = min(fin.cents("debt_principal"), surplus)
-            fin.post("debt_principal", debit=debt_payment)
-            fin.post("liquid_savings", credit=surplus - debt_payment)
-            unmet = 0.0
-        else:
-            draw = min(fin.cents("liquid_savings"), -surplus)
-            fin.post("liquid_savings", debit=draw)
-            deficit = -surplus - draw
+        allocation = allocate(
+            income_cents, fin.cents("liquid_savings"), fin.cents("debt_principal"),
+            essential_cents=money.round_cents(_ESSENTIAL_COST),
+            discretionary_rate=0.30 if budgeting else _DISCRETIONARY_RATE,
+            tax_rate=_INCOME_TAX_RATE,
+        )
+        fin.post("debt_principal", debit=allocation.debt_payment_cents)
+        fin.post("liquid_savings", credit=allocation.savings_credit_cents)
+        fin.post("liquid_savings", debit=allocation.savings_draw_cents)
+        unmet = allocation.unmet_cents
+        if unmet:
             from aetherweave import authority
-            next_debt, borrowing = authority.consumer_borrow(fin.cents("debt_principal"), deficit)
+            next_debt, borrowing = authority.consumer_borrow(fin.cents("debt_principal"), unmet)
             fin.post("debt_principal", credit=borrowing)
             if fin.cents("debt_principal") != next_debt:
                 raise ValueError("Consumer credit posting disagrees with authority")
-            unmet = deficit - borrowing
+            unmet -= borrowing
         prot.finances = fin
         events: list[Event] = []
         if unmet > 0:

@@ -346,6 +346,8 @@ def commit_staged_world(world: WorldState, staged: WorldState, *, action: str, h
             char.career.canonicalize_wage()
         money.verify_transition(world, staged)
     authority.world(world, staged, action, heir=heir)
+    from aetherweave.simulation.shared_ambitions import verify_goal_transition
+    verify_goal_transition(world, staged, action)
     if action in authority.YEAR_ACTIONS and world._local_save_token is not None:
         previous = world._local_year_span
         start = previous[0] if previous and previous[1] == world.current_year else world.current_year
@@ -606,6 +608,39 @@ class Director:
             if final_ctx.status == "incarcerated":
                 prot.career.current_occupation = None
             ws._life_context = final_ctx
+            # A bounded shared ambition is settled inside the same annual
+            # staged commit, using this year's actual post-specialist balances.
+            # Terminal life/participant status wins over prospective budgets.
+            if ws.shared_ambition is not None:
+                from aetherweave.simulation import shared_ambitions as ambition
+                from aetherweave.simulation.participant_budget import quote, advance_participant_budget
+                start = len(ws.event_log)
+                terms = ws.shared_ambition.current_terms
+                affected = {terms.protagonist_id, terms.participant_id}
+                cause_index = next((i for i in range(len(ws.event_log)-1, -1, -1)
+                    if ws.event_log[i].year == year and "death" in ws.event_log[i].tags
+                    and affected.intersection(ws.event_log[i].involved)), None)
+                goal = ambition.close_invalid(ws, cause_id=cause_index)
+                if goal is not None and goal.status == "active":
+                    budget = quote(ws, terms.participant_id, reserve_cents=terms.participant_reserve_cents)
+                    if not budget.known:
+                        ambition.close_unavailable(ws, completed_year=year, reason=budget.reason)
+                    else:
+                        # The first budget follows the actual later of both
+                        # exact-term consent events; no retrospective backfill.
+                        first = max(ws.event_log[c.event_index].year for c in goal.terms_history[-1].consents)
+                        begun = first if goal.last_budget_year is None else goal.measurements[0].year
+                        receipt = advance_participant_budget(ws, terms.participant_id,
+                            completed_year=year, started_year=begun,
+                            last_budget_year=goal.last_budget_year,
+                            reserve_cents=terms.participant_reserve_cents)
+                        budget_index = len(ws.event_log)
+                        ws.event_log.append(receipt.event)
+                        ambition.settle_year(ws, completed_year=year, budget_event_index=budget_index)
+                elif goal is not None and goal.status in {"countered", "proposed"}:
+                    ambition.settle_year(ws, completed_year=year)
+                events.extend(ws.event_log[start:])
+                ambition.validate_world(ws)
             # Memory stores recorded facts even for terminal years. No
             # ordinary specialist is invoked after the death record.
             for agent in deferred_memory:

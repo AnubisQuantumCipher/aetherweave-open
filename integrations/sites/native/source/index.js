@@ -12,7 +12,7 @@ const text = {type:"string",minLength:1,maxLength:200};
 const job = {type:"string",pattern:"^[0-9a-f]{64}$"};
 const schema = (properties={},required=[])=>({type:"object",properties,required,additionalProperties:false});
 const tools = [
- {name:"show_life_card",description:"Read the current committed life and pending turn; never advances the game.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
+ {name:"show_life_card",description:"Read the current committed life, pending turn and measured finite save capacity; never advances the game.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
  {name:"start_life",description:"On explicit player request, start a new seed if no life exists. The hosted engine commits the result; if pending, use only the existing retry path.",inputSchema:schema({seed},["seed"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
  {name:"play_one_year",description:"Only after explicit player selection, execute one year against the current revision. A pending result is not a completed turn. A v1 save uses corrected v2 rules on its next explicit year; prior history is retained.",inputSchema:schema({revision:rev,choice_id:text},["revision","choice_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}},
  {name:"new_life",description:"On explicit player request queue pausing the current life and creating another.",inputSchema:schema({revision:rev,seed},["revision"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
@@ -41,7 +41,7 @@ tools.push(
  {name:"year_plan",description:"Offer grounded plans for this fictional character for one year; read-only.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
  {name:"play_planned_year",description:"Commit one explicitly selected offered plan after the player confirms, one year only, with the current revision. Never infer selection from a question. Tell a v1 player about the revised v2 future rules before confirming.",inputSchema:schema({revision:rev,plan_id:{type:"string",minLength:1,maxLength:80}},["revision","plan_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}}
 );
-const conversationTools = new Set(["voice_plan","inspect_contact","life_recap","life_journal"]);
+const conversationTools = new Set(["voice_plan","inspect_contact","life_recap","life_journal","shared_ambition_status","preview_shared_ambition"]);
 const readHints = {readOnlyHint:true,destructiveHint:false,openWorldHint:false};
 const cursorSchema = {type:"string",maxLength:100};
 tools.push(
@@ -56,13 +56,24 @@ tools.push(
  {name:"collect_ambient",description:"On a player asking what happened while away, collect due bounded everyday moments ONLY when they previously enabled ambient life. No year advances, no romance or financial decisions. Read saved status afterward.",inputSchema:schema({revision:rev},["revision"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}}
 );
 tools.push({name:"cancel_pending",description:"Only after explicit confirmation, abandon one exact pending job at its current base. Cannot undo completed work or change a save.",inputSchema:schema({job_id:job,base_revision:{type:"integer",minimum:0,maximum:999},confirmed:{type:"boolean",const:true}},["job_id","base_revision","confirmed"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
+const goalCents={type:"integer",minimum:0,maximum:1000000000000};
+const goalYear={type:"integer",minimum:1800,maximum:5000};
+const goalFields={target_id:{type:"string",minLength:1,maxLength:128},protagonist_target_cents:goalCents,participant_target_cents:goalCents,protagonist_reserve_cents:goalCents,participant_reserve_cents:goalCents,review_year:goalYear,deadline_year:goalYear};
+const goalKeys=Object.keys(goalFields);
+const goalArgs=a=>goalKeys.every(k=>k==="target_id"?validText(a[k],128):k.endsWith("_year")?int(a[k],1800,5000):int(a[k],0,1000000000000));
+tools.push(
+ {name:"shared_ambition_status",description:"Read a fictional shared home-readiness goal, actual readiness, and consent records. No time or save change.",inputSchema:schema(),annotations:readHints},
+ {name:"preview_shared_ambition",description:"Read exact proposed fictional savings/reserve targets and the independent engine-determined NPC response, no state change. Present these terms before asking the player to explicitly confirm.",inputSchema:schema(goalFields,goalKeys),annotations:readHints},
+ {name:"shared_ambition_propose",description:"Only after explicit player confirmation, commit the exact displayed fictional proposal and its offer digest at the current revision. Does not advance years, transfer money or establish a romance. NPC response is independently determined.",inputSchema:schema({revision:rev,...goalFields,offer_digest:job},["revision",...goalKeys,"offer_digest"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}},
+ {name:"shared_ambition_decide",description:"Only after the player explicitly chooses, confirm the exact recorded counteroffer or withdraw from the shared fictional goal. No time or money moves.",inputSchema:schema({revision:rev,decision:{type:"string",enum:["confirm_counter","withdraw"]},terms_digest:job},["revision","decision","terms_digest"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}}
+);
 const mutations=new Set(tools.filter(t=>!t.annotations.readOnlyHint).map(t=>t.name));
 for(const tool of tools)if(mutations.has(tool.name)){
  tool.inputSchema.properties.epoch={type:"string",pattern:"^(initial|[0-9a-f]{32})$"};
  tool.inputSchema.required.push("epoch");
  tool.description+=" Use the exact epoch from the offered read or pending result. Missing/stale epoch: refresh, reassess and confirm again; never replay automatically.";
 }
-const actionNames = new Set([...tools.slice(1,8).map(x=>x.name),"relationship_interact","play_planned_year"]);
+const actionNames = new Set([...tools.slice(1,8).map(x=>x.name),"relationship_interact","play_planned_year","shared_ambition_propose","shared_ambition_decide"]);
 const enc = new TextEncoder();
 const json = (x,status=200)=>Response.json(x,{status,headers:{"Cache-Control":"no-store"}});
 const hash = async x=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(x)))).map(b=>b.toString(16).padStart(2,"0")).join("");
@@ -112,7 +123,25 @@ const cardOf=s=>{
  return card;
 };
 function publicJob(j){return j?{job_id:j.job_id,base_revision:j.base_revision,action:j.action,status:j.status}:null;}
-async function readCard(db,owner){const s=await getState(db,owner),j=await pending(db,owner);return {card:cardOf(s),pending:publicJob(j),engine_status:j?"pending_engine_execution":"committed",note:"Time advances only when the hosted simulation commits the exact next revision."};}
+// Capacity is computed from the exact committed bytes. It is a read-only
+// projection, not an estimate of years or remaining conversation time.
+function checkpointCapacity(state){
+ const revision=state?.revision??0;
+ requireTrue(int(revision,0,1000),"Invalid committed revision");
+ const cp=state?.checkpoint??null;
+ const raw=cp===null?0:enc.encode(cp).length;
+ const portable=cp===null?0:enc.encode(JSON.stringify({format:"aetherweave-save",version:1,revision,checkpoint:cp,checkpoint_sha256:state.checkpoint_sha256})).length;
+ const readBaseline=cp===null?0:enc.encode(JSON.stringify([cp,null,"","contacts",-1,null])).length;
+ const left=1000-revision;
+ return {revision_limit:1000,remaining_revision_writes:left,
+  raw_checkpoint:{used_bytes:raw,limit_bytes:MAX_CHECKPOINT,headroom_bytes:MAX_CHECKPOINT-raw},
+  portable_envelope:{used_bytes:portable,limit_bytes:MAX_REQUEST,headroom_bytes:MAX_REQUEST-portable},
+  native_contacts_input:{used_bytes:readBaseline,limit_bytes:MAX_REQUEST,headroom_bytes:MAX_REQUEST-readBaseline},
+  revision_exhausted:left===0,
+  low_headroom:left<=50||MAX_CHECKPOINT-raw<=100000||MAX_REQUEST-portable<=100000||MAX_REQUEST-readBaseline<=100000,
+  notice:"Finite pilot capacity. Headroom is measured, not a promise of future writes or years. Conversation reads do not consume game revisions; individual writes and reads may be refused by separate limits. Export the committed life if capacity is low."};
+}
+async function readCard(db,owner){const s=await getState(db,owner),j=await pending(db,owner);return {card:cardOf(s),pending:publicJob(j),capacity:checkpointCapacity(s),engine_status:j?"pending_engine_execution":"committed",note:"Time advances only when the hosted simulation commits the exact next revision."};}
 function validateAction(action,a,card){
  if(action==="ambient_transition"){
   requireTrue(keys(a,["revision","mode","authoritative_now"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&["enable","pause","collect"].includes(a.mode)&&int(a.authoritative_now,0,4102444800),"Invalid or stale ambient transition");
@@ -120,6 +149,8 @@ function validateAction(action,a,card){
  }
  requireTrue(actionNames.has(action),"Unsupported action");
  if(action==="start_life"){requireTrue(keys(a,["seed"])&&int(a.seed,0,999999),"Invalid seed");return;}
+ if(action==="shared_ambition_propose"){requireTrue(keys(a,["revision",...goalKeys,"offer_digest"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&goalArgs(a)&&ID.test(a.offer_digest),"Invalid or stale shared goal proposal");return;}
+ if(action==="shared_ambition_decide"){requireTrue(keys(a,["revision","decision","terms_digest"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&["confirm_counter","withdraw"].includes(a.decision)&&ID.test(a.terms_digest),"Invalid or stale shared goal decision");return;}
  if(action==="play_planned_year"){requireTrue(keys(a,["revision","plan_id"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&validText(a.plan_id,80),"Invalid or stale year plan");return;}
  if(action==="relationship_interact"){
   requireTrue(keys(a,["revision","target_id","action","evidence"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&validText(a.target_id)&&validText(a.action)&&(a.evidence===null||int(a.evidence,0,20000)),"Invalid or stale relationship choice");
@@ -219,7 +250,7 @@ async function commitTrusted(db,owner,result,epoch){
     snapshot.world.protagonist_id===(j.action==="continue_as_heir"?args.heir_id:before.world.protagonist_id),"Wrong active life");
  }
  if(["play_one_year","play_planned_year"].includes(j.action))requireTrue(result.card.year===prev.year+1,"Year did not advance exactly once");
- else if(["choose_legacy","answer_family_offer","continue_as_heir","relationship_interact","ambient_transition"].includes(j.action))requireTrue(result.card.year===prev.year,"Non-year action changed game year");
+ else if(["choose_legacy","answer_family_offer","continue_as_heir","relationship_interact","ambient_transition","shared_ambition_propose","shared_ambition_decide"].includes(j.action))requireTrue(result.card.year===prev.year,"Non-year action changed game year");
  requireTrue(enc.encode(JSON.stringify({format:"aetherweave-save",version:1,revision:next,checkpoint:result.checkpoint,checkpoint_sha256:digest})).length<=MAX_REQUEST,"Save would exceed backup limit");
  const cardJson=JSON.stringify(result.card);
  const q1=db.prepare("INSERT INTO players(owner,revision,card_json,checkpoint,checkpoint_sha256,last_job) SELECT ?,?,?,?,?,? WHERE COALESCE((SELECT revision FROM players WHERE owner=?),0)=? AND COALESCE((SELECT checkpoint_sha256 FROM players WHERE owner=?),'')=? AND EXISTS(SELECT 1 FROM jobs WHERE owner=? AND job_id=? AND status='pending') AND EXISTS(SELECT 1 FROM owner_incarnations WHERE owner=? AND epoch=?) ON CONFLICT(owner) DO UPDATE SET revision=excluded.revision,card_json=excluded.card_json,checkpoint=excluded.checkpoint,checkpoint_sha256=excluded.checkpoint_sha256,last_job=excluded.last_job WHERE players.revision=?").bind(owner,next,cardJson,result.checkpoint,digest,id,owner,base,owner,old?.checkpoint_sha256??"",owner,id,owner,epoch,base);
@@ -305,18 +336,21 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
  }
 
  if(conversationTools.has(name)){
+  if(name==="shared_ambition_status")requireTrue(keys(a,[]),"Unexpected shared goal arguments");
+  if(name==="preview_shared_ambition")requireTrue(keys(a,goalKeys)&&goalArgs(a),"Invalid shared goal preview");
   const bounded=(v,n)=>typeof v==="string"&&v.length<=n;
   if(name==="voice_plan")requireTrue(keys(a,["plan_id","target_id"],[])&&(a.plan_id===undefined||bounded(a.plan_id,80))&&(a.target_id===undefined||bounded(a.target_id,200)),"Invalid voice plan query");
   if(name==="inspect_contact")requireTrue(keys(a,["target_id","topic","memory_year"],["target_id"])&&validText(a.target_id)&&(a.topic===undefined||bounded(a.topic,200))&&(a.memory_year===undefined||int(a.memory_year,1800,5000)),"Invalid contact query");
   if(name==="life_recap")requireTrue(keys(a,["cursor","opt_in"],["opt_in"])&&typeof a.opt_in==="boolean"&&(a.cursor===undefined||bounded(a.cursor,100)),"Invalid recap query");
   if(name==="life_journal")requireTrue(keys(a,["cursor","limit"],[])&&(a.cursor===undefined||bounded(a.cursor,100))&&(a.limit===undefined||int(a.limit,1,12)),"Invalid journal query");
   const state=await getState(db,owner);
-  if(!state){if(name==="inspect_contact")throw Error("Start a life first");return {stage:"start",revision:0,events:[],choices:[]};}
+  if(!state){if(["inspect_contact","preview_shared_ambition"].includes(name))throw Error("Start a life first");return {stage:"start",revision:0,events:[],choices:[]};}
   await admitPlayer(db,owner);await allowPilotRequest(db,owner);
   const j=await pending(db,owner);
   // Pending work must never be translated into another offered action.
-  if(j&&["voice_plan","inspect_contact"].includes(name))return {stage:"pending",revision:state.revision,choices:[],pending:publicJob(j),notice:"Read the committed life or retry the pending decision; no new choice is available."};
-  return inspectNative(state.checkpoint,null,"",name,-1,a);
+  if(j&&["voice_plan","inspect_contact","preview_shared_ambition"].includes(name))return {stage:"pending",revision:state.revision,choices:[],pending:publicJob(j),notice:"Read the committed life or retry the pending decision; no new choice is available."};
+  const projection=await inspectNative(state.checkpoint,null,"",name,-1,a);
+  return j&&name==="shared_ambition_status"?{...projection,choices:[],pending:publicJob(j)}:projection;
  }
  // Pilot bounds cover all actual engine execution and heavy model reads.
  // A signed-in visitor merely reading an empty card doesn't reserve a seat.

@@ -74,6 +74,13 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
             raise ValueError("That plan is not currently available; read the current life.")
         selected = by_id[plan_id]
     recommended = [by_id[key] for key in guide["recommended_choice_ids"] if key in by_id]
+    goal = world.shared_ambition
+    if goal is not None and goal.status == "active" and goal.current_terms.protagonist_id == world.protagonist_id:
+        # Select only from genuinely offered annual plans, never synthesize
+        # a career or targeted relationship action the engine did not offer.
+        priority=["financial_focus", "bond:"+goal.current_terms.participant_id, "restore_balance"]
+        keys=list(dict.fromkeys([k for k in priority if k in by_id]+[x["id"] for x in recommended]))
+        recommended=[by_id[k] for k in keys]
     spoken = recommended[:MAX_SPOKEN_CHOICES]
     context = None
     if not target_id and selected and selected["target_id"]:
@@ -89,6 +96,8 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
                            for i, c in enumerate(spoken, start=1))
     else:
         summary = "There is no available annual plan. Review the current life card first."
+    if goal is not None and goal.status == "active" and goal.current_terms.protagonist_id == world.protagonist_id:
+        summary = "An independent shared home-readiness agreement is active. Read its recorded terms and actual progress; no plan guarantees readiness. " + summary
     if p["ruleset_version"] == 1:
         summary = p["ruleset_notice"] + " " + summary
     return {"revision": revision, "year": p["year"], "name": _clip(p["name"], 160),
@@ -158,7 +167,16 @@ def contact_brief(world: WorldState, revision: int, target_id: str, topic: str =
         memory_note = f"Up to {MAX_EXACT_MEMORIES} recent shared or parent-generation records from {memory_year} are shown; exact year takes priority over topic."
     else:
         memory_note = f"No qualifying shared or parent-generation event is recorded for {memory_year}."
-    return {**view, "revision": revision, "read_only": True, "attitudes": attitudes,
+    goal = world.shared_ambition
+    goal_context = {}
+    if goal is not None and target_id == goal.current_terms.participant_id and world.protagonist_id == goal.current_terms.protagonist_id:
+        term = goal.terms_history[-1]
+        # Consent and terms are shared records. Do not present private owner
+        # account balances, raw measurement impacts or secret knowledge as NPC beliefs.
+        goal_context={"shared_ambition":{"status":goal.status,"terms":term.terms.model_dump(),
+            "consents":[c.model_dump() for c in term.consents],"closed_event_index":goal.closed_event_index,
+            "note":"Recorded terms and consent only; current private funds are not asserted as NPC knowledge."}}
+    return {**view, **goal_context, "revision": revision, "read_only": True, "attitudes": attitudes,
             "memories": evidence, "requested_memory_year": memory_year,
             "memory_note": memory_note,
             "spoken_summary": f"{view['name']}. {score} {view['reflection']['summary']} {memory_note}",
