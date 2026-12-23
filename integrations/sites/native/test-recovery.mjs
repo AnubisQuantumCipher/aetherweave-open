@@ -1,3 +1,4 @@
+import {epochFor,epochArgs,omitEpoch} from './test-epoch-helper.mjs';
 import {Miniflare} from 'miniflare';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
@@ -6,16 +7,16 @@ const dir='build/worker';
 const files=['index.js','dashboard.mjs','web.mjs','pilot-limits.mjs','native-engine.mjs','registry.mjs','pyodide.mjs','pyodide.asm.mjs',...fs.readdirSync(dir+'/assets').filter(p=>p.endsWith('.wasm')||p.endsWith('.bin')).map(p=>'assets/'+p)];
 const mf=new Miniflare({modules:files.map(p=>({type:p.endsWith('.wasm')?'CompiledWasm':p.endsWith('.bin')?'Data':'ESModule',path:p,contents:fs.readFileSync(dir+'/'+p)})),compatibilityDate:'2026-07-01',compatibilityFlags:['nodejs_compat'],d1Databases:['DB']});
 let rpcId=0;const owner='synthetic-ambient-A',other='synthetic-ambient-B';
-async function call(name,args={},who=owner){const r=await mf.dispatchFetch('http://localhost/mcp',{method:'POST',headers:{'Content-Type':'application/json',...(who?{'oai-authenticated-user-id':who}:{})},body:JSON.stringify({jsonrpc:'2.0',id:++rpcId,method:'tools/call',params:{name,arguments:args}})});return {http:r.status,json:await r.json()}}
-function ok(r){assert.equal(r.http,200);assert.equal(r.json.result.isError,false,JSON.stringify(r.json));return r.json.result.structuredContent}
+async function call(name,args={},who=owner){args=await epochArgs(mf,who,name,args);const r=await mf.dispatchFetch('http://localhost/mcp',{method:'POST',headers:{'Content-Type':'application/json',...(who?{'oai-authenticated-user-id':who}:{})},body:JSON.stringify({jsonrpc:'2.0',id:++rpcId,method:'tools/call',params:{name,arguments:args}})});return {http:r.status,json:await r.json()}}
+function ok(r){assert.equal(r.http,200);assert.equal(r.json.result.isError,false,JSON.stringify(r.json));return omitEpoch(r.json.result.structuredContent)}
 function denied(r){assert.ok(r.http>=400||r.json.result?.isError===true)}
 const sha=x=>crypto.createHash('sha256').update(x,'utf8').digest('hex');
 try{
- const db=await mf.getD1Database('DB');for(const f of ['0000_players.sql','0001_pilot_limits.sql'])for(const q of fs.readFileSync('source/'+f,'utf8').split('--> statement-breakpoint'))if(q.trim())await db.prepare(q.trim()).run();
+ const db=await mf.getD1Database('DB');for(const f of ['0000_players.sql','0001_pilot_limits.sql','0002_owner_incarnations.sql'])for(const q of fs.readFileSync('source/'+f,'utf8').split('--> statement-breakpoint'))if(q.trim())await db.prepare(q.trim()).run();
  const snapshot=async()=>{const r=await db.prepare('SELECT checkpoint,revision FROM players WHERE owner=?').bind(owner).first();return {...r,active:JSON.parse(JSON.parse(r.checkpoint).active)}};
  const pending=async()=>ok(await call('show_life_card')).pending;
  const insert=async(id,base,action,args)=>db.prepare("INSERT INTO jobs(owner,job_id,base_revision,action,args_json,status) VALUES (?,?,?,?,?,'pending')").bind(owner,id,base,action,JSON.stringify(args)).run();
- const post=async(path,body,origin='http://localhost')=>mf.dispatchFetch('http://localhost'+path,{method:'POST',headers:{'oai-authenticated-user-id':owner,'Content-Type':'application/json',origin},body:JSON.stringify(body)});
+ const post=async(path,body,origin='http://localhost')=>mf.dispatchFetch('http://localhost'+path,{method:'POST',headers:{'oai-authenticated-user-id':owner,'Content-Type':'application/json',origin,'X-AetherWeave-Epoch':await epochFor(mf,owner)},body:JSON.stringify(body)});
  const cancel=(job_id,base_revision=1)=>({job_id,base_revision,confirmed:true});
  assert.equal(ok(await call('start_life',{seed:42})).revision,1);
  const before=await snapshot();
@@ -36,7 +37,7 @@ try{
  denied(await call('cancel_pending',{...cancel(broken),confirmed:false}));
  assert.equal((await post('/save/export',{revision:1})).status,400);
  assert.equal((await post('/save/erase',{revision:1,confirmation:'ERASE MY WORLD'})).status,400);
- const request={name:'cancel_pending',args:cancel(broken)};
+ const request={name:'cancel_pending',args:{...cancel(broken),epoch:await epochFor(mf,owner)}};
  assert.equal((await post('/play',request,'https://other.invalid')).status,403);
  assert.equal((await (await post('/play',request)).json()).result.status,'cancelled');
  denied(await call('retry_pending',{job_id:broken}));

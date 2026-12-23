@@ -112,6 +112,9 @@ jobs:
       - run: node test-onboarding.mjs
       - run: node test-guided-restart.mjs
       - run: node test-recovery.mjs
+      - run: node test-epoch.mjs
+      - run: python3 test-wasm-profile.py
+      - run: python3 tests/ui-correction/run.py
 
   spark-m0:
     name: Linux M0 full proof and integration

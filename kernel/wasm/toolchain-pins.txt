@@ -1,0 +1,9 @@
+# Official publisher paths, exact bytes. Debian hashes were authenticated against signed distro indices in qualification.
+# filename SHA-256 URL
+gh.rpm c2add3b9590457c9bdecced5d24674cb39bacf8dd7fcad702c18a692be3020ea https://github.com/godunko/adawebpack/releases/download/24.0.0/adawebpack-24.0.0-git.fc40.x86_64.rpm
+copr.key c4b19dbcde380e12dacf6e52338e1f859caefdbc52852ffbb7f586f3272aea85 https://download.copr.fedorainfracloud.org/results/reznik/adawebpack/pubkey.gpg
+libllvm16.deb ba0b6f4a348373d82e8c180c8f94ea5e9f0227afe4e01c78e5a66ec71fd2df1e https://deb.debian.org/debian/pool/main/l/llvm-toolchain-16/libllvm16_16.0.6-15~deb12u1_amd64.deb
+libclang-cpp16.deb da5ed3c4619ed5f811f8b70ef12ca53cf3074b03cfbff3dd0e33d429b14f800b https://deb.debian.org/debian/pool/main/l/llvm-toolchain-16/libclang-cpp16_16.0.6-15~deb12u1_amd64.deb
+lld-16.deb 98ee79877233199a62680b5938c53baf677b8704ee1ff8cf3feab56c34e41041 https://deb.debian.org/debian/pool/main/l/llvm-toolchain-16/lld-16_16.0.6-15~deb12u1_amd64.deb
+libgnat-14.deb 1edd2b13324d41e70c25a0172c3c90e4a413aae3312ea0489116e2b573c57885 https://deb.debian.org/debian/pool/main/g/gcc-14/libgnat-14_14.2.0-19_amd64.deb
+wabt.deb f258a5cd377afac3361fc1dcb6fb10e813a88ab32c1895eba63fd7422801e9f1 https://deb.debian.org/debian/pool/main/w/wabt/wabt_1.0.32-1_amd64.deb

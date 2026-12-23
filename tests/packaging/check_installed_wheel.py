@@ -11,6 +11,8 @@ import sys
 import zipfile
 
 import aetherweave
+from aetherweave import authority
+assert authority.PROFILE == "python-v1", "Portable wheel must not embed native/hosted authority"
 from aetherweave.catalogs import catalog_path
 from aetherweave.simulation.engine import create_initial_world, default_director
 from aetherweave.ui.app import AetherWeaveApp
@@ -22,6 +24,7 @@ assert not package.is_relative_to(source.resolve()), package
 assert not Path.cwd().is_relative_to(source.resolve()), Path.cwd()
 
 with zipfile.ZipFile(wheel) as archive:
+    assert not any(n.endswith("/_authority_m0") or n.endswith(".wasm") for n in archive.namelist()), "Portable wheel leaked native/hosted artifact"
     catalogs = sorted((source / "data").glob("*.yaml"))
     assert len(catalogs) >= 15
     assert {f"aetherweave/data/{c.name}" for c in catalogs} == {

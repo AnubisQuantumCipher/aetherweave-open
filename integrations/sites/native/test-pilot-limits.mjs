@@ -5,7 +5,7 @@ import {admitPlayer,allowPilotRequest,MAX_PILOT_ACCOUNTS,MAX_PILOT_REQUESTS_PER_
 const mf=new Miniflare({modules:true,script:"export default {fetch(){return new Response('test')}}",compatibilityDate:"2026-07-01",d1Databases:["DB"]});
 try {
  const db=await mf.getD1Database("DB");
- for(const f of ["0000_players.sql","0001_pilot_limits.sql"])for(const q of fs.readFileSync("source/"+f,"utf8").split("--> statement-breakpoint"))if(q.trim())await db.prepare(q.trim()).run();
+ for(const f of ["0000_players.sql","0001_pilot_limits.sql","0002_owner_incarnations.sql"])for(const q of fs.readFileSync("source/"+f,"utf8").split("--> statement-breakpoint"))if(q.trim())await db.prepare(q.trim()).run();
  await assert.rejects(admitPlayer(db,""));
  await Promise.all(Array.from({length:MAX_PILOT_ACCOUNTS},(_,i)=>admitPlayer(db,"owner-"+i)));
  const count=await db.prepare("SELECT count(*) AS n FROM pilot_accounts").first();

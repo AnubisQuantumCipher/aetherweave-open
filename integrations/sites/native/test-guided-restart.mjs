@@ -1,3 +1,4 @@
+import {epochFor,epochArgs,omitEpoch} from './test-epoch-helper.mjs';
 /* Real native engine + persistent local D1, synthetic owners only.
  * This is an API lifecycle test, not a real ChatGPT sign-in or human UX test. */
 import {Miniflare} from 'miniflare';
@@ -15,30 +16,32 @@ async function boot() {
   mf=new Miniflare({modules,compatibilityDate:'2026-07-01',compatibilityFlags:['nodejs_compat'],d1Databases:['DB'],d1Persist:persistence});
 }
 async function web(name,args={},identity=owner) {
+  args=await epochArgs(mf,identity,name,args);
   const resp=await mf.dispatchFetch('http://localhost/play',{method:'POST',headers:{'Content-Type':'application/json','Origin':'http://localhost','oai-authenticated-user-id':identity},body:JSON.stringify({name,args})});
   const result=await resp.json();
   assert.equal(resp.status,200,JSON.stringify(result));assert.equal(result.ok,true);
-  return result.result;
+  return omitEpoch(result.result);
 }
 let rpcId=0;
 async function mcpRaw(name,args={},identity=owner) {
+  args=await epochArgs(mf,identity,name,args);
   const response=await mf.dispatchFetch('http://localhost/mcp',{method:'POST',headers:{'Content-Type':'application/json',...(identity?{'oai-authenticated-user-id':identity}:{})},body:JSON.stringify({jsonrpc:'2.0',id:++rpcId,method:'tools/call',params:{name,arguments:args}})});
   return {status:response.status,body:await response.json()};
 }
 async function mcp(name,args={},identity=owner) {
-  const r=await mcpRaw(name,args,identity);assert.equal(r.status,200);assert.equal(r.body.result.isError,false,JSON.stringify(r.body));return r.body.result.structuredContent;
+  const r=await mcpRaw(name,args,identity);assert.equal(r.status,200);assert.equal(r.body.result.isError,false,JSON.stringify(r.body));return omitEpoch(r.body.result.structuredContent);
 }
 async function denied(name,args,identity=owner) {
   const r=await mcpRaw(name,args,identity);assert.ok(r.status>=400||r.body.result?.isError===true,JSON.stringify(r.body));
 }
 async function checkpoint(revision) {
-  const resp=await mf.dispatchFetch('http://localhost/save/export',{method:'POST',headers:{'Content-Type':'application/json','Origin':'http://localhost','oai-authenticated-user-id':owner},body:JSON.stringify({revision})});
-  const result=await resp.json();assert.equal(resp.status,200,JSON.stringify(result));return result.result;
+  const resp=await mf.dispatchFetch('http://localhost/save/export',{method:'POST',headers:{'Content-Type':'application/json','Origin':'http://localhost','oai-authenticated-user-id':owner,'X-AetherWeave-Epoch':await epochFor(mf,owner)},body:JSON.stringify({revision})});
+  const result=await resp.json();assert.equal(resp.status,200,JSON.stringify(result));return omitEpoch(result.result);
 }
 try {
   await boot();
   const db=await mf.getD1Database('DB');
-  for(const f of ['0000_players.sql','0001_pilot_limits.sql'])for(const q of fs.readFileSync('source/'+f,'utf8').split('--> statement-breakpoint'))if(q.trim())await db.prepare(q.trim()).run();
+  for(const f of ['0000_players.sql','0001_pilot_limits.sql','0002_owner_incarnations.sql'])for(const q of fs.readFileSync('source/'+f,'utf8').split('--> statement-breakpoint'))if(q.trim())await db.prepare(q.trim()).run();
   const start=Date.now();
   assert.equal((await web('show_life_card')).card.stage,'start');
   const fresh=await web('start_life',{seed:42});
@@ -97,7 +100,7 @@ try {
   const journalReload=await mcp('life_journal',{limit:1});
   assert.equal(journalReload.revision,made.revision);
   assert.deepEqual(await web('life_journal',{limit:1}),journalReload);
-  const restored=await mf.dispatchFetch('http://localhost/save/import',{method:'POST',headers:{'Content-Type':'application/json','Origin':'http://localhost','oai-authenticated-user-id':'synthetic-restored'},body:JSON.stringify(committed)});
+  const restored=await mf.dispatchFetch('http://localhost/save/import',{method:'POST',headers:{'Content-Type':'application/json','Origin':'http://localhost','oai-authenticated-user-id':'synthetic-restored','X-AetherWeave-Epoch':await epochFor(mf,'synthetic-restored')},body:JSON.stringify(committed)});
   assert.equal(restored.status,200,await restored.clone().text());
   assert.deepEqual(await mcp('life_journal',{limit:1},'synthetic-restored'),journalReload);
   assert.deepEqual(await mcp('voice_plan',{},'synthetic-restored'),await mcp('voice_plan'));

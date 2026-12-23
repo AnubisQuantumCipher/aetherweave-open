@@ -1,108 +1,62 @@
-# Linux M0 integration review
+# Native Sites playtest
 
-**Hold for proof and independent review.** This is an isolated change to [v0.11.0 at e0be2d2](https://github.com/AnubisQuantumCipher/aetherweave-open/tree/e0be2d2bc6f14a7464bb76febe8cf679d5859715). It changes no published version or persistent schema. There are two separate build profiles.
+Run the original AetherWeave simulation directly inside a ChatGPT Site, without a continuously running Mac, Python server or external runner. The browser interface and Site-created MCP plugin use the same authenticated, Site-scoped player identity and revisioned D1 save. Each new player starts empty. The deployment does not contain any saved worlds, credentials or private account identities.
 
-* **python-v1** ships in this source tree, its Python wheel and the Pyodide Worker. All use the common Python transition policy. There is no Ada execution claim for these builds.
-* **linux-m0-v1** is generated only by `kernel/stage_linux.py` into a new directory. The profile requires a specific digest-bound Linux executable. The executable supplies the accepted scalar successor. Python checks that response against the exact expected tuple and retains authority over domain rules. A missing or wrong executable, timeout, nonzero exit, malformed or disagreeing result, or stderr refuses the write. No operational fallback switch exists. Staging alone does not certify a build. Use the staged tree directly, never package it as a wheel or Worker.
+## Build from source
 
-## Review from a clean checkout
+Requires Node 24, Python 3, and Internet access for pinned Pyodide dependencies. The hosted build is mandatory `wasm-m0-v1`, while the portable local source stays `python-v1`. It uses the checked-in qualified static Ada-origin module; no extra server or native subprocess is required. See [toolchain and proof boundary](../../../kernel/wasm/README.md).
 
-Use Linux x86_64, Python 3.12, the locked development and Sites dependencies, Node 24 and a temporary data root. Start in the unpacked source. These commands build and test only synthetic data. Leave any production database or key configuration out of the environment.
+1. In this directory, run `npm ci --ignore-scripts`.
+2. Run `python3 build.py`. It checks every upstream input and the exact authority source, policy, profile template, bridge and module digest. It embeds the hosted-only profile inside the engine ZIP, generates static Wasm assets and packages only enumerated source files from this repository. It refuses to overwrite an existing build.
+3. Run `node test.mjs`, `node test-ambient.mjs`, `node test-guided-restart.mjs`, `node test-onboarding.mjs`, `node test-pilot-limits.mjs`, `node test-recovery.mjs`, `python3 test-wasm-profile.py`, and `python3 tests/ui-correction/run.py`. These exercise exact synthetic-game checkpoint comparisons, player isolation, duplicate/concurrent decisions, browser/API interoperability, mandatory Wasm profile, fail-closed module/bridge faults and metadata compliance in disposable fixtures.
+4. Create a fresh ChatGPT Site with Worker hosting, then run `node configure.mjs <your-fresh-site-project-id>` here. The generated `dist` is the deployment artifact; it contains the Worker, schema, and hosting manifest. Use the official Sites publishing workflow to publish the new Site. Never reuse another player's project ID.
+5. Open the Site, sign in with ChatGPT, and start a new life. If the Site-generated MCP plugin is available in your ChatGPT account, install/connect it and use it in conversation rather than creating a second save.
 
-```sh
-export HOME="$(mktemp -d)"
-export XDG_DATA_HOME="$HOME/data"
-unset AETHERWEAVE_ALPHA_DB AETHERWEAVE_LLM AETHERWEAVE_STORYTELLER
-uv sync --locked --extra sites --extra viz
-export PATH="$PWD/.venv/bin:$PATH"
-export PYTHONPATH="$PWD/src:$PWD"
-python -m pytest -q
-python -m pytest -q tests/property/test_coherence_invariants.py
-python -m scripts.sim_harness --lives 5 --seed 123 --strategies family,career,balanced
-bash kernel/ci_linux.sh
-```
+The release template does not require a runner key, tunnel or extra paid server. Do not substitute a legacy signed runner for the mandatory Wasm authority. Existing signed private Sites need a separately qualified migration and native mandatory fallback binding; do not use this public deployment to overwrite their recovery wrapper. ChatGPT Sites access, sharing, availability, quotas and plugin installation are governed by the platform. A Site-created plugin is initially private to its owner; installation by arbitrary other accounts is **not yet qualified**. A standalone shared playtest is staged separately, and the self-deploy recipe remains a fallback. Do not promise unlimited free hosting. As of December 22, 2026, [official Sites usage and cost documentation](https://learn.chatgpt.com/docs/sites/usage-and-cost) describes a free hosting window through January 31, 2027, followed by planned charges above account-specific monthly allowances. Database-backed Sites have a base cost plus storage and traffic; app request limits are not platform billing limits. Recheck current account usage and terms before broadening a hosted playtest.
 
-The last command fetches three public release archives to a temporary directory, checks every digest in `evidence/toolchain-pins.txt` before extraction and calls `verify_linux.sh`. Inspect the pins against the [compiler](https://github.com/alire-project/GNAT-FSF-builds/releases/tag/gnat-15.1.0-2), [prover](https://github.com/alire-project/GNAT-FSF-builds/releases/tag/gnatprove-15.1.0-1) and [builder](https://github.com/alire-project/GNAT-FSF-builds/releases/tag/gprbuild-25.0.0-1) releases. The tested archive versions are GNAT 15.1.0-2, GNATprove 15.1.0-1 and GPRbuild 25.0.0-1. The prover itself prints FSF 15.0 with Why3 1.7.1+git. The [Alire crate notes](https://alire.ada.dev/crates/gnatprove) explain why FSF tools can differ from Pro documentation. A PATH containing these three already verified bin directories is sufficient for the offline command `sh kernel/verify_linux.sh`. This review used the previously checksum-verified tools directly. The new download script and GitHub job were syntax checked only. No hosted CI run was requested.
+### Boundaries
+The game engine is the source of truth. No action is executed without an explicit decision. A successful turn commits exactly one next revision. If interrupted, `retry_pending` can retry the same current pending job without creating another. Unsupported guest identities, stale revisions, cross-player job IDs and anonymous/cross-origin browser writes are refused. This playtest has finite revision and checkpoint limits; it is not an unlimited-scale production service. The web page offers a guided first session and returning-player review, not the full terminal UI.
 
-The strict command runs `prove.sh` before integration. GNATprove must produce a complete successful report for `authority.adb` with run-time safety and functional contracts discharged. Inspect the unit, warning, justified, unproved and assumption counts. Never count an empty report, a flow-only summary or a failed invocation as functional success. The [command-line reference](https://docs.adacore.com/spark2014-docs/html/ug/en/appendix/command_line_invocation.html) distinguishes analysis modes. Check the pinned binary's help first. On this host the official full invocation stopped at the Why3 Unix socket. No documented option in the installed help removed the IPC dependency. Reducing parallelism, suppressing checks or treating cached reports as proof would not resolve that requirement. Use an authorized runner with normal local IPC. Keep the gate red until it succeeds.
+### Dependencies and licenses
+The build downloads upstream Pyodide 0.27.7 (MPL-2.0, with bundled CPython and third-party components under their respective licenses), official wheel artifacts, and Miniflare test dependencies using the pinned npm lock. The build script modifies loader behavior locally to use static Worker modules; upstream Pyodide binaries and patched loader source are not checked in. The Ada-origin authority module and small synthetic failure-test Wasm fixtures are checked in as hash-pinned application artifacts generated from reviewed source, not third-party compiler or runtime binaries. Retain upstream license notices and comply with their terms if redistributing a built runtime. See [Pyodide repository and license](https://github.com/pyodide/pyodide/tree/0.27.7) and [CPython license](https://docs.python.org/3/license.html). AetherWeave's own source remains MIT.
 
-For isolated diagnostics only, these commands reproduce the independent tests even when full proof is unavailable. They never approve a release.
+## Living Relationships
 
-```sh
-gprbuild -p -P kernel/authority_kernel.gpr
-gnatprove -P kernel/authority_kernel.gpr -u authority.adb --mode=flow --checks-as-errors=on --warnings=error --report=all
-python kernel/tests/check_model.py
-python kernel/tests/test_differential.py
-python kernel/tests/test_successors.py
-work=$(mktemp -d)
-python kernel/stage_linux.py "$work/linux"
-python kernel/tests/test_engine_boundary.py "$work/linux"
-python kernel/tests/test_authoritative.py "$work/linux"
-python kernel/tests/test_local_stdio.py "$PWD" python-v1
-python kernel/tests/test_local_stdio.py "$work/linux" linux-m0-v1
-```
+Use Relationships in the browser or `relationship_contacts`, `relationship_scene`, and `relationship_interact` in ChatGPT. Read a contact’s available decisions, then explicitly authorize one using the exact current revision and evidence ID. A conversation read never changes the save. A committed relationship decision does not advance time.
 
-Run the transport checks in both source roots. Configuration generates fresh throwaway test keys only in the temporary directory. Never use a preconfigured deployment tree.
+## Dot-native play and opt-in recaps
 
-```sh
-for tree in "$PWD" "$work/linux"; do
-  (
-    set -eu
-    cd "$tree"
-    export PYTHONPATH="$PWD/src:$PWD"
-    for test in test_stdio test_legacy test_lives test_continuity; do
-      python -B "integrations/chatgpt/$test.py"
-    done
-    node integrations/chatgpt/test_card.mjs
-    cd integrations/sites
-    keys="$(mktemp -d)/synthetic"
-    node configure.mjs appgprj_ci "$keys"
-    bash scripts/build.sh
-    node scripts/validate-artifact.mjs
-    node test-bridge.mjs ../.. "$keys/signing-key.pem"
-  ) || exit 1
-done
-(
-  set -eu
-  cd integrations/sites/native
-  npm ci --ignore-scripts
-  python build.py
-  for test in test test-ambient test-onboarding test-pilot-limits test-guided-restart test-recovery; do
-    node "$test.mjs"
-  done
-)
-```
+The plugin exposes a standard MCP Apps dashboard with optional ChatGPT sidebar/thread entrypoints. The v0.12 metadata correction keeps the dashboard bytes, URI, tool descriptors and CSP unchanged and fixes complete/private/no-cache discovery/resource envelopes; synthetic metadata checks do not establish that every client renders the widget. It uses the same tools as the conversation and browser. Availability depends on the ChatGPT client and account. Ask your Dot to show your family tree or read a contact’s scene. Ask for a periodic recap only if desired: read `life_recap` with explicit opt-in and remember the last confirmed next_cursor for the same life; do not advance time or duplicate notices. Hosted MCP Events webhook delivery is not advertised until callback verification and connection-time address validation can be safely qualified on this host.
 
-## Commit and recovery contract
+## Player-owned worlds and planned years
 
-1. **Director and planned years.** Work on a copy. The annual result must advance exactly one year for a living protagonist, retain seed, actor and event history, and satisfy existing validation. The planned-year outer commit runs the gate again after receipt work. A failed Director must be rebuilt from the committed world before a deliberate retry. The in-memory root and publication are distinct from durable storage.
-2. **Local CLI, TUI and registered MCP writes.** The file sink takes its existing OS lock, checks the original byte-digest token, validates the serialized candidate, checks the successor, then performs the existing atomic file write. A local MCP plan or heir still requires explicit confirmation and the canonical revision digest. A new heir gets an independent file. Multiple unsaved TUI years carry an in-memory checked span. The native profile additionally binds approval to an exact serialized payload. These private Python fields never enter saves. An unchanged old save retains its original bytes. Preserve existing stale/lock and uncertain-durability errors. Reload from disk before any retry.
-3. **Private MCP, memory, SQLite, headless Pyodide and signed runner.** `integrations/chatgpt/decisions.py` owns the ten decision implementations, including the internal host-clock operation. It checks the offered stage, actor, previous history, paused lives, legacy and offer linkage, expected successor, final serialized model and card. Memory, the headless context and SQLite consume a matching before/after permit. SQLite still uses its transaction. `start_life` on a populated session returns the current card. New and resumed lives switch archive entries and disable their clocks. A restored checkpoint is admission of fictional state, never evidence of original gameplay.
-4. **Hosted storage.** Browser actions and authenticated tool calls share the Worker. It checks the saved digest and card, reserves at most one pending request at a base, reuses identical pending work and uses fresh job identities after cancellation. The D1 batch couples the player change to the exact pending job and completion receipt. Re-read uncertain outcomes. The signed service retains its signature and owner checks. Its importer and browser restore only insert into eligible empty accounts. Only the native browser path supports export, import and typed erase. Those storage operations keep their separate database predicates and do not simulate a year.
-5. **Refusal and recovery.** A typed detached decision refusal can release only its matching pending reservation. Other engine errors or interruptions leave work pending. Read the card. On explicit request use `retry_pending` for the same native job, or `cancel_pending` with job ID, exact base and confirmation. The signed runner can finish a pending job or the owner can cancel it. On that bridge `cancel_pending_import` requires the exact unconsumed ticket and confirmation. An orphaned ticket can be retrieved through the existing preparation action. Completed work cannot be deleted by cancellation. If a race changes the reservation, refresh before offering any action. Quotas and job metadata can change even when the fictional world does not.
-6. **Rollback.** This is a disposable build. Keep production binaries, endpoints, databases and saves unchanged. Discard the isolated tree to roll back tests. For any future deployment, stop writers first, preserve exact bytes and outstanding reservations, reconcile completion receipts and verify recovery on copies. Never silently downgrade a native-required world to Python. A cross-version profile/epoch policy must precede mixed-client rollout.
+The browser's checkpoint panel supports an authenticated JSON download and empty-account restore. See [portable saves](PORTABLE-SAVES.md). To erase the active playtest game, export a copy first if desired, type ERASE MY WORLD and confirm while the current revision is still current; pending decisions are refused. This removes the active records, jobs and pilot counters in a single database batch; it does not make promises about service-side retention/backups.
 
-## Kernel scope
+Ask for `year_plan` or choose Plan the year to see actual scenario-specific options with reasons and tradeoffs. Only an explicitly chosen offered plan ID and exact revision may be executed by `play_planned_year`. One year advances; receipts distinguish initial effects from observed whole-year changes. Old menu choices remain available. The guide presents at most three recommended eligible plans by default, with a local expand control for the full list. Returning players can see the last measured outcome and follow a recorded relationship lead, when one exists. Opening a guide or memory is read-only. A pending decision offers only recovery; the guide cannot create a competing turn. Run `node test-guided-restart.mjs` to reproduce two explicit years across a fresh Worker process and durable local D1 save.
 
-`src/authority.ads` specifies the scalar contracts with bounded integer subtypes, explicit data dependencies, case splits and termination. The body uses no heap allocation, recursion, unbounded loops, unchecked conversions or proof assumptions. The CLI parser, process spawning, Python adapter, database and compiler are outside the SPARK proof boundary.
+The limited shared pilot uses 100 account admissions and 360 expensive/mutating requests per owner per server-clock hour. Direct personal Site-hosted plugin sharing is not supported by current personal-account policy; see [official guidance](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites). Public plugin directory review is a separate process.
 
-| Operation | Accepted output |
-| --- | --- |
-| Start | Exactly (0,0,0) becomes (2000,1) |
-| Annual | Year 1800 through 4999 becomes year + 1 |
-| Other active decision | Same year within 1800 through 5000 |
-| New or resume | Year 2000 or the selected archived year |
-| Session revision | 1 through 999 becomes revision + 1, with 1000 terminal |
-| Local tick or hold | Increment or preserve year, with 0 only an ABI sentinel for file revisions |
-| Ambient collection | Use whole 14,400-second slots, consume at most four records, advance clock by all elapsed slots, cap skipped count at 4,102,444,800 and refuse cursor overflow past 1,000,000 |
-| Transfer model | Positive exact cents, sufficient donor and recipient capacity, both balances in 0 through 10^12, exact sum conserved |
+Optional real browser qualification: after building, run `node tests/mobile-preview.mjs --synthetic-test-only` locally; in a separate terminal with Playwright and Chromium installed, run `AETHERWEAVE_TEST_CHROMIUM=/path/to/chromium python tests/mobile_preview_check.py`. This fixture uses only a disposable synthetic owner on loopback. It is not a deployed authentication path and must never be deployed.
 
-Rejected numeric transitions preserve incoming scalars and rejected transfers preserve both balances. No accepted state is returned on an invalid CLI call. The native profile obtains its year, revision and collection values from the executable. The original receipt predicates and `authority_boundary.py` are test helpers. They do not authorize money changes.
 
-**No money migration.** Legacy finances include binary floats and existing rounding rules. A 50-dollar test and the bounded transfer predicate establish no general cent-exact relationship with those fields. Preserve fractional-cent saves. Before introducing a ledger, specify signed debt and account identity, capacity, sources and sinks, rounding and residual policy, taxes, inheritance splits, rollback and an explicit versioned conversion. Reconcile every component on copies and require player consent for any value change.
+## Dot-native conversations (v0.10.0)
 
-## Limits and next experiments
+- Ask “What are my choices this year?” Use `voice_plan` for at most three actual eligible choices. For follow-ups use its exact `plan_id` and optionally a known `target_id`; the result explains constraints and current recorded attitudes, not a guaranteed future reaction.
+- Ask “What does this person remember from 2038?” Use `relationship_contacts` to identify the person, then `inspect_contact` with that contact ID and `memory_year`; omit the year for ranked recent shared records. No evidence means no recorded qualifying event, not proof nothing happened.
+- When the player explicitly chooses a plan, call `play_planned_year` once using its exact current revision and offered plan ID. Do not turn a question into a decision, or describe a pending turn as committed.
+- Ask for a life briefing only on request: `life_recap(opt_in=true)`. Keep the returned `next_cursor` and page through `has_more`; on a life/generation switch refresh intentionally. A recurring Dot recap requires separate user opt-in. It should read committed state, remain quiet if no meaningful new event or changed commitment, and never advance time. No scheduled task is created by the game.
+- Ask for a life journal: `life_journal` returns a bounded JSON page with evidence indexes and family context. Follow `next_cursor` only at the same committed revision. If stale, start a fresh journal. The browser can download each page. This is fictional history, not a complete restore archive or authenticated record. The checksummed portable save remains the transfer/recovery mechanism.
 
-The Python profile preserves legacy low-level file serialization for fixture edits and simple legal year changes. Arbitrary in-process code, old binaries or independent file and SQL writers are outside enforcement. The native executable digest assumes a trusted immutable installation and does not authenticate the calling software. Existing revision-only client requests do not bind an account epoch after erase and recreate. Before rollout, agree on epoch tokens and reject stale generations, qualify job cancellation against real D1 failure modes, bind signatures to a deployment profile and measure process costs. The proof does not cover authorization, durable atomicity, narratives or kinship.
+New lives use simulation ruleset 2. A loaded historical ruleset-1 save
+remains readable without rewriting committed events. Read-only plan
+previews describe the eligible future corrected rules; the authorized
+next-year commit upgrades only the staged copy. Historical records and
+paused worlds are preserved. No automatic life advancement is performed.
+A save checksum protects integrity against accidental corruption, not
+authenticity; prior conversation memories are not the save.
 
-The [GNAT LLVM build instructions](https://github.com/AdaCore/gnat-llvm) require an appropriate compiler toolchain. This host has no qualified Ada-to-Wasm compiler, linker or runtime. [Cloudflare Workers](https://developers.cloudflare.com/workers/runtime-apis/webassembly/) requires precompiled modules for instantiation. The present Worker pins Pyodide assets and a static registry. The Linux executable and its subprocess interface cannot run there. No Ada module was fabricated or shipped. Next qualify a separate statically imported module with bounded scalar parameters and outputs, an ABI version, no undeclared imports, audited initialization and traps, no dynamic compilation and a pinned build. Use BigInt for i64 on the JS side. Demand equivalent reference digests, negative vectors, cold-start costs, no-commit on traps or version mismatch, legacy restores and interrupted-job recovery in an isolated Worker before any hosted authority claim.
+Voice-first means the tool output can be read aloud without a dashboard; transport tests exercise MCP and browser with synthetic worlds. They do not prove every device supports the same tools, actual speech recognition, external account installation, or public retention. See the [official capability research](../../../reports/dot_native_research_v0.10.0.md) for the platform boundaries.
+
+## While you were away (v0.11.0)
+
+The optional hosted ambient journal records small moments on return, using the host clock. It never advances the annual simulation or changes major decisions. Use the browser panel, or the revision-bound `ambient_status`, `configure_ambient` and `collect_ambient` tools from Dot or ChatGPT. See the [ambient guide](AMBIENT-LIFE.md) for caps, pause and restore. No automatic schedule is enabled.

@@ -1,0 +1,30 @@
+"""Generated hosted-only scalar authority profile: no optional fallback."""
+import json
+import re
+
+PROFILE = "wasm-m0-v1"
+_BINDING = 'profile=wasm-m0-v1;abi=scalar-i64-v1;ads=17530010f0ff0effb70668ff1b85d06fbd967bca2d59b42aa476115593ffd59b;adb=3f570735e3217ee377e3a8aa5976e32e959f1179fdab101c35708c682b897598;base=1bb908005f15d465970085e2a8fdb952897a6504b13690f9cc846f6d9ebdb4e9;module-sha256=b53ba6c720115e2bbf6080360b1dcf7a8a10f2f7cd4af52bdbce0a0063d81d80'
+_call = None
+
+def bind_authority(callback, binding):
+    global _call
+    if _call is not None or binding != _BINDING or not callable(callback):
+        raise RuntimeError("Invalid or repeated hosted authority binding")
+    _call = callback
+    if invoke("start", 0, 0, 0) != (2000, 1):
+        raise RuntimeError("Hosted authority probe failed")
+
+def invoke(mode, *values):
+    arities = {"start":3,"new":3,"resume":3,"same":3,"year":3,"tick":3,"hold":3,"collect":4}
+    if (_call is None or type(mode) is not str or arities.get(mode) != len(values)
+            or not all(type(n) is int and -(2**63) <= n < 2**63 for n in values)):
+        raise RuntimeError("Hosted M0 unavailable or invalid request")
+    # Pyodide cross-language boundary carries canonical decimal strings, never JS Number.
+    raw = _call(mode, json.dumps([str(n) for n in values], separators=(",",":")))
+    if type(raw) is not str or len(raw) > 128:
+        raise RuntimeError("Malformed authority reply")
+    result = json.loads(raw)
+    if (type(result) is not list or len(result) != (4 if mode == "collect" else 2)
+            or not all(type(n) is str and re.fullmatch(r"0|[1-9][0-9]{0,18}",n) and int(n) < 2**63 for n in result)):
+        raise RuntimeError("Malformed authority successor")
+    return tuple(map(int,result))

@@ -1,10 +1,26 @@
 # AetherWeave: Sovereign Life Simulator
 
-> **Private review build.** See [Linux M0 integration and recovery](kernel/README.md) for the separate native test profile, installation, required proof gate and synthetic transport tests. Full functional proof is pending. The portable profile uses Python. No release or live deployment is included.
+> **v0.12.0 release candidate (playtest).** Source preparation and isolated verification are separate from publishing, installing an app, and migrating existing hosted worlds. See [M0 authority kernel and recovery](kernel/README.md) and [hosted Wasm build](kernel/wasm/README.md).
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
+
+## v0.12.0 — M0 authority kernel and hosted interoperability (playtest)
+
+AetherWeave now separates the authority **build profiles** while retaining the same Python simulation, player-owned save format, and explicit decisions.
+
+| Build | Authority profile | Boundary |
+| --- | --- | --- |
+| Portable source / wheel | `python-v1` | Default game and local MCP. No Ada execution is claimed. |
+| Isolated Linux x86-64 native stage | `linux-m0-v1` | Mandatory digest-pinned native Ada checker, created by `kernel/stage_linux.py` after proof/build. |
+| Native Sites source build | `wasm-m0-v1` | Mandatory statically imported Ada-origin Wasm scalar kernel; pinned at build, explicit ABI/profile checks at startup, no Python-only fallback. |
+
+The SPARK kernel covers bounded scalar year/revision transitions, life switching and ambient-clock counters. The Python simulation still checks identities, action eligibility, event history, family state and storage transactions. A missing, invalid or disagreeing kernel response cannot commit a transition. The tested fictional cent-transfer primitive is not a migration of the live economy and does not authorize money changes.
+
+The hosted Worker keeps the same browser/MCP tools and save. MCP Apps discovery/resource metadata is corrected without changing dashboard HTML, historical URI, actual tool schema or CSP. This correction is not proof of rendering on an iPhone or every ChatGPT client. No claim of whole-system formal verification, public plugin approval, real-user retention, or automatic in-place upgrades of existing Sites.
+
+Read [the release evidence and boundaries](reports/authority_m0_v0.12.0.md) and [the Linux and native Sites qualification paths](kernel/README.md). Shared Sites additionally bind all mutations to an opaque per-owner world generation so revision numbers reused after erase/reimport cannot authorize cached choices. Existing private signed-runner Sites require a separately qualified recovery overlay and explicit transition plan.
 
 ## v0.11.0 — While you were away (playtest)
 

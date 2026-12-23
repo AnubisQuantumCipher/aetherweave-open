@@ -17,7 +17,7 @@ def require(condition: bool, reason: str) -> None:
 def _decide(mode: str, args: tuple[int, ...], expected: tuple[int, ...]) -> tuple[int, ...]:
     if PROFILE == "python-v1":
         return expected
-    if PROFILE != "linux-m0-v1":
+    if PROFILE not in {"linux-m0-v1", "wasm-m0-v1"}:
         raise RuntimeError("Unrecognized authority profile")
     result = invoke(mode, *args)
     if result != expected or not all(type(n) is int for n in result):

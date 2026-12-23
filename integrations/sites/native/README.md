@@ -60,3 +60,8 @@ Voice-first means the tool output can be read aloud without a dashboard; transpo
 ## While you were away (v0.11.0)
 
 The optional hosted ambient journal records small moments on return, using the host clock. It never advances the annual simulation or changes major decisions. Use the browser panel, or the revision-bound `ambient_status`, `configure_ambient` and `collect_ambient` tools from Dot or ChatGPT. See the [ambient guide](AMBIENT-LIFE.md) for caps, pause and restore. No automatic schedule is enabled.
+
+
+### Shared world-generation guard
+
+Apply the generated migration `drizzle/0002_owner_incarnations.sql` before serving the upgraded Worker. The authenticated read result carries `epoch`; every shared write must use the token actually offered with the decision, along with the required revision or job ID. Browser save routes carry it as `X-AetherWeave-Epoch`; this does not alter the portable file format. Old clients fail closed rather than silently reattaching a stale decision. Refresh and ask the player to choose again. Erasure rotates the generation in the same D1 batch and retains only a minimal owner-to-marker row. Run `node test-epoch.mjs` to reproduce migration, exact backup restore, stale cross-channel requests, owner isolation and conflicting operations in Workerd. Private owner-only signed wrappers have a separate recovery contract and no shared erase route; qualify that overlay separately.

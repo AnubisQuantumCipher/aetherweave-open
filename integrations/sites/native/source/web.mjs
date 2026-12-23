@@ -25,17 +25,19 @@ a{color:#9bdcf3}button,input,.button{font:inherit;border-radius:10px;padding:10p
 export const script = `
 const $=id=>document.getElementById(id);
 let current=null,busy=false;
+const mutations=new Set(["start_life","play_one_year","new_life","resume_life","continue_as_heir","choose_legacy","answer_family_offer","retry_pending","relationship_interact","play_planned_year","configure_ambient","collect_ambient","cancel_pending"]);
 const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]%1000000;
 function setBusy(value){busy=value;for(const b of document.querySelectorAll('button,input'))b.disabled=value;}
 $('seed').value=String(randomSeed());
-async function request(path,body){
- const r=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+async function request(path,body,epoch=current?.epoch){
+ const headers={'Content-Type':'application/json'};if(path.startsWith('/save/'))headers['X-AetherWeave-Epoch']=epoch??'';
+ const r=await fetch(path,{method:'POST',credentials:'same-origin',headers,body:JSON.stringify(body)});
  if(r.status===401){$('auth').hidden=false;$('game').hidden=true;$('retry-read').hidden=true;throw new Error('Sign in to load your world.');}
  const x=await r.json();if(!r.ok||!x.ok)throw new Error(x.error||'Request refused');
  $('auth').hidden=true;$('game').hidden=false;return x.result;
 }
-function call(name,args={}){return request('/play',{name,args});}
-function button(label,fn,secondary=false,container=$('choices')){const b=document.createElement('button');b.textContent=label;b.disabled=busy;if(secondary)b.className='secondary';b.onclick=fn;container.append(b);}
+function call(name,args={}){return request('/play',{name,args:mutations.has(name)?{...args,epoch:current?.epoch??''}:args});}
+function button(label,fn,secondary=false,container=$('choices')){const b=document.createElement('button');b.textContent=label;b.disabled=busy;if(secondary)b.className='secondary';const offeredEpoch=current?.epoch;b.onclick=()=>{if(current?.epoch!==offeredEpoch){$('status').textContent='World generation changed. Refresh before choosing again.';$('game').hidden=true;$('retry-read').hidden=false;return;}fn();};container.append(b);}
 function action(label,name,args){button(label,()=>run(name,args));}
 function resetSection(title,story){$('choices').replaceChildren();$('name').textContent=title;$('story').textContent=story;$('welcome').hidden=true;$('quick-guide').hidden=true;}
 function render(result){
@@ -138,8 +140,8 @@ function renderAmbient(x){
 }
 async function read(name,args,draw){
  if(busy)return;setBusy(true);$('status').textContent='Reading your saved world…';$('retry-read').hidden=true;
- try{draw(await call(name,args));$('status').textContent='Saved world loaded. No time advanced.';}
- catch(e){$('status').textContent=e.message;$('retry-read').hidden=!$('auth').hidden;}
+ try{const x=await call(name,args);if(x.epoch!==current?.epoch)throw Error('World generation changed. Refresh before choosing again.');draw(x);$('status').textContent='Saved world loaded. No time advanced.';}
+ catch(e){$('status').textContent=e.message;$('game').hidden=true;$('retry-read').hidden=!$('auth').hidden;}
  finally{setBusy(false);}
 }
 async function run(name,args={}){
@@ -159,10 +161,10 @@ async function run(name,args={}){
 }
 
 $('export-save').onclick=async()=>{
- if(busy||!current||current.stage==='start')return;setBusy(true);$('status').textContent='Preparing your save…';
+ if(busy||!current||current.stage==='start')return;const offeredEpoch=current.epoch,offeredRevision=current.revision;setBusy(true);$('status').textContent='Preparing your save…';
  try{
-  const x=await request('/save/export',{revision:current.revision});
-  if(x.format!=='aetherweave-save'||x.version!==1||x.revision!==current.revision)throw new Error('Unrecognized save format');
+  const x=await request('/save/export',{revision:offeredRevision},offeredEpoch);
+  if(x.format!=='aetherweave-save'||x.version!==1||x.revision!==offeredRevision)throw new Error('Unrecognized save format');
   const url=URL.createObjectURL(new Blob([JSON.stringify(x)],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='aetherweave-save-r'+x.revision+'.json';a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);$('status').textContent='Your save file is ready to download. Keep it private.';
@@ -171,9 +173,10 @@ $('export-save').onclick=async()=>{
 };
 $('erase').onclick=async()=>{
  if(busy||!current||current.stage==='start'||$('erase-confirm').value!=='ERASE MY WORLD'){$('status').textContent='Type ERASE MY WORLD exactly to confirm.';return;}
- if(!confirm('Permanently erase this playtest account’s active and paused lives? Download your save first if you want to keep them.'))return;
+ const offeredEpoch=current.epoch,offeredRevision=current.revision;
+ if(!confirm('Permanently erase this playtest account’s active and paused lives? A minimal generation marker is retained to reject old requests. Download your save first if you want to keep them.'))return;
  setBusy(true);$('status').textContent='Erasing your game…';
- try{const r=await request('/save/erase',{revision:current.revision,confirmation:'ERASE MY WORLD'});
+ try{const r=await request('/save/erase',{revision:offeredRevision,confirmation:'ERASE MY WORLD'},offeredEpoch);
   if(r.status!=='erased')throw new Error('Erase not confirmed');
   $('erase-confirm').value='';render(await call('show_life_card'));$('status').textContent='Your active game records have been erased.';
  }catch(e){$('status').textContent=e.message+' Refresh before making another change.';$('game').hidden=true;$('retry-read').hidden=!$('auth').hidden;}
@@ -183,11 +186,12 @@ $('restore').onclick=async()=>{
  if(busy||!current||current.stage!=='start')return;
  const f=$('save-file').files?.[0];
  if(!f||f.size===0||f.size>1500000){$('status').textContent='Choose a JSON save file no larger than 1.5 MB.';return;}
+ const offeredEpoch=current.epoch;
  if(!confirm('Restore this fictional world into your empty account? The game will refuse to overwrite any existing life.'))return;
  setBusy(true);$('status').textContent='Checking save and restoring…';$('retry-read').hidden=true;
  try{
   const x=JSON.parse(await f.text());
-  const result=await request('/save/import',x);
+  const result=await request('/save/import',x,offeredEpoch);
   if(result.status!=='restored')throw new Error('Restore not confirmed');
   render(await call('show_life_card'));
   $('status').textContent='Restore complete. Your saved world is loaded.';

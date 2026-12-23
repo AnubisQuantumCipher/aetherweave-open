@@ -15,7 +15,7 @@ a file you own and intend to play. A SHA-256 checksum helps detect accidental
 alterations; it does **not** prove the file came from this service or establish
 that somebody did not edit the world and recompute its checksum.
 
-The browser transport uses authenticated, same-origin JSON POST requests:
+The browser transport uses authenticated, same-origin JSON POST requests. All three routes additionally require the exact opaque generation token from the rendered current world in the `X-AetherWeave-Epoch` header, outside the portable envelope:
 - `/save/export`: send exactly `{"revision": <current committed revision>}`.
   It returns `{"ok":true,"result":<portable envelope>}`. Pending decisions or
   stale revisions are rejected. Download the `result` object, not the response
@@ -52,4 +52,11 @@ and deliberately synthetic identities, not the external ChatGPT sign-in flow.
 
 ## Optional owner-only erase
 
-The shared browser supports deliberate erasure of its own game records when a committed, current revision exists and no decision is pending. The user must type ERASE MY WORLD and confirm. A single database batch removes the player's active checkpoint (including paused worlds), jobs, and pilot admission/rate records. Stale, unauthenticated, and cross-origin requests are refused. Export before erasing to retain a copy. This removes the active records and does not claim to erase retained platform backups or previously downloaded player files. It cannot erase the separate owner-private game or another player's records through a supplied owner ID.
+The shared browser supports deliberate erasure of its own game records when a committed, current revision exists and no decision is pending. The user must type ERASE MY WORLD and confirm. A single database batch removes the player's active checkpoint (including paused worlds), jobs, and pilot admission/rate records. Stale, unauthenticated, and cross-origin requests are refused. Export before erasing to retain a copy. This removes the active records and does not claim to erase retained platform backups or previously downloaded player files. It cannot erase the separate owner-private game or another player's records through a supplied owner ID. A minimal owner-to-random-generation row persists after erasure to invalidate cached commands; it contains no fictional state, saved world or receipts. Erase does not claim account deletion.
+
+
+## World-generation migration and mixed clients
+
+Before starting this Worker, apply migration `0002_owner_incarnations.sql` once after the existing players and pilot tables. It creates a fresh opaque generation marker for existing players and pending genesis jobs without rewriting their checkpoint or receipt bytes. All writes, including cancellation, retry, start, import and erase, must carry the currently offered generation. An old client that sent only an integer revision is refused: refresh the actual life card, then explicitly choose again. Never silently attach a freshly fetched token to a cached decision. The special `initial` token is confined to a never-admitted world; a previously erased owner uses the newly rotated server-issued token instead.
+
+The revision remains an integer inside the canonical archive. The epoch is a separate authenticated-transport concurrency guard, not a credential or signature; identity checks remain mandatory. No epoch is added to the portable envelope, so restoring an exact archive does not restore authority for old commands. An erased world can be restored at the same revision, but old action, erase and pending-job commands still fail. This guarantee is tested on a disposable Workerd database with the mandatory Ada/Wasm scalar authority.

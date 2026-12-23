@@ -22,6 +22,7 @@ h1{margin:.35em 0 .15em;font-family:Georgia,serif}p{line-height:1.55;white-space
 const byId = id => document.getElementById(id);
 let seq = 0, current = null, panel = null, busy = false, expandedPlans = false;
 const pending = new Map();
+const mutations=new Set(["start_life","play_one_year","new_life","resume_life","continue_as_heir","choose_legacy","answer_family_offer","retry_pending","relationship_interact","play_planned_year","configure_ambient","collect_ambient","cancel_pending"]);
 const post = message => parent.postMessage({jsonrpc:"2.0",...message},"*");
 function rpc(method, params) {
   const id = ++seq;
@@ -35,7 +36,7 @@ function consume(result) {
   if (result?.isError) throw Error("The simulation rejected that action. Reopen the card and try again.");
   const response = result?.structuredContent;
   if (response?.status==="pending" || response?.pending) {
-    current=response.card??current;panel={pending:response.pending??response};draw();return true;
+    current=response.card??current;panel={pending:response.pending??response,epoch:response.epoch};draw();return true;
   }
   if (Array.isArray(response?.contacts)||Array.isArray(response?.nodes)||response?.contact_id||Array.isArray(response?.choices)&&typeof response?.character_id==="string"&&response?.skill_limit!==undefined) {
     panel=response;expandedPlans=false;draw();return true;
@@ -57,11 +58,15 @@ window.addEventListener("message", e => {
   if (msg.error) p.reject(Error("The simulation could not complete that action.")); else p.resolve(msg.result);
 });
 function button(label, name, args) {
+  // Capture the token together with the actual offered control; do not
+  // graft a refreshed token onto an old option. Private legacy views omit it.
+  const epoch=panel ? panel.epoch : current?.epoch;
+  const submitted=mutations.has(name)&&typeof epoch==="string"?{...args,epoch}:args;
   const b=document.createElement("button"); b.type="button"; b.textContent=label; b.disabled=busy; if(name==="year_plan")b.className="primary";
   b.addEventListener("click",async () => {
     if (busy) return;
     busy=true; byId("error").textContent=""; draw();
-    try { if(!consume(await rpc("tools/call",{name,arguments:args}))) throw Error("Unexpected result. Reopen the card."); }
+    try { if(!consume(await rpc("tools/call",{name,arguments:submitted}))) throw Error("Unexpected result. Reopen the card."); }
     catch (err) { panel={uncertain:true}; byId("error").textContent=err.message; }
     finally { busy=false; draw(); }
   });
