@@ -52,7 +52,7 @@ REQUIRED = {
         "Run node test-review-remediation.mjs", "Enduring Generations hosted campaign",
         "Run FAULT_MODE=wrong-successor node test-financial-hosted.mjs",
         "Run FAULT_MODE=trap node test-financial-hosted.mjs",
-        "Run python3 tests/ui-correction/run.py",
+        "Run python3 tests/ui-correction/run.py", "Real Chromium mobile and dashboard readiness",
     },
     "Linux M1 full proof and integration": {
         "Verify pinned native kernel on a runner with normal local IPC",

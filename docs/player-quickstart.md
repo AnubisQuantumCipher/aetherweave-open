@@ -1,0 +1,115 @@
+# Start your own life (v0.19.0 prerelease)
+
+AetherWeave is a fictional, player-controlled life simulation. You can ask
+questions, recall memories and talk through choices without moving time.
+Only an explicitly confirmed offered decision advances a fictional year.
+Use the same save across compatible clients; a conversation transcript is
+not a save file.
+
+## Choose the path that matches your account
+
+- **Browser on a phone or computer:** open a Site you've been granted access
+  to, sign in with the authorized ChatGPT account, and choose Start my life.
+  A personal Site's browser link does not install its plugin. You may play
+  in the browser without the plugin.
+- **ChatGPT or Dot:** as the Site owner, use Plugins > Personal > Created by
+  you and connect the plugin for your exact Site. If available on your
+  account and device, ask “Show my saved life without advancing time.”
+  Confirm the character, year and revision before choosing a plan. If the
+  card is unavailable, ask for the result in plain text instead, or use the
+  same signed-in Site in a browser. Do not interpret a failed card as a lost
+  save. Personal-account Site plugins cannot be shared directly with other
+  accounts; each player can self-deploy their own supported Site or use an
+  invited browser-only pilot if available. Public directory admission is
+  a separate process.
+- **Local computer:** download the verified release wheel below. This is a
+  separate local save authority, not a connection to someone else's Site.
+
+See OpenAI's [Site plugin hosting guide](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites),
+[Site sharing guide](https://learn.chatgpt.com/docs/sites/publishing-and-sharing)
+and [native build guide](../integrations/sites/native/README.md). Actual
+platform access, speech support, mobile rendering and billing vary by client
+and account. The public source is open, but no unrelated player's access to
+an owner-only Site is implied.
+
+## Install the official release wheel on macOS or Linux
+
+**Do not run a bare pip or uv install by the name `aetherweave`.** An
+unrelated project occupies that name on PyPI. Our life simulator is not
+distributed there. The only supported release is the wheel from
+[AnubisQuantumCipher/aetherweave-open GitHub releases](https://github.com/AnubisQuantumCipher/aetherweave-open/releases).
+A checked-out source installation using an explicit local path is another
+supported option.
+
+Once the chosen prerelease is published, in an empty directory with Python
+3.11 or newer, download its exact versioned wheel and qualification manifest:
+
+```sh
+base=https://github.com/AnubisQuantumCipher/aetherweave-open/releases/download/v0.19.0
+curl --fail --location --output aetherweave-0.19.0-py3-none-any.whl "$base/aetherweave-0.19.0-py3-none-any.whl"
+curl --fail --location --output qualification-manifest.json "$base/qualification-manifest.json"
+python3 - <<'PY'
+import hashlib, json, pathlib
+wheel = pathlib.Path("aetherweave-0.19.0-py3-none-any.whl")
+manifest = json.loads(pathlib.Path("qualification-manifest.json").read_text())
+entry = manifest["artifacts"][wheel.name]
+if (manifest["repository"] != "AnubisQuantumCipher/aetherweave-open"
+        or manifest["tag"] != "v0.19.0"
+        or entry["bytes"] != wheel.stat().st_size
+        or entry["digest"] != "sha256:" + hashlib.sha256(wheel.read_bytes()).hexdigest()):
+    raise SystemExit("Wheel verification failed: do not install")
+print("Verified release wheel bytes")
+PY
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install './aetherweave-0.19.0-py3-none-any.whl[mcp,web]'
+aetherweave --help
+```
+
+The manifest detects a wrong/corrupt wheel and binds it to the GitHub CI
+receipt. It is not an independent signature or protection against a
+compromised GitHub account. Never fall back to installing an identically
+named project from a package index. The wheel's dependencies are still
+resolved through the ordinary Python package installer; choose a trusted
+package source. For fully pinned source dependencies see the release
+qualification instructions.
+
+For terminal play run `aetherweave`, for a local browser preview
+`aetherweave-web`, or use the trusted local stdio client configuration
+and supported tools in the [README](../README.md#conversational-and-local-mcp).
+The local console and hosted browser saves are separate; use only the
+documented compatible transfer paths.
+
+## The first five minutes
+
+1. Create a fresh life explicitly, then read the name, age/year and
+   saved revision. Ask what your available choices are; do not advance.
+2. Ask why a suggested choice matters, then select one actual offered plan,
+   with its current revision and (in shared Sites) current generation.
+3. Confirm the exact action once, read the resulting committed revision,
+   and only then describe what occurred.
+4. Reopen the same signed-in Site or connected plugin later. First ask for
+   the last committed life and verify the revision. Do not start a second
+   life to recover a missing dashboard.
+5. If a decision is pending or a response is uncertain, read the committed
+   state. Retry only the exact existing pending action if explicitly desired.
+   No automatic retry or annual advancement is permitted. Download a
+   player-owned portable save in the shared browser; test restoration only
+   in a new empty account that owns the file. Do not erase a live world to
+   test recovery.
+
+## Independent acceptance checklist
+
+On a disposable life, measure time to first meaningful choice, verify
+read-only questions do not change revision, and try a confirmed turn, a
+cancelled turn, reconnect, stale choice, and export/restore. Repeat from a
+narrow viewport and with text-only interaction. Try an ineligible contact
+and verify the displayed reason without offering a choice the engine
+refuses. Record exact version, client/account type, device/OS, tool result
+and observed revision, with no personal account details or save shared.
+
+Automated browser emulation and independent model play qualify reproducible
+software behaviors, not a physical phone, actual voice recognition, a
+different real ChatGPT account, retention or enjoyment. An external pilot
+must separately verify access, consent, account-specific isolation, and
+feedback. No automatic collection or telemetry is required.

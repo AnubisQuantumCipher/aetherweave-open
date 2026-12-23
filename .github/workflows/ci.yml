@@ -109,6 +109,7 @@ jobs:
           python -B integrations/chatgpt/test_lives.py
           python -B integrations/chatgpt/test_continuity.py
           node integrations/chatgpt/test_card.mjs
+          node integrations/chatgpt/test_card_entry.mjs
           cd integrations/sites
           node configure.mjs appgprj_ci "$RUNNER_TEMP/aetherweave-test-key"
           bash scripts/build.sh
@@ -156,6 +157,11 @@ jobs:
       - run: FAULT_MODE=wrong-successor node test-financial-hosted.mjs
       - run: FAULT_MODE=trap node test-financial-hosted.mjs
       - run: python3 tests/ui-correction/run.py
+      - name: Real Chromium mobile and dashboard readiness
+        run: |
+          python3 -m pip install playwright==1.62.0
+          python3 -m playwright install --with-deps chromium
+          bash tests/run-mobile.sh
 
   spark-m1:
     name: Linux M1 full proof and integration

@@ -69,3 +69,7 @@ The [published release](https://github.com/AnubisQuantumCipher/aetherweave-open/
 ## v0.18.0 — A Life Worth Returning To
 
 Install the supported MCP 1.x transport using the declared extras or lockfile. The revised guide and voice response supply a short, grounded next moment: a named contact, actual recent initiative, or a recorded promise due before the next year. Read exact-year memories with the recorded actor and participant roles; use `inspect_contact` to distinguish source-linked trust changes from unrecorded causes. Read `relationship_journey_status` for actual eligible invitation contacts; eligibility never guarantees consent. Every mutation still requires an explicitly selected current offer. [Independent synthetic player evidence](https://github.com/AnubisQuantumCipher/aetherweave-open/blob/master/reports/independent_player_v0.18.0.md). Human player and device evidence is separate.
+
+## v0.19.0 real-world playtest readiness
+
+Use the [player quickstart](../../docs/player-quickstart.md) and official GitHub wheel; bare package-name installation resolves a different PyPI project. If the dashboard is missing or unsupported, ask the same plugin for the committed card in plain text. A standalone dashboard can explicitly load a saved life after host initialization; no year advances. Do not retry a potentially committed action without reading the current revision. Contact eligibility is drawn from actual engine prerequisites. The local fixture and browser emulation do not prove phone voice or another account installation.

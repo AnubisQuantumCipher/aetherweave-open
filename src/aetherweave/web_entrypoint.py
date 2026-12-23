@@ -21,8 +21,9 @@ _INSTALL_HINT = (
     "Browser preview requires the textual-serve package, which isn't installed.\n"
     "It ships as an optional extra:\n"
     "  uv sync --extra web                # if you're using uv\n"
-    "  pip install 'aetherweave[web]'     # from a published wheel\n"
-    "  pip install textual-serve          # direct install\n"
+    "  python -m pip install textual-serve  # in the installed game environment\n"
+    "Do not install aetherweave by name from PyPI; that is an unrelated project.\n"
+    "Official game wheels: https://github.com/AnubisQuantumCipher/aetherweave-open/releases\n"
     "Then re-run `aetherweave-web` (or `textual serve aetherweave`)."
 )
 

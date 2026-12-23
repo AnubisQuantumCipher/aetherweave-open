@@ -226,8 +226,9 @@ def relationship_scene(target_id: str, topic: str = "") -> dict[str, Any]:
             raise ValueError("Start a fictional life first.")
         result = relationships.scene(state.world, target_id, topic)
         result["revision"] = state.revision
-        if state.legacy is not None or (state.favor is not None and state.favor.offered):
+        if state.revision >= 1000 or state.legacy is not None or (state.favor is not None and state.favor.offered):
             result["choices"] = []
+            result["invitation_blocker"] = result["shared_goal_participant_blocker"] = "No new decision is available at this saved revision."
         return result
 
 

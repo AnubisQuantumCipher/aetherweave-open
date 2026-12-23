@@ -274,12 +274,21 @@ def _payload(t: Terms) -> dict[str, Any]:
     p = t.model_dump(); p.pop("version");return p
 
 
+def participant_blocker(world: WorldState, target: str) -> str | None:
+    """Read-only prerequisite, not a complete proposal or promise of acceptance."""
+    if world.schema_version != 2 or getattr(world, "_historical_money_replay", False):
+        return "New ambitions unavailable in frozen historical replay"
+    if target == world.protagonist_id or not _adult(world, world.protagonist_id) or not _adult(world, target):
+        return "Two distinct known living adult participants required"
+    return None
+
+
 def _check_proposal(world: WorldState, t: Terms) -> int:
     if world.schema_version != 2 or getattr(world,"_historical_money_replay",False):
         raise ValueError("New ambitions unavailable in frozen historical replay")
     validate_world(world)
     t = Terms.model_validate(t.model_dump())
-    if t.protagonist_id != world.protagonist_id or not _adult(world,t.protagonist_id) or not _adult(world,t.participant_id):
+    if t.protagonist_id != world.protagonist_id or participant_blocker(world, t.participant_id) is not None:
         raise ValueError("Two distinct known living adult participants required")
     if t.review_year <= world.current_year or t.deadline_year <= world.current_year:
         raise ValueError("Timeline must remain prospective")

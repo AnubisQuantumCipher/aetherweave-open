@@ -210,8 +210,14 @@ def scene(world: WorldState, target: str, topic: str = "") -> dict[str, Any]:
                 options.append({"id": "gift_support", "label": LABELS["gift_support"], "evidence": None})
             if len(pending) < MAX_PENDING and trust >= 15:
                 options.append({"id": "make_promise", "label": LABELS["make_promise"], "evidence": None})
+    from aetherweave.simulation import relationship_journey as journey
+    from aetherweave.simulation import shared_ambitions as ambition
+    invitation_blocker = journey.invitation_blocker(world, target)
+    goal_blocker = ambition.participant_blocker(world, target)
     return {
         "contact_id": target, "name": npc.name, "year": world.current_year, "alive": active,
+        "invitation_blocker": invitation_blocker,
+        "shared_goal_participant_blocker": goal_blocker,
         "reply": reply, "reply_is_simulated": True, "trust": round(trust, 2),
         "affection": round(affection, 2), "personality": npc.traits.model_dump(),
         "belief_about_player": dict(rel.read) if rel else {},

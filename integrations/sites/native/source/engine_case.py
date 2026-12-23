@@ -131,6 +131,8 @@ def inspect(checkpoint, target=None, topic="", operation="contacts", after=-1, a
         try:
             fn=validate_call(getattr(api,operation),config={"strict":True})
             return fn(**(args or {}))
+        except (DecisionRefused, ValueError):
+            return {"error":"Read refused. Refresh your committed life and choose a current offered action. No decision was queued by this read."}
         finally: api.current.reset(token)
     if checkpoint is None:
         return ({"stage":"start","revision":0,"choices":[]} if operation=="plan" else {"revision":0,"nodes":[],"edges":[]} if operation=="family" else {"revision":0,"cursor":-1,"events":[],"has_more":False} if operation=="updates" else {"revision":0,"contacts":[]} if target is None else {"error":"Start a life first"})
@@ -144,6 +146,8 @@ def inspect(checkpoint, target=None, topic="", operation="contacts", after=-1, a
         if operation=="family": return api.family_tree()
         if operation=="updates": return api.world_updates(after)
         return api.relationship_contacts() if target is None else api.relationship_scene(target,topic)
+    except (DecisionRefused, ValueError):
+        return {"error":"Read refused. Refresh your committed life and choose a current offered action. No decision was queued by this read."}
     finally:
         api.current.reset(token)
 def cases():

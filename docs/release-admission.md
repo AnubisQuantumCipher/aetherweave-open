@@ -14,7 +14,7 @@ Admission refuses unless:
 - All five expected jobs exist exactly once in the current run attempt and
   have successful GitHub Actions check runs for the same SHA and check suite.
   The required test, installed-wheel, smoke, bridge, Worker and strict Linux M1
-  proof steps must each be present and successful.
+  proof steps must each be present and successful. This includes the required real Chromium mobile and sandboxed dashboard readiness step.
 - The current attempt's Python 3.12 job uploaded its tested wheel and GitHub
   supplies the digest of the unexpired artifact archive. A partial rerun is
   not sufficient; rerun **all jobs**. If the artifact expired, rerun CI.

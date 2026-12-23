@@ -101,7 +101,12 @@ function renderScene(x,id){
  const input=document.createElement('input');input.maxLength=200;input.placeholder='Ask about a memory';input.setAttribute('aria-label','Memory topic');input.disabled=busy;$('choices').append(input);
  button('Recall memory',()=>openScene(id,input.value),true);
  for(const c of x.choices??[])action(c.label,'relationship_interact',{revision:x.revision,target_id:id,action:c.id,evidence:c.evidence});
- if(x.alive===true&&typeof x.contact_id==='string'){button('Check eligibility and preview shared goal',()=>renderGoalForm(x),true);button('Preview inviting '+x.name+' on a date',()=>read('preview_relationship_journey',{target_id:x.contact_id,step:'invite_date'},renderJourneyPreview),true);}
+ if(x.alive===true&&typeof x.contact_id==='string'){
+  if(x.shared_goal_participant_blocker===null)button('Check eligibility and preview shared goal',()=>renderGoalForm(x),true);
+  else if(typeof x.shared_goal_participant_blocker==='string')$('story').textContent+=goalNL+goalNL+'Shared goal unavailable: '+x.shared_goal_participant_blocker;
+  if(x.invitation_blocker===null)button('Preview inviting '+x.name+' on a date',()=>read('preview_relationship_journey',{target_id:x.contact_id,step:'invite_date'},renderJourneyPreview),true);
+  else if(typeof x.invitation_blocker==='string')$('story').textContent+=goalNL+goalNL+'Invitation unavailable: '+x.invitation_blocker;
+ }
 }
 function goalFresh(x){if(x.epoch!==current?.epoch||x.revision!==current?.revision)throw Error('Saved world changed. Refresh before choosing again.');}
 function journeyLabel(step){return ({invite_date:'Invite on a date',commit_relationship:'Propose a serious commitment',withdraw:'End the relationship'})[step]??'Unknown step';}

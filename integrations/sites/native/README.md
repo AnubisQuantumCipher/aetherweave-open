@@ -37,7 +37,7 @@ Ask for `year_plan` or choose Plan the year to see actual scenario-specific opti
 
 The limited shared pilot uses 100 account admissions and 360 expensive/mutating requests per owner per server-clock hour. Direct personal Site-hosted plugin sharing is not supported by current personal-account policy; see [official guidance](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites). Public plugin directory review is a separate process.
 
-Optional real browser qualification: after building, run `node tests/mobile-preview.mjs --synthetic-test-only` locally; in a separate terminal with Playwright and Chromium installed, run `AETHERWEAVE_TEST_CHROMIUM=/path/to/chromium python tests/mobile_preview_check.py`. This fixture uses only a disposable synthetic owner on loopback. It is not a deployed authentication path and must never be deployed.
+Real browser qualification: after building, install the pinned browser-test dependency (`python3 -m pip install playwright==1.62.0`; `python3 -m playwright install chromium`) and run `bash tests/run-mobile.sh`. You may set `AETHERWEAVE_TEST_CHROMIUM=/path/to/chromium` for an existing compatible executable. CI requires the real Chromium mobile and sandboxed MCP Apps resource test. The loopback fixture applies all current migrations, passes exact epoch headers, uses two fixed disposable synthetic identities, and is never a deployed authentication path. It does not prove actual ChatGPT iframe rendering or physical-device voice support.
 
 
 ## Dot-native conversations (v0.10.0)
@@ -87,3 +87,7 @@ See [published release](https://github.com/AnubisQuantumCipher/aetherweave-open/
 ## v0.18.0 — A Life Worth Returning To
 
 Install the supported MCP 1.x transport using the declared extras or lockfile. The revised guide and voice response supply a short, grounded next moment: a named contact, actual recent initiative, or a recorded promise due before the next year. Read exact-year memories with the recorded actor and participant roles; use `inspect_contact` to distinguish source-linked trust changes from unrecorded causes. Read `relationship_journey_status` for actual eligible invitation contacts; eligibility never guarantees consent. Every mutation still requires an explicitly selected current offer. [Independent synthetic player evidence](https://github.com/AnubisQuantumCipher/aetherweave-open/blob/master/reports/independent_player_v0.18.0.md). Human player and device evidence is separate.
+
+## v0.19.0 — Real-World Playtest Readiness
+
+Use the [player quickstart](../../../docs/player-quickstart.md). The contact scene includes the exact invitation blocker and shared-goal participant prerequisite; the latter is not a full preview or consent. The UI requires explicit eligibility data, not assumptions. A standalone dashboard entry offers a read-only load; if a host cannot render it, ask the same connected plugin for plain text or open the same signed-in Site. A refused read never queues a decision. Actual browser and iframe emulation qualify the software only; independent real accounts and physical speech clients remain separate.

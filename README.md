@@ -1,10 +1,19 @@
 # AetherWeave: Sovereign Life Simulator
 
-> **v0.18.0 · A Life Worth Returning To.** Independent synthetic playtest feedback, reliable memories, a shorter guided check-in, and meaningful next steps. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.18.0) · [Playability evidence](reports/independent_player_v0.18.0.md).
+> **v0.19.0 · Real-World Playtest Readiness.** Verified release-wheel installation, recoverable dashboard entry, honest contact eligibility and mobile/browser qualification. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.19.0) · [Player quickstart](docs/player-quickstart.md).
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
+
+## v0.19.0 — Real-World Playtest Readiness
+
+- **Start from a verified release:** the [player quickstart](docs/player-quickstart.md) distinguishes browser, Dot/ChatGPT and local installation paths. Do not install `aetherweave` by package name from PyPI; that is an unrelated project.
+- **Recover the dashboard:** a standalone card entry offers an authoritative read, and unavailable or unsupported card responses explain how to return to the same saved life without replaying an action.
+- **Offer only eligible interaction:** the contact scene exposes recorded invitation and shared-goal participant prerequisites; the actual exact preview and explicit confirmation still decide the outcome.
+- **Mobile play and recovery:** the synthetic browser fixture uses current migrations and exact incarnation tokens. Real-browser checks distinguish first-launch, reconnect and portable transfer from physical-device or external-account evidence.
+
+[Player quickstart and pilot checklist](docs/player-quickstart.md). Platform sharing, physical voice and human retention still require actual evidence.
 
 ## v0.18.0 — A Life Worth Returning To
 
@@ -503,13 +512,15 @@ MIT. Open for sovereign use and extension.
 
 ## Browser preview (textual serve)
 
+For a release installation, download and verify the official GitHub wheel as described in the [player quickstart](docs/player-quickstart.md). The unrelated PyPI project named `aetherweave` is not this game.
+
 Drive the TUI from a browser tab instead of a terminal. AetherWeave exposes a packaged `aetherweave-web` entrypoint that wires the right app target through [`textual-serve`](https://github.com/Textualize/textual-serve).
 
 `textual-serve` is an optional dependency — pull it in via the `web` extra:
 
 ```bash
 uv sync --extra web                    # if you're using uv
-pip install 'aetherweave[web]'         # from a published wheel
+python -m pip install './aetherweave-0.19.0-py3-none-any.whl[web]'  # exact downloaded GitHub wheel
 pip install textual-serve              # direct install
 ```
 
@@ -535,11 +546,11 @@ These are different storage surfaces; transfer state using supported portable sa
 
 ### Local rules-engine clients (stdio only)
 
-Install the optional MCP dependencies:
+Install the optional MCP dependencies from the official source checkout or [verified GitHub wheel](docs/player-quickstart.md); do not install by package name from PyPI:
 
 ```bash
 uv sync --extra mcp
-# or: pip install 'aetherweave[mcp]' from a published wheel
+# or install the exact GitHub wheel: python -m pip install './aetherweave-0.19.0-py3-none-any.whl[mcp]'
 ```
 
 Configure a local MCP-compatible client to launch `aetherweave-mcp` over stdio:

@@ -148,6 +148,7 @@ def contact_brief(world: WorldState, revision: int, target_id: str, topic: str =
     attitudes = _attitudes(world, target_id)
     if blocked or revision >= 1000:
         view["choices"] = []
+        view["invitation_blocker"] = view["shared_goal_participant_blocker"] = "No new decision is available at this saved revision."
     evidence = view["memories"] if memory_year is None else _year_evidence(world, target_id, memory_year)
     evidence = [{**record, "title": _clip(record["title"], 160)} for record in evidence]
     for record in evidence:
