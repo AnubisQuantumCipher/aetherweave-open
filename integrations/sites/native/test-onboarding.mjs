@@ -139,3 +139,16 @@ next.push({result:{status:'completed'}},{result:{...journeyCard,card:{...journey
 assert.match($('story').textContent,/dating/);
 next.push({result:{stage:'pending',revision:51,choices:[],pending:{job_id:'pending'}}});flatten($('choices')).find(x=>x.textContent==='Preview: End the relationship').click();await settle();assert.ok(!flatten($('choices')).some(x=>x.textContent.startsWith('Confirm exactly:')));
 assert.equal(next.length,0);console.log('PASS browser actual journey controls, independent response, explicit confirm, exact digest/revision/epoch and pending suppression');
+// Exercise the generated browser handler, including a declined confirmation.
+next.push({result:{...played,card:{...played.card,revision:1000}}});
+$('refresh').click();await settle();
+assert.equal($('renew-save').hidden,false);
+const beforeRenew=requests.length;
+confirms=false;$('renew-save').click();await settle();
+assert.equal(requests.length,beforeRenew);
+confirms=true;next.push({result:{status:'renewed'}},{result:played});
+$('renew-save').click();await settle();
+assert.deepEqual(requests[beforeRenew],{path:'/save/renew',body:{revision:1000,confirmation:'RENEW'},epoch:GAME_EPOCH});
+assert.equal($('renew-save').hidden,true);
+assert.equal(next.length,0);
+console.log('PASS browser renewal requires confirmation, posts displayed epoch, refreshes and hides at new revision');

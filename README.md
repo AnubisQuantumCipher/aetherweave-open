@@ -1,19 +1,19 @@
 # AetherWeave: Sovereign Life Simulator
 
-> **v0.16.0 candidate (playtest): Their Own Lives.** Fictional people pursue their own goals; your decisions influence them without controlling their outcomes. A more trustworthy game world, with exact evidence, bounded campaign archives and stricter release gates. Publication, hosted cutover, physical device and player evidence remain separate gates.
+> **v0.17.0 · Enduring Generations · staged playtest.** Ask about an earlier generation by year. Large worlds use lossless compressed pages. Download a backup and renew exhausted revisions in the signed-in shared browser. [Read the limits and synthetic campaign results](reports/enduring_generations.md).
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
 
-## v0.16.0 — Their Own Lives and Integrity (candidate)
+## v0.16.0 — Their Own Lives and Integrity (previous milestone)
 
 Ask how the people in your fictional life are doing. Enable one bounded cohort of up to four important existing contacts; they independently choose a personal ambition and pursue it over three explicitly advanced fictional years. A friend may develop a skill, someone may focus on a career, or a person under stress may choose rest. Progress, constraints, outcomes and event references persist. This is bounded rule-driven NPC behavior, not unrestricted autonomous AI. Enabling is optional, preserves the year and money, and historical lives have no agency record until you opt in.
 
 - `npc_agency_status` reads actual goals and initiative history. `npc_agency_enable` is a confirmed same-year choice; the following expressly committed years let NPCs act. `recorded_event_evidence` checks exact recorded fields, active character, revision and hosted generation before you describe a consequential event. It does not certify arbitrary generated sentences or human presence.
 - Future corrected schema-2 budget turns record modeled household costs, including recorded dependent and severe-health costs. Existing histories are not rewritten; the older schema-1 replay path remains unchanged. Cross-domain authority checks coordinate death, promises, ambitions, relationships and inheritance without silently manufacturing progress.
 - An optional deployment setting `AETHERWEAVE_MCP_READ_ONLY=1` exposes only reviewed read operations to MCP. The same signed-in browser requires explicit choices. This is channel separation, not independent biometric proof of human consent or universal voice/device compatibility.
-- The [offline campaign archive and revision renewal](integrations/chatgpt/CAMPAIGN-ARCHIVE.md) preserves original portable checkpoints and indexed history without raising or bypassing the live byte limit. Renewal requires a fresh incarnation. Hosted indefinite growth and ten actual generations remain unqualified.
+- The [offline campaign archive and revision renewal](integrations/chatgpt/CAMPAIGN-ARCHIVE.md) preserves original portable checkpoints and indexed history without raising or bypassing the live byte limit. Renewal requires a fresh incarnation. See the v0.17 report for controlled succession evidence. Natural ten-lifetime campaigns remain unqualified.
 - [Release admission](docs/release-admission.md) now mechanically binds publication to the exact commit, current mandatory CI and tested artifact digests. [Independent review ledger](reports/independent_review_remediation.md) tracks technical changes and remaining external proof. No automatic telemetry or claim of player retention.
 
 ## v0.15.0 — Living Relationships: From Connection to Commitment (playtest)

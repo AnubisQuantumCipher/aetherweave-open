@@ -556,3 +556,15 @@ def test_invariant_authority_rejection_precedes_publication(seed, monkeypatch):
         director.run_year()
     assert not published
     assert world.model_dump_json() == payload
+
+
+@pytest.mark.parametrize("seed", _SEEDS)
+def test_checkpoint_page_identity(seed):
+    from pathlib import Path
+    import json
+    with pytest.MonkeyPatch.context() as patch:
+        patch.syspath_prepend(str(Path(__file__).resolve().parents[2]/"integrations/chatgpt"))
+        from history_pages import pack, unpack
+        world = create_initial_world(seed=seed)
+        data = json.dumps({"active":json.dumps({"world":world.model_dump(mode="json")}),"paused":None})
+        assert unpack(pack(data)) == data

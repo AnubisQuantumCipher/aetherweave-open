@@ -49,7 +49,7 @@ REQUIRED = {
         "Run node test-financial-hosted.mjs", "Run node test-capacity.mjs",
         "Run node test-shared-ambition-hosted.mjs",
         "Run node test-relationship-journey-hosted.mjs",
-        "Run node test-review-remediation.mjs",
+        "Run node test-review-remediation.mjs", "Enduring Generations hosted campaign",
         "Run FAULT_MODE=wrong-successor node test-financial-hosted.mjs",
         "Run FAULT_MODE=trap node test-financial-hosted.mjs",
         "Run python3 tests/ui-correction/run.py",

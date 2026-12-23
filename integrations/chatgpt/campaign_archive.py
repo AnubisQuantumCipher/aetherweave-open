@@ -19,6 +19,7 @@ import uuid
 # Use the actual hosted checkpoint admission law, not a second game validator.
 _NATIVE = Path(__file__).resolve().parents[1] / "sites" / "native" / "source"
 sys.path.insert(0, str(_NATIVE))
+from history_pages import pack, unpack, PREFIX
 from engine_case import _portable_json, validate_portable  # noqa: E402
 
 MAX_ENVELOPE = 1_500_000
@@ -55,7 +56,7 @@ def parse(raw: bytes) -> tuple[dict, dict, dict[int, dict]]:
     if type(cp) is not str or sha(cp.encode()) != e["checkpoint_sha256"]:
         raise ValueError("Checkpoint digest mismatch")
     validate_portable(cp, e["revision"])
-    outer = _portable_json(cp)
+    outer = _portable_json(unpack(cp))
     active = _portable_json(outer["active"])
     paused = {} if outer["paused"] is None else {
         int(key): life for key,life in _portable_json(outer["paused"])["lives"].items()
@@ -95,6 +96,8 @@ def renewed(raw: bytes) -> bytes:
         "active":ordered(active).decode(),
         "paused":ordered({"lives":rebased}).decode() if rebased else None,
     }).decode()
+    if e["checkpoint"].startswith(PREFIX):
+        checkpoint = pack(checkpoint)
     envelope = ordered({
         **e, "revision":active["revision"], "checkpoint":checkpoint,
         "checkpoint_sha256":sha(checkpoint.encode()),

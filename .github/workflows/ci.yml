@@ -103,7 +103,7 @@ jobs:
   sites-native:
     name: Native Sites runtime (fresh isolated worlds)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: integrations/sites/native
@@ -130,6 +130,14 @@ jobs:
       - run: node test-shared-ambition-hosted.mjs
       - run: node test-relationship-journey-hosted.mjs
       - run: node test-review-remediation.mjs
+      - uses: astral-sh/setup-uv@v5
+      - name: Enduring Generations hosted campaign
+        run: |
+          cd ../../..
+          uv sync --locked --extra sites
+          PYTHONPATH=src:integrations/chatgpt:integrations/sites/native/source .venv/bin/python integrations/sites/native/tests/lineage.py > "$RUNNER_TEMP/lineage.json"
+          cd integrations/sites/native
+          node test-enduring.mjs "$RUNNER_TEMP/lineage.json"
       - run: FAULT_MODE=wrong-successor node test-financial-hosted.mjs
       - run: FAULT_MODE=trap node test-financial-hosted.mjs
       - run: python3 tests/ui-correction/run.py

@@ -1,3 +1,4 @@
+from history_pages import unpack, pack, rebase, PREFIX
 import json,hashlib,sys,math
 from pydantic import validate_call
 from continuity import Session, Paused
@@ -9,7 +10,7 @@ def apply(job, *, report_refusal=False):
     old=None; cp=job['checkpoint']
     if cp is not None:
         if hashlib.sha256(cp.encode()).hexdigest()!=job['checkpoint_sha256']: raise ValueError('invalid checkpoint')
-        old=json.loads(cp)
+        old=json.loads(unpack(cp))
         if type(old) is not dict or set(old)!={'active','paused'} or type(old['active']) is not str or (old['paused'] is not None and type(old['paused']) is not str): raise ValueError('invalid checkpoint envelope')
         state=Session.model_validate_json(old['active'])
         if old['paused'] is not None: state.paused=Paused.model_validate_json(old['paused']).lives
@@ -39,7 +40,11 @@ def apply(job, *, report_refusal=False):
         # older fields normalized by Pydantic on read). Only switching changes archive.
         if old is not None and job['action'] not in {'new_life','resume_life'}:p=old['paused']
         elif not current.paused:p=None
-        return {'card':card,'checkpoint':json.dumps({'active':a,'paused':p},ensure_ascii=False,separators=(',',':'))}
+        raw=json.dumps({'active':a,'paused':p},ensure_ascii=False,separators=(',',':'))
+        if len(raw.encode())>900000 or (cp and cp.startswith(PREFIX)):
+            raw=pack(raw)
+            validate_portable(raw,current.revision)
+        return {'card':card,'checkpoint':raw}
     finally: api.current.reset(token)
 # Portable saves are player-owned fictional state, not signed evidence of gameplay.
 # Validate untrusted input before constructing any engine objects. Cap total bytes,
@@ -66,7 +71,7 @@ def _portable_json(raw):
 def validate_portable(checkpoint, revision):
     if type(checkpoint) is not str or len(checkpoint.encode())>1100000 or type(revision) is not int or not 1<=revision<=1000:
         raise ValueError('invalid portable save size or revision')
-    old=_portable_json(checkpoint)
+    old=_portable_json(unpack(checkpoint))
     if type(old) is not dict or set(old)!={'active','paused'} or type(old['active']) is not str or (old['paused'] is not None and type(old['paused']) is not str):
         raise ValueError('invalid checkpoint envelope')
     active=_portable_json(old['active'])
@@ -120,7 +125,7 @@ def inspect(checkpoint, target=None, topic="", operation="contacts", after=-1, a
         if checkpoint is None:
             if operation in {"inspect_contact","preview_relationship_journey","recorded_event_evidence"}: raise ValueError("Start a life first")
             return {"stage":"start","revision":0,"events":[],"choices":[]}
-        old=json.loads(checkpoint)
+        old=json.loads(unpack(checkpoint))
         state=Session.model_validate_json(old["active"])
         token=api.current.set(state)
         try:
@@ -129,7 +134,7 @@ def inspect(checkpoint, target=None, topic="", operation="contacts", after=-1, a
         finally: api.current.reset(token)
     if checkpoint is None:
         return ({"stage":"start","revision":0,"choices":[]} if operation=="plan" else {"revision":0,"nodes":[],"edges":[]} if operation=="family" else {"revision":0,"cursor":-1,"events":[],"has_more":False} if operation=="updates" else {"revision":0,"contacts":[]} if target is None else {"error":"Start a life first"})
-    old=json.loads(checkpoint)
+    old=json.loads(unpack(checkpoint))
     state=Session.model_validate_json(old["active"])
     if old["paused"] is not None:
         state.paused=Paused.model_validate_json(old["paused"]).lives

@@ -1,3 +1,11 @@
-# AetherWeave v0.16.0 — Their Own Lives and Integrity (playtest candidate)
+# AetherWeave v0.17.0 • Enduring Generations
 
-Independent NPC goals with explicit activation, bounded initiative history and actual state effects; lifecycle and household budget corrections; exact event-grounding reads; optional strict MCP read-only admission; offline exact campaign archive and revision renewal; mechanically enforced release admission. See [independent review ledger](../reports/independent_review_remediation.md), [archive limits](../integrations/chatgpt/CAMPAIGN-ARCHIVE.md) and [release gate](../docs/release-admission.md). No automatic annual advancement, change to historical saves, whole-game proof, unlimited hosted campaign, verified human presence, or actual retention claim.
+Staged playtest candidate. Ask about a recorded year from an earlier generation.
+Large saves now use bounded compressed pages. The shared browser can renew an
+exhausted revision counter after explicit confirmation. Back up before renewing.
+Old job receipts expire and paused slot numbers change. Existing ordinary saves
+remain readable. Packed saves require a compatible reader.
+
+See [the campaign and its limits](../reports/enduring_generations.md) for the
+synthetic ten-handoff scenario, finite resource limits and outstanding proof,
+device and independent player gates. No live cutover or publication.

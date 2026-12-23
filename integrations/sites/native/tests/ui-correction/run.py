@@ -20,6 +20,6 @@ with tempfile.TemporaryDirectory(prefix="mcp-ui-route-") as tmp:
         (lab / name).write_bytes((source / name).read_bytes())
     html = (repo / "integrations/chatgpt/turn.html").read_text()
     (lab / "dashboard.mjs").write_text("export const dashboard=" + json.dumps(html, ensure_ascii=False) + ";\n")
-    (lab / "native-engine.mjs").write_text('export function executeNative(){throw Error("game access prohibited in metadata fixture");} export const inspectNative=executeNative,validatePortable=executeNative;\n')
+    (lab / "native-engine.mjs").write_text('export function executeNative(){throw Error("game access prohibited in metadata fixture");} export const inspectNative=executeNative,validatePortable=executeNative,archiveBytes=executeNative;\n')
     (lab / "test.mjs").write_bytes((here / "test-public-route.mjs").read_bytes())
     subprocess.run(["node", str(lab / "test.mjs")], check=True, timeout=20)

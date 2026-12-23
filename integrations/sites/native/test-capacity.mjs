@@ -43,4 +43,29 @@ try{
  console.log('PASS exact 1.1MB UTF-8 raw checkpoint boundary with non-ASCII and preserved whitespace');
  for(const n of [1499999,1500000,1500001]){const who='synthetic-envelope-'+n,raw=atEnvelope(cpAt(16),16,n),b=portable(raw,16);assert.equal(bytes(JSON.stringify(b)),n);assert.ok(bytes(raw)<1100000);const r=await backup(who,'import',b);if(n>1500000){assert.ok(r.status>=400);assert.equal(await state(who),null);}else{await backupOK(r);capMatches(ok(await call(who,'show_life_card')).capacity,raw,16);assert.equal((await backupOK(await backup(who,'export',{revision:16}))).checkpoint,raw);}}
  console.log('PASS exact 1.5MB escaped JSON portable transfer boundary');
+ // Old active + paused worlds. Bind the renewal to the exact displayed epoch.
+ const who='synthetic-capacity-restored',oldEpoch=await epochFor(mf,who);
+ const renew=(identity,token,body={revision:1000,confirmation:'RENEW'},origin='http://localhost')=>mf.dispatchFetch('http://localhost/save/renew',{method:'POST',headers:{'Content-Type':'application/json','Origin':origin,'oai-authenticated-user-id':identity,'X-AetherWeave-Epoch':token},body:JSON.stringify(body)});
+ const unchanged=await state(who);
+ for(const args of [[who,oldEpoch,{revision:1000,confirmation:false}],[who,oldEpoch,{revision:999,confirmation:'RENEW'}],[who,oldEpoch,undefined,'https://other.invalid'],[who,await epochFor(mf,owner)],['',oldEpoch]]){
+  assert.ok((await renew(...args)).status>=400);
+  assert.deepEqual(await state(who),unchanged);
+ }
+ const id='e'.repeat(64);
+ await db.prepare("INSERT INTO jobs(owner,job_id,base_revision,action,args_json,status) VALUES (?,?,999,'play_one_year','{}','pending')").bind(who,id).run();
+ assert.equal((await renew(who,oldEpoch)).status,400);
+ assert.deepEqual(await state(who),unchanged);
+ await db.prepare("DELETE FROM jobs WHERE owner=? AND job_id=? AND status='pending'").bind(who,id).run();
+ const renewed=await backupOK(await renew(who,oldEpoch));
+ assert.equal(renewed.status,'renewed');
+ assert.equal(renewed.revision,1+card.card.paused.length);
+ assert.notEqual(await epochFor(mf,who),oldEpoch);
+ const now=await state(who);
+ assert.equal((await renew(who,oldEpoch)).status,400);
+ assert.deepEqual(await state(who),now);
+ assert.deepEqual(await state(owner),final);
+ const restored=ok(await call(who,'play_one_year',{revision:renewed.revision,choice_id:'drift'}));
+ assert.equal(restored.status,'completed');
+ assert.equal(restored.card.year,card.card.year+1);
+ console.log('PASS legacy renewal, pending/foreign/unauthenticated/wrong-origin/stale requests refused, genuine next turn');
 }finally{await mf.dispose();}

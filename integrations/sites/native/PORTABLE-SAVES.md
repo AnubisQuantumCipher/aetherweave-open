@@ -60,3 +60,12 @@ The shared browser supports deliberate erasure of its own game records when a co
 Before starting this Worker, apply migration `0002_owner_incarnations.sql` once after the existing players and pilot tables. It creates a fresh opaque generation marker for existing players and pending genesis jobs without rewriting their checkpoint or receipt bytes. All writes, including cancellation, retry, start, import and erase, must carry the currently offered generation. An old client that sent only an integer revision is refused: refresh the actual life card, then explicitly choose again. Never silently attach a freshly fetched token to a cached decision. The special `initial` token is confined to a never-admitted world; a previously erased owner uses the newly rotated server-issued token instead.
 
 The revision remains an integer inside the canonical archive. The epoch is a separate authenticated-transport concurrency guard, not a credential or signature; identity checks remain mandatory. No epoch is added to the portable envelope, so restoring an exact archive does not restore authority for old commands. An erased world can be restored at the same revision, but old action, erase and pending-job commands still fail. This guarantee is tested on a disposable Workerd database with the mandatory Ada/Wasm scalar authority.
+
+## Enduring Generations
+
+An envelope may now hold an aw-pages-1 checkpoint. Use a v0.17-compatible
+reader and keep the exact checkpoint string. The authenticated same-origin
+browser route POST /save/renew requires the displayed epoch and exactly
+`{"revision":1000,"confirmation":"RENEW"}`. Export first. This rotates the
+epoch and expires previous job receipts. It does not advance fictional time.
+See [format, transfer and recovery limits](../../../reports/enduring_generations.md).

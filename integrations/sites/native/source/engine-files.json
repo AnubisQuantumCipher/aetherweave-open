@@ -18,6 +18,7 @@
   "decisions.py",
   "engine_case.py",
   "headless_api.py",
+  "history_pages.py",
   "legacy.py",
   "src/aetherweave/__init__.py",
   "src/aetherweave/_authority_profile.py",

@@ -103,3 +103,9 @@ and portable authenticated deployment contracts before removing old state from
 the live checkpoint. That architecture is not claimed here. This is a practical
 revision-cap continuation and independently inspectable local archive, not a
 complete solution to unlimited multigenerational simulation.
+
+## v0.17 compatibility
+
+The archive reader and offline renewal also admit bounded aw-pages-1
+checkpoints. Keep separate archived heads across browser epoch changes.
+See [hosted continuation and its limits](../../reports/enduring_generations.md).

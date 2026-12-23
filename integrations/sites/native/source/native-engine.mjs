@@ -113,3 +113,12 @@ export async function validatePortable(checkpoint,revision){
   return JSON.parse(out);
  }finally{py.globals.delete("_aether_portable_json");}
 }
+
+// Internal bounded expansion only. No raw archive crosses MCP.
+export async function archiveBytes(checkpoint,renew=false){
+ if(!renew&&!checkpoint.startsWith('{"archive":"aw-pages-1",'))return checkpoint;
+ boot??=init();const py=await boot;
+ py.globals.set('_archive_input',checkpoint);
+ try{return py.runPython(renew?'engine_case.rebase(_archive_input)':'engine_case.unpack(_archive_input)');}
+ finally{py.globals.delete('_archive_input');}
+}

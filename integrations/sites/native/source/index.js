@@ -1,7 +1,7 @@
 import {admitPlayer,allowPilotRequest} from "./pilot-limits.mjs";
 import {dashboard} from "./dashboard.mjs";
 import {page,script} from "./web.mjs";
-import {executeNative,inspectNative,validatePortable} from "./native-engine.mjs";
+import {executeNative,inspectNative,validatePortable,archiveBytes} from "./native-engine.mjs";
 /* AetherWeave native hosted engine. Only authenticated, explicit player decisions can commit. */
 const MAX_REQUEST = 1_500_000;
 const MAX_CHECKPOINT = 1_100_000;
@@ -24,7 +24,7 @@ const tools = [
 ];
 tools.push({name:"retry_pending",description:"Retry only the current pending job after an explicit player request. Cannot create an additional action.",inputSchema:schema({job_id:job},["job_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
 tools.push({name:"recap_life",description:"Read the committed fictional life and available choices, without advancing time.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
- {name:"read_life_history",description:"Read up to six recorded fictional events from the latest committed year history; does not advance the game. No recorded event is not evidence one occurred.",inputSchema:schema({year:{type:"integer",minimum:0,maximum:9999},person:{type:"string",maxLength:80}}),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}});
+ {name:"read_life_history",description:"Read up to six recorded fictional events from the latest 256 records or the full specified year; does not advance the game. No recorded event is not evidence one occurred.",inputSchema:schema({year:{type:"integer",minimum:0,maximum:9999},person:{type:"string",maxLength:80}}),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}});
 tools.push(
  {name:"relationship_contacts",description:"List known fictional contacts; no state change.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
  {name:"relationship_scene",description:"Read a fictional contact's grounded reply, recorded shared events, personality, beliefs and currently available choices; never invent events or advance time.",inputSchema:schema({target_id:text,topic:{type:"string",maxLength:200}},["target_id"]),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
@@ -127,7 +127,9 @@ function withEpoch(result,epoch){
  if(obj(result.pending))out.pending={...result.pending,epoch};
  return out;
 }
-async function getState(db,owner){return db.prepare("SELECT revision,card_json,checkpoint,checkpoint_sha256,last_job FROM players WHERE owner=?").bind(owner).first();}
+async function getState(db,owner){const state=await db.prepare("SELECT revision,card_json,checkpoint,checkpoint_sha256,last_job FROM players WHERE owner=?").bind(owner).first();
+ if(state?.checkpoint.startsWith('{"archive":"aw-pages-1",'))requireTrue(await hash(state.checkpoint)===state.checkpoint_sha256,"Archive checksum mismatch");
+ return state;}
 async function pending(db,owner){return db.prepare("SELECT job_id,base_revision,action,args_json,status FROM jobs WHERE owner=? AND status='pending' ORDER BY base_revision LIMIT 1").bind(owner).first();}
 async function getJob(db,owner,id){return db.prepare("SELECT job_id,base_revision,action,args_json,status,result_sha256 FROM jobs WHERE owner=? AND job_id=?").bind(owner,id).first();}
 const cardOf=s=>{
@@ -151,7 +153,8 @@ function checkpointCapacity(state){
  const portable=cp===null?0:enc.encode(JSON.stringify({format:"aetherweave-save",version:1,revision,checkpoint:cp,checkpoint_sha256:state.checkpoint_sha256})).length;
  const readBaseline=cp===null?0:enc.encode(JSON.stringify([cp,null,"","contacts",-1,null])).length;
  const left=1000-revision;
- return {revision_limit:1000,remaining_revision_writes:left,
+ const archive=cp?.startsWith('{"archive":"aw-pages-1",')?JSON.parse(cp):null;
+ return {...(archive?{archive_pages:archive.pages.length,expanded_bytes:archive.size,expanded_limit:3145728}:{}),revision_limit:1000,remaining_revision_writes:left,
   raw_checkpoint:{used_bytes:raw,limit_bytes:MAX_CHECKPOINT,headroom_bytes:MAX_CHECKPOINT-raw},
   portable_envelope:{used_bytes:portable,limit_bytes:MAX_REQUEST,headroom_bytes:MAX_REQUEST-portable},
   native_contacts_input:{used_bytes:readBaseline,limit_bytes:MAX_REQUEST,headroom_bytes:MAX_REQUEST-readBaseline},
@@ -193,8 +196,9 @@ async function releasePending(db,owner,id,base,digest,epoch){
    .bind(owner,id,base,owner,base,owner,digest,owner,epoch).run();
  requireTrue(result.meta.changes===1,"Reservation changed. Read the committed card before trying again.");
 }
-function checkSnapshot(cp,card){
+async function checkSnapshot(cp,card){
  requireTrue(enc.encode(cp).length<=MAX_CHECKPOINT,"Checkpoint exceeds byte limit");
+ cp=await archiveBytes(cp);
  const envelope=JSON.parse(cp), active=JSON.parse(envelope.active), w=active.world;
  requireTrue(keys(envelope,["active","paused"])&&typeof envelope.active==="string"&&
    (envelope.paused===null||typeof envelope.paused==="string"),"Invalid checkpoint envelope");
@@ -225,9 +229,9 @@ async function enqueue(db,owner,action,a,epoch){
  const canonical=JSON.stringify(Object.fromEntries(Object.entries(a).sort(([x],[y])=>x.localeCompare(y))));
  if(state){
   requireTrue(card.revision===base&&await hash(state.checkpoint)===state.checkpoint_sha256,"Inconsistent player snapshot");
-  const active=checkSnapshot(state.checkpoint,card);
+  const active=await checkSnapshot(state.checkpoint,card);
   if(action==="new_life"){
-   const saved=JSON.parse(state.checkpoint).paused;
+   const saved=JSON.parse(await archiveBytes(state.checkpoint)).paused;
    const slots=saved===null?[]:Object.values(JSON.parse(saved).lives);
    requireTrue(slots.length<8&&![active,...slots].some(l=>l.world.seed===a.seed),"Full archive or duplicate seed");
   }
@@ -249,7 +253,7 @@ async function commitTrusted(db,owner,result,epoch){
  await checkEpoch(db,owner,epoch);
  requireTrue(keys(result,["job_id","base_revision","checkpoint","card"])&&ID.test(result.job_id)&&int(result.base_revision,0,999)&&validText(result.checkpoint,MAX_CHECKPOINT),"Malformed signed result");
  const id=result.job_id,base=result.base_revision,next=base+1;validateCard(result.card,next);
- const snapshot=checkSnapshot(result.checkpoint,result.card);
+ const snapshot=await checkSnapshot(result.checkpoint,result.card);
  const j=await getJob(db,owner,id);requireTrue(j&&j.base_revision===base,"Unknown job or wrong owner");
  const digest=await hash(result.checkpoint);
  if(j.status==="completed"){requireTrue(j.result_sha256===digest,"Conflicting signed replay");return {status:"completed",job_id:id,revision:next,checkpoint_sha256:digest};}
@@ -259,13 +263,13 @@ async function commitTrusted(db,owner,result,epoch){
  requireTrue(actionNames.has(j.action)||j.action==="ambient_transition","Unknown pending action");
  const args=JSON.parse(j.args_json);
  if(j.action==="resume_life"){
-  const target=JSON.parse(JSON.parse(old.checkpoint).paused).lives[args.slot].world;
+  const target=JSON.parse(JSON.parse(await archiveBytes(old.checkpoint)).paused).lives[args.slot].world;
   requireTrue(snapshot.world.seed===target.seed&&result.card.year===target.current_year,"Wrong resumed life");
  }else if(j.action==="start_life"||j.action==="new_life"){
   requireTrue(result.card.year===2000&&(args.seed===undefined||snapshot.world.seed===args.seed),"Unexpected new life");
  }else{
-  requireTrue(JSON.parse(old.checkpoint).paused===JSON.parse(result.checkpoint).paused,"Ordinary decision changed archive");
-  const before=checkSnapshot(old.checkpoint,prev);
+  requireTrue(JSON.parse(await archiveBytes(old.checkpoint)).paused===JSON.parse(await archiveBytes(result.checkpoint)).paused,"Ordinary decision changed archive");
+  const before=await checkSnapshot(old.checkpoint,prev);
   requireTrue(before.world.seed===snapshot.world.seed&&
     snapshot.world.protagonist_id===(j.action==="continue_as_heir"?args.heir_id:before.world.protagonist_id),"Wrong active life");
  }
@@ -399,9 +403,12 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
  if(name==="read_life_history"){
   requireTrue(keys(a,["year","person"],[])&&(a.year===undefined||int(a.year,0,9999))&&(a.person===undefined||(typeof a.person==="string"&&a.person.length<=80)),"Invalid history filter");
   const state=await getState(db,owner);if(!state)return {stage:"start",time_resolution:"year",events:[]};
-  const cp=JSON.parse(state.checkpoint),active=JSON.parse(cp.active),world=active.world,log=world.event_log;
-  const base=Math.max(0,log.length-256),events=[],person=(a.person??"").trim().toLocaleLowerCase("en");
-  for(let i=log.length-1;i>=base&&events.length<6;i--){
+  const cp=JSON.parse(await archiveBytes(state.checkpoint)),active=JSON.parse(cp.active),world=active.world,log=world.event_log;
+  const base=a.year===undefined?Math.max(0,log.length-256):0,events=[],person=(a.person??"").trim().toLocaleLowerCase("en");
+  const offsets=a.year!==undefined&&state.checkpoint.startsWith('{"archive":"aw-pages-1",')?
+    JSON.parse(state.checkpoint).years[String(a.year)]??[]:null;
+  for(let pos=(offsets??log).length-1;pos>=base&&events.length<6;pos--){
+   const i=offsets?offsets[pos]:pos;
    const e=log[i];if(a.year!==undefined&&a.year!==e.year)continue;
    const actor=typeof e.actor_id==="string"&&Object.hasOwn(world.characters,e.actor_id)?e.actor_id:null;
    const participants=[...new Set(e.involved.filter(id=>Object.hasOwn(world.characters,id)))];
@@ -409,7 +416,7 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
    const cause=Number.isSafeInteger(e.cause_id)&&e.cause_id>=0&&e.cause_id<i?log[e.cause_id]:null;
    events.push({event_index:i,year:e.year,title:e.title,description:e.description,origin:e.origin,actor_id:actor,recorded_participant_ids:participants,cause:cause?{event_index:e.cause_id,year:cause.year,title:cause.title}:null});
   }
-  return {time_resolution:"year",year:world.current_year,revision:state.revision,events,searched_recent_events:log.length-base};
+  return {time_resolution:"year",year:world.current_year,revision:state.revision,events,searched_recent_events:offsets?.length??log.length-base};
  }
  if(name==="family_tree"||name==="world_updates"){
   requireTrue(name==="family_tree"?keys(a,[]):keys(a,["after"],[])&&(a.after===undefined||int(a.after,-1,20000)),"Invalid read arguments");
@@ -469,6 +476,25 @@ async function importSave(db,owner,a,epoch){
  requireTrue(r.meta.changes===1,"Restore requires a fresh empty player; another decision may have won");
  return withEpoch({status:"restored",revision:a.revision,card,checkpoint_sha256:a.checkpoint_sha256},epoch);
 }
+async function renewSave(db,owner,a,epoch){
+ requireTrue(keys(a,["revision","confirmation"])&&a.revision===1000&&a.confirmation==="RENEW","Explicit renewal required");
+ await checkEpoch(db,owner,epoch);
+ await admitPlayer(db,owner);await allowPilotRequest(db,owner);
+ const s=await getState(db,owner);
+ requireTrue(s?.revision===1000&&await hash(s.checkpoint)===s.checkpoint_sha256,"Stale or corrupt save");
+ await validatePortable(s.checkpoint,1000);
+ const cp=await archiveBytes(s.checkpoint,true);
+ const revision=JSON.parse(JSON.parse(await archiveBytes(cp)).active).revision;
+ const card=await validatePortable(cp,revision),digest=await hash(cp),fresh=nextEpoch();
+ validateCard(card,revision);await checkSnapshot(cp,card);
+ requireTrue(enc.encode(JSON.stringify({format:"aetherweave-save",version:1,revision,checkpoint:cp,checkpoint_sha256:digest})).length<=MAX_REQUEST,"Backup limit");
+ const rotate=db.prepare("UPDATE owner_incarnations SET epoch=? WHERE owner=? AND epoch=? AND EXISTS(SELECT 1 FROM players WHERE owner=? AND revision=1000 AND checkpoint_sha256=? AND last_job=?) AND NOT EXISTS(SELECT 1 FROM jobs WHERE owner=? AND status='pending')").bind(fresh,owner,epoch,owner,s.checkpoint_sha256,s.last_job,owner);
+ const gate=" WHERE owner=? AND EXISTS(SELECT 1 FROM owner_incarnations WHERE owner=? AND epoch=?)";
+ const done=await db.batch([rotate,db.prepare("DELETE FROM jobs"+gate).bind(owner,owner,fresh),
+  db.prepare("UPDATE players SET revision=?,card_json=?,checkpoint=?,checkpoint_sha256=?,last_job=?"+gate).bind(revision,JSON.stringify(card),cp,digest,"renew:"+s.checkpoint_sha256,owner,owner,fresh)]);
+ requireTrue(done[0].meta.changes===1&&done[2].meta.changes===1,"Renewal lost race");
+ return withEpoch({status:"renewed",revision,card},fresh);
+}
 async function eraseSave(db,owner,a,epoch){
  await checkEpoch(db,owner,epoch);
  requireTrue(keys(a,["revision","confirmation"])&&int(a.revision,1,1000)&&a.confirmation==="ERASE MY WORLD","Explicit typed confirmation and current revision required");
@@ -514,11 +540,11 @@ export default {async fetch(request,env){
  const u=new URL(request.url);
  if(u.pathname==="/"&&request.method==="GET")return new Response(page,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"}});
  if(u.pathname==="/game.js"&&request.method==="GET")return new Response(script,{headers:{"Content-Type":"text/javascript; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
- if((u.pathname==="/save/export"||u.pathname==="/save/import"||u.pathname==="/save/erase")&&request.method==="POST"){
+ if((u.pathname==="/save/renew"||u.pathname==="/save/export"||u.pathname==="/save/import"||u.pathname==="/save/erase")&&request.method==="POST"){
   const owner=request.headers.get("oai-authenticated-user-id");
   if(!validText(owner,256)||owner.startsWith("fixture:"))return json({ok:false,error:"Authentication required"},401);
   if(request.headers.get("origin")!==u.origin||!/^application\/json(?:;|$)/i.test(request.headers.get("content-type")??""))return json({ok:false,error:"Same-origin JSON request required"},403);
-  try{const body=await boundedJSON(request,true);const epoch=request.headers.get("x-aetherweave-epoch");requireTrue(epochOK(epoch),"Missing world generation. Refresh and explicitly choose again.");const result=u.pathname==="/save/export"?await exportSave(env.DB,owner,body,epoch):u.pathname==="/save/import"?await importSave(env.DB,owner,body,epoch):await eraseSave(env.DB,owner,body,epoch);return json({ok:true,result});}
+  try{const body=await boundedJSON(request,true);const epoch=request.headers.get("x-aetherweave-epoch");requireTrue(epochOK(epoch),"Missing world generation. Refresh and explicitly choose again.");const result=u.pathname==="/save/renew"?await renewSave(env.DB,owner,body,epoch):u.pathname==="/save/export"?await exportSave(env.DB,owner,body,epoch):u.pathname==="/save/import"?await importSave(env.DB,owner,body,epoch):await eraseSave(env.DB,owner,body,epoch);return json({ok:true,result});}
   catch(e){return json({ok:false,error:e instanceof Error?e.message:"Request refused"},400);}
  }
  if(u.pathname==="/play"&&request.method==="POST"){
