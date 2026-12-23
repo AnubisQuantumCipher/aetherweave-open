@@ -5,26 +5,64 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AetherWeave · The Living Chronicle</title>
 <style>
-:root{color-scheme:light dark;--paper:#f7f2e7;--ink:#2e2c27;--muted:#666054;--line:#cfc4af;--accent:#75562e;--soft:#ede4d3;font:16px system-ui,sans-serif;color:var(--ink);background:transparent}
-@media(prefers-color-scheme:dark){:root{--paper:#272521;--ink:#f2ead9;--muted:#c4b9a7;--line:#675e4f;--accent:#e6c792;--soft:#39332a}}
-[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;padding:clamp(5px,2vw,12px);overflow-wrap:anywhere}
-main{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,4vw,24px);max-width:680px;margin:auto;box-shadow:0 5px 18px #0001}
-header{border-bottom:1px solid var(--line);padding-bottom:16px}small{color:var(--accent);font-size:.75rem;font-weight:650;text-transform:uppercase;letter-spacing:.15em}
-h1,h2{font-family:Georgia,serif;font-weight:500;margin:.35em 0}h1{font-size:clamp(1.8rem,7vw,2.5rem)}h2{font-size:1.2rem}p{line-height:1.45;margin:.5em 0}
-#identity,#status{color:var(--muted);font-size:.85rem}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px;margin-top:12px}.tile{padding:12px;border-radius:10px;background:var(--soft);border:1px solid var(--line)}
-.tile strong{font-family:Georgia,serif;font-size:1.3rem;display:block;font-weight:500}.tile span{font-size:.78rem;color:var(--muted)}
-section{margin-top:18px}ul{list-style:none;padding:0;margin:0}li{border-left:2px solid var(--line);padding:8px 12px;margin:5px 0}.evidence{color:var(--muted);font-size:.8rem}.current{border-left-color:var(--accent);background:var(--soft)}
-nav{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}button{font:inherit;min-height:44px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:7px 11px;cursor:pointer}button:focus-visible{outline:3px solid var(--accent)}button:disabled{opacity:.6}
- .kin{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin:8px 0}.kin span{background:var(--soft);border:1px solid var(--line);border-radius:9px;padding:8px;min-width:0}.kin b{color:var(--accent);font-weight:500;font-size:.75rem;text-align:center}footer{margin-top:18px;border-top:1px solid var(--line);padding-top:11px;font-size:.8rem;color:var(--muted)}
+:root{color-scheme:light dark;--surface:#ffffff;--ink:#14232c;--muted:#4f626c;--line:#d1dde1;--accent:#006c69;--accent2:#155bc1;--pale:#eaf8f6;--panel:#f5f9fa;--signal:#0c5e64;--focus:#1764d4;--shadow:#081f2b0e;font:16px system-ui,-apple-system,BlinkMacSystemFont,sans-serif;color:var(--ink);background:transparent}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--surface:#11191f;--ink:#ecf7f8;--muted:#a0b9c2;--line:#354952;--accent:#66e4d0;--accent2:#9fc5ff;--pale:#142a2d;--panel:#1a272e;--signal:#87eadf;--focus:#9fc5ff;--shadow:#0003}}
+:root[data-theme=dark]{--surface:#11191f;--ink:#ecf7f8;--muted:#a0b9c2;--line:#354952;--accent:#66e4d0;--accent2:#9fc5ff;--pale:#142a2d;--panel:#1a272e;--signal:#87eadf;--focus:#9fc5ff;--shadow:#0003}
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;padding:4px;overflow-wrap:anywhere}
+main{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:clamp(14px,4vw,24px);max-width:660px;margin:auto;box-shadow:0 3px 12px var(--shadow)}
+header{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:start;border-bottom:1px solid var(--line);padding-bottom:13px}
+#view-label{font-size:.75rem;font-weight:720;color:var(--accent);letter-spacing:.1em;text-transform:uppercase;align-self:center}
+#saved-tag{font-size:.75rem;font-weight:650;color:var(--muted);border:1px solid var(--line);padding:4px 8px;border-radius:999px;align-self:start}
+h1{font-size:clamp(1.6rem,6vw,2.15rem);line-height:1.13;font-weight:760;letter-spacing:-.04em;margin:5px 0 3px;grid-column:1/-1}
+h2{font-size:1.05rem;line-height:1.3;letter-spacing:-.015em;margin:0 0 10px;font-weight:730}
+p{line-height:1.46;margin:.5rem 0}#identity,#status{grid-column:1/-1;color:var(--muted);font-size:.83rem}
+#body{padding-top:6px}
+.hero{display:grid;grid-template-columns:minmax(80px,114px) minmax(0,1fr);gap:16px;align-items:center;margin-top:15px;padding:4px 0 8px}
+.medallion{position:relative;display:grid;place-items:center;aspect-ratio:1;max-width:112px;border:1px solid var(--accent);border-radius:50%;background:var(--pale);color:var(--accent);font-weight:760;font-size:clamp(1.55rem,7vw,2rem);letter-spacing:-.07em}
+.medallion:before,.medallion:after{content:"";position:absolute;border:1px solid var(--accent2);border-radius:50%;inset:10px 4px;transform:rotate(35deg);pointer-events:none}
+.medallion:after{transform:rotate(-35deg);border-color:var(--accent)}
+.initials{position:relative;z-index:1;background:var(--pale);padding:4px;border-radius:12px}
+.kicker{color:var(--accent);font-size:.77rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700}
+.hero-year{font-size:clamp(2.3rem,11vw,3.4rem);letter-spacing:-.075em;line-height:1;font-variant-numeric:tabular-nums;font-weight:780;margin:3px 0}
+.hero-copy{font-size:1.02rem;font-weight:650}
+.rail{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 4px;padding:16px 0 0;border-top:2px solid var(--accent)}
+.rail:before,.rail:after{content:"";position:absolute;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--accent);border:1px solid var(--surface)}
+.rail:before{left:0}.rail:after{right:0}
+.rail div:last-child{text-align:right}.rail strong{display:block;font-variant-numeric:tabular-nums;font-size:1.15rem}
+.rail span,.detail,.evidence{font-size:.82rem;line-height:1.4;color:var(--muted)}
+section{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.summaryline{font-size:.86rem;color:var(--muted);margin:0 0 10px}
+.constellation{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:0 0 8px}
+.branch-label{font-size:.75rem;font-weight:680;color:var(--muted)}
+.branch{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));gap:6px;width:100%}
+.person{border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:9px;min-width:0;text-align:center}
+.person strong{display:block;font-size:.94rem;font-weight:700;line-height:1.2}.person .detail{display:block;margin-top:4px}
+.center-person{border:2px solid var(--accent);background:var(--pale);max-width:260px;width:100%;padding:12px}
+.connector{height:14px;border-left:2px solid var(--accent);margin:auto}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+summary{font-size:.9rem;cursor:pointer;min-height:44px;display:list-item;padding:10px 0;font-weight:650;color:var(--accent)}
+.kin{display:grid;grid-template-columns:minmax(0,1fr) 32px minmax(0,1fr);gap:4px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:.87rem}
+.kin b{text-align:center;color:var(--accent);font-size:.8rem;font-weight:650}
+.timeline{list-style:none;padding:0;margin:0 0 0 3px;border-left:2px solid var(--line)}
+.timeline li{position:relative;padding:5px 0 12px 14px;font-size:.96rem;line-height:1.35}
+.timeline li:before{content:"";width:7px;height:7px;position:absolute;top:11px;left:-5px;background:var(--accent2);border:1px solid var(--surface);border-radius:50%}
+.timeline li p{margin:0;font-weight:630}.timeline li .evidence{margin-top:3px}
+.lead{border-left:3px solid var(--accent);padding:9px 12px;background:var(--pale);margin-bottom:10px;border-radius:0 10px 10px 0}
+.lead strong{font-size:1.12rem;display:block;line-height:1.25}.lead .evidence{display:block;margin-top:4px}
+.balance{padding:11px 0 14px}.balance strong{display:block;font-size:clamp(1.85rem,8vw,2.9rem);font-weight:760;letter-spacing:-.05em;font-variant-numeric:tabular-nums;line-height:1.12;margin:3px 0 6px}
+.ledger{margin:0;padding:0}.ledger div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:baseline;border-top:1px solid var(--line);padding:11px 0}.ledger dt{color:var(--muted);font-size:.91rem}.ledger dd{font-variant-numeric:tabular-nums;margin:0;text-align:right;font-weight:650;font-size:.96rem;max-width:100%;overflow-wrap:anywhere}
+nav{margin-top:12px}button{font:inherit;min-height:44px;color:var(--accent);background:transparent;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;width:100%;font-weight:650}button:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}button:disabled{opacity:.65}
+footer{border-top:1px solid var(--line);margin-top:12px;padding-top:11px;font-size:.78rem;color:var(--muted);line-height:1.4}
+@media(max-width:360px){.hero{grid-template-columns:86px minmax(0,1fr);gap:12px}.ledger div{grid-template-columns:1fr;gap:3px}.ledger dd{text-align:left}.branch{grid-template-columns:repeat(auto-fit,minmax(min(100%,94px),1fr))}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important}}
 </style>
 </head>
 <body><main>
-<header><small>AetherWeave · The Living Chronicle</small><h1 id="title">Your saved life</h1><p id="identity">Fictional world · read-only</p></header>
+<header><span id="view-label">Living Chronicle</span><span id="saved-tag">Read only</span><h1 id="title">Your saved life</h1><p id="identity">Fictional world · read-only</p></header>
 <div id="body" aria-live="polite"><p>Waiting for committed facts. If this card cannot load, ask ChatGPT or Dot for the same Chronicle in text.</p></div>
-<nav id="tabs" aria-label="Read another view" hidden></nav>
+<nav id="actions" aria-label="Refresh this saved view" hidden></nav>
 <p id="status" role="status"></p>
-<footer>Every life leaves something behind. · Reading never advances time.</footer>
+<footer>Every life leaves something behind. · Talk to explore; reading never advances time.</footer>
 </main>
 <script>
 "use strict";
@@ -32,6 +70,7 @@ const el=id=>document.getElementById(id);
 const views=["life","family","threads","finances"];
 let requestId=0, active=null, timer=null, ready=false, sawResult=false, current=null;
 function add(parent,tag,value,cls){const n=document.createElement(tag);if(cls)n.className=cls;n.textContent=value;parent.append(n);return n;}
+function theme(ctx){if(ctx?.theme==="dark"||ctx?.theme==="light")document.documentElement.dataset.theme=ctx.theme;}
 function post(m){parent.postMessage({jsonrpc:"2.0",...m},"*");}
 function resize(){post({method:"ui/notifications/size-changed",params:{height:document.documentElement.scrollHeight}});}
 function text(v,n=160){return typeof v==="string"&&v.length<=n?v:"Not recorded";}
@@ -50,53 +89,73 @@ function extract(result){if(result?.isError)return null;let d=result?.structured
  if(d===undefined&&result?.content?.length===1&&result.content[0].type==="text"&&typeof result.content[0].text==="string"&&result.content[0].text.length<=100000){try{d=JSON.parse(result.content[0].text);}catch{return null;}}
  return valid(d)?d:null;
 }
-function tiles(root,items){const g=add(root,"div","","grid");for(const [label,value] of items){const t=add(g,"div","","tile");add(t,"span",label);add(t,"strong",String(value));}}
 function group(root,title){const s=add(root,"section","");add(s,"h2",title);return s;}
-function list(root,entries,empty){if(!entries.length){add(root,"p",empty);return;}const u=add(root,"ul","");for(const [label,detail] of entries){const li=add(u,"li",label);if(detail)add(li,"div",detail,"evidence");}}
+function timeline(root,entries,empty){if(!entries.length){add(root,"p",empty,"detail");return;}const u=add(root,"ul","","timeline");for(const [label,detail] of entries){const li=add(u,"li","");add(li,"p",label);if(detail)add(li,"div",detail,"evidence");}}
+function person(parent,n,center=false){const t=add(parent,"div","",center?"person center-person":"person");add(t,"strong",text(n.name,120));add(t,"span","Born "+n.birth_year+(n.death_year!==null?" · Died "+n.death_year:""),"detail");if(center)add(t,"span","Current life","detail");}
 function render(d){
- current=d;const root=el("body");root.replaceChildren();
- if(d.stage==="start"){el("title").textContent="A life yet to begin";el("identity").textContent="No saved life · Revision 0";add(root,"p","Start a fictional life through conversation when you are ready.");return;}
+ current=d;const root=el("body");root.replaceChildren();el("view-label").textContent=({life:"The life portrait",family:"The living family",threads:"Life threads",finances:"The life ledger"})[d.view];
+ el("saved-tag").textContent=d.stage==="start"?"Not started":"R"+d.revision+" · Saved";
+ if(d.stage==="start"){el("title").textContent="A life yet to begin";el("identity").textContent="No saved life · Revision 0";add(root,"p","Start a fictional life through conversation when you are ready.");actions();return;}
  el("title").textContent=d.name;el("identity").textContent="Fictional world · "+d.year+" · Saved revision "+d.revision;
- if(d.view==="life"){tiles(root,[["Age",d.age],["Year",d.year],["Life status",d.life_status==="alive"?"Alive":"Deceased"]]);add(root,"p","Born "+d.birth_year+(d.death_year!==null?" · Died "+d.death_year:""));add(root,"p","Ask about the people, finances and commitments recorded in this life.");}
+ if(d.view==="life"){
+  const h=add(root,"div","","hero");const medal=add(h,"div","","medallion");
+  add(medal,"span",d.name.trim().split(/\s+/).filter(Boolean).slice(0,2).map(w=>Array.from(w)[0]).join("").toUpperCase()||"•","initials");
+  const c=add(h,"div","");add(c,"div","Current chapter","kicker");add(c,"div",String(d.year),"hero-year");add(c,"div","Age "+d.age+" · "+(d.life_status==="alive"?"Alive":"Deceased"),"hero-copy");
+  const rail=add(root,"div","","rail");const first=add(rail,"div","");add(first,"span","Life begins");add(first,"strong",String(d.birth_year));const last=add(rail,"div","");add(last,"span",d.death_year===null?"Saved present":"Life ends");add(last,"strong",String(d.death_year===null?d.year:d.death_year));
+  add(root,"p","Ask about the people, promises and decisions that have shaped this life.","detail");
+ }
  if(d.view==="family"){
-  const f=d.family;tiles(root,[["Recorded people shown",f.nodes.length],["Parent–child links shown",f.edges.length]]);
-  const s=group(root,"The living family");const names=new Map(f.nodes.map(n=>[n.id,n.name]));
-  const diagram=group(root,"Recorded parent → child");
-  for(const edge of f.edges){if(!names.has(edge.parent)||!names.has(edge.child))continue;const row=add(diagram,"div","","kin");add(row,"span",text(names.get(edge.parent),120));add(row,"b","→");add(row,"span",text(names.get(edge.child),120));}
-  if(!f.edges.length)add(diagram,"p","No recorded parent–child links in this bounded view.");
-  const ordered=[...f.nodes].sort((a,b)=>Number(b.is_player)-Number(a.is_player)||(a.birth_year-b.birth_year));
-  const u=add(s,"ul","");
-  for(const n of ordered){const li=add(u,"li",text(n.name,120)+(n.is_player?" · Current life":""),n.is_player?"current":"");add(li,"div","Born "+n.birth_year+(n.death_year!==null?" · Died "+n.death_year:""),"evidence");
-   const parents=f.edges.filter(e=>e.child===n.id&&names.has(e.parent)).map(e=>names.get(e.parent));const children=f.edges.filter(e=>e.parent===n.id&&names.has(e.child)).map(e=>names.get(e.child));
-   if(parents.length)add(li,"div","Recorded parents: "+parents.join(", "));if(children.length)add(li,"div","Recorded children: "+children.join(", "));
-  }add(s,"p","Bounded kinship view; only recorded links are shown. Omitted people are not evidence of absence.");
+  const f=d.family,s=group(root,"The living family");add(s,"p",f.nodes.length+" recorded people · "+f.edges.length+" parent–child links shown","summaryline");
+  const nodes=new Map(f.nodes.map(n=>[n.id,n]));const self=f.nodes.find(n=>n.id===f.protagonist_id&&n.is_player);
+  if(self){
+   const parents=f.edges.filter(e=>e.child===self.id&&nodes.has(e.parent)).map(e=>nodes.get(e.parent));
+   const children=f.edges.filter(e=>e.parent===self.id&&nodes.has(e.child)).map(e=>nodes.get(e.child));
+   const graph=add(s,"div","","constellation");
+   if(parents.length){add(graph,"div","Recorded parents","branch-label");const row=add(graph,"div","","branch");for(const n of parents.slice(0,4))person(row,n);add(graph,"div","","connector");}
+   person(graph,self,true);
+   if(children.length){add(graph,"div","","connector");add(graph,"div","Recorded children","branch-label");const row=add(graph,"div","","branch");for(const n of children.slice(0,4))person(row,n);}
+   else add(graph,"div","No direct children shown in this view.","detail");
+   if(parents.length>4||children.length>4)add(graph,"p","More direct links are listed below.","detail");
+  }
+  const all=add(s,"details","");add(all,"summary","Explore all "+f.edges.length+" recorded links");
+  for(const e of f.edges){if(!nodes.has(e.parent)||!nodes.has(e.child))continue;const row=add(all,"div","","kin");add(row,"span",text(nodes.get(e.parent).name,120));add(row,"b","parent");add(row,"span",text(nodes.get(e.child).name,120));}
+  const people=add(s,"details","");add(people,"summary","All "+f.nodes.length+" recorded people");for(const n of f.nodes)person(people,n,n.is_player===true);
+  add(s,"p","Bounded kinship view. No inferred marriages or relatives; omitted people are not evidence of absence.","detail");
  }
  if(d.view==="finances"){
-  const b=d.balances;tiles(root,[["Liquid savings",money(b.liquid_savings)],["Annual income",money(b.annual_income)],["Real estate",money(b.real_estate_value)],["Other assets",money(b.depreciating_assets)],["Debt",money(b.debt_principal)],["Net worth",money(d.net_worth_cents)]]);
-  add(root,"p",d.financial_basis==="canonical_cents"?"Recorded individual balances in canonical fictional cents.":"Legacy balances rounded for display; not a canonical exact-cent settlement.");
+  const b=d.balances;const hero=add(root,"div","","balance");
+  add(hero,"div",d.financial_basis==="canonical_cents"?"Individual net worth":"Liquid savings","kicker");
+  add(hero,"strong",money(d.financial_basis==="canonical_cents"?d.net_worth_cents:b.liquid_savings));
+  add(hero,"p",d.financial_basis==="canonical_cents"?"Recorded fictional cents · no pooled money":"Legacy rounded display; exact-cent net worth not recorded.","detail");
+  const rows=add(root,"dl","","ledger");for(const [name,value] of [["Liquid savings",b.liquid_savings],["Annual income",b.annual_income],["Real estate",b.real_estate_value],["Other assets",b.depreciating_assets],["Debt",b.debt_principal]]){const row=add(rows,"div","");add(row,"dt",name);add(row,"dd",money(value));}
  }
  if(d.view==="threads"){
-  list(group(root,"Promises to keep"),d.open_commitments.filter(Boolean).map(c=>[text(c.contact_name,120)+" · Due "+c.due_year,"Recorded "+c.recorded_year+" · Evidence #"+c.event_index]),"No open commitment recorded.");
-  list(group(root,"Recent relationship history"),d.recent_relationship_events.filter(Boolean).map(e=>[e.year+" · "+text(e.title,120),"Evidence #"+e.event_index+(e.cause_id!==null?" · Follows #"+e.cause_id:"")]),"No matching relationship events in the recent 256-record window.");
-  const goal=d.shared_goal;const journey=d.relationship_journey;
-  if(goal){const s=group(root,"A shared future");add(s,"p",text(goal.participant,120)+" · Recorded status: "+text(goal.status));add(s,"p","Target "+money(goal.target_cents)+" · Review "+goal.review_year+" · Deadline "+goal.deadline_year);if(goal.last_measurement)add(s,"p","Recorded "+goal.last_measurement.year+": "+money(goal.last_measurement.ready_cents)+" · Evidence #"+goal.last_measurement.event_index+" (past measurement, not current readiness)");}
-  if(journey){const s=group(root,"Relationship journey");add(s,"p",text(journey.participant,120)+" · "+text(journey.status)+" · Evidence #"+journey.event_index);}
-  list(group(root,"Their own lives"),d.npc_goals.filter(Boolean).map(g=>[text(g.name,120)+" · "+text(g.kind)+" · "+text(g.status),"Deadline "+g.deadline_year+" · Evidence #"+g.event_index]),"No independent goals recorded for this life.");
+  const s=group(root,"Promises to keep");
+  for(const c of d.open_commitments){const lead=add(s,"div","","lead");add(lead,"div","Due "+c.due_year,"kicker");add(lead,"strong",text(c.contact_name,120));add(lead,"span","Promise recorded "+c.recorded_year+" · Evidence #"+c.event_index,"evidence");}
+  if(!d.open_commitments.length)add(s,"p","No open commitment recorded.","detail");
+  if(d.recent_relationship_events.length)timeline(group(root,"Recent relationship history"),d.recent_relationship_events.map(e=>[e.year+" · "+text(e.title,120),"Evidence #"+e.event_index+(e.cause_id!==null?" · Follows #"+e.cause_id:"")]),"");
+  const goal=d.shared_goal,journey=d.relationship_journey;
+  if(goal){const z=group(root,"A shared future");add(z,"p",text(goal.participant,120)+" · Recorded status: "+text(goal.status));add(z,"p","Target "+money(goal.target_cents)+" · Review "+goal.review_year+" · Deadline "+goal.deadline_year);if(goal.last_measurement)add(z,"p","Recorded "+goal.last_measurement.year+": "+money(goal.last_measurement.ready_cents)+" · Evidence #"+goal.last_measurement.event_index+" (past measurement, not current readiness)","detail");}
+  if(journey){const z=group(root,"Relationship journey");add(z,"p",text(journey.participant,120)+" · "+text(journey.status)+" · Evidence #"+journey.event_index);}
+  if(d.npc_goals.length)timeline(group(root,"Their own lives"),d.npc_goals.map(g=>[text(g.name,120)+" · "+text(g.kind)+" · "+text(g.status),"Deadline "+g.deadline_year+" · Evidence #"+g.event_index]),"");
+  add(root,"p","Recent relationship history is limited to the last 256 records. Ask about older memories in conversation.","detail");
  }
+ actions();
 }
-function tabs(){const n=el("tabs");n.hidden=!ready;n.replaceChildren();if(!ready)return;for(const [view,label] of [["life","Life"],["family","Family"],["threads","Life threads"],["finances","Finances"]]){const b=add(n,"button",label);b.type="button";b.disabled=active!==null;b.addEventListener("click",()=>{if(active===null)read(view);});}}
-function read(view){if(!ready||active!==null||!views.includes(view))return;active=++requestId;tabs();el("status").textContent="Reading committed facts…";post({id:active,method:"tools/call",params:{name:"chronicle_summary",arguments:{view}}});timer=setTimeout(()=>fail("The read timed out."),10000);}
-function fail(msg){if(timer!==null)clearTimeout(timer);timer=null;active=null;el("status").textContent=msg+" Ask for the same view in text. Any displayed snapshot is historical.";tabs();resize();}
+function actions(){const n=el("actions");n.hidden=!ready||!current;n.replaceChildren();if(n.hidden)return;const b=add(n,"button","Refresh this view");b.type="button";b.disabled=active!==null;b.addEventListener("click",()=>{if(active===null&&current)read(current.view);});}
+function read(view){if(!ready||active!==null||!views.includes(view))return;active=++requestId;actions();el("status").textContent="Reading committed facts…";post({id:active,method:"tools/call",params:{name:"chronicle_summary",arguments:{view}}});timer=setTimeout(()=>fail("The read timed out."),10000);}
+function fail(msg){if(timer!==null)clearTimeout(timer);timer=null;active=null;el("status").textContent=msg+" Ask for the same view in text. Any displayed snapshot is historical.";actions();resize();}
 window.addEventListener("message",e=>{
  if(e.source!==parent||e.data?.jsonrpc!=="2.0")return;
  const m=e.data;
- if(m.id===1&&!ready){if(m.error){fail("Visual connection unavailable.");return;}ready=true;post({method:"ui/notifications/initialized",params:{}});tabs();resize();return;}
+ if(m.id===1&&!ready){if(m.error){fail("Visual connection unavailable.");return;}ready=true;theme(m.result?.hostContext);post({method:"ui/notifications/initialized",params:{}});actions();resize();return;}
+ if(m.method==="ui/notifications/host-context-changed"){theme(m.params);resize();return;}
  if(m.method==="ui/notifications/tool-result"){
   if(sawResult||active!==null)return;const d=extract(m.params);if(!d){fail("No valid committed view returned.");return;}sawResult=true;render(d);el("status").textContent="Saved snapshot · not a live stream";resize();return;
  }
  if(active===null||m.id!==active)return;
- if(timer!==null)clearTimeout(timer);timer=null;active=null;tabs();
- const d=extract(m.result);if(m.error||!d){fail("No valid committed view returned.");return;}
+ if(timer!==null)clearTimeout(timer);timer=null;active=null;actions();
+ const d=extract(m.result);if(m.error||!d||current&&d.view!==current.view){fail("No valid committed view returned.");return;}
  // A deliberate new read replaces the previous snapshot as a whole.
  sawResult=true;render(d);el("status").textContent="Saved snapshot · not a live stream";resize();
 });

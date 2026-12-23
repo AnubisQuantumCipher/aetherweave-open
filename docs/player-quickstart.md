@@ -119,7 +119,7 @@ feedback. No automatic collection or telemetry is required.
 
 Use the same authorized life on your phone, not a new seed. Record the current
 name, year and revision with a plain text request. Ask “Show my Living Chronicle
-as a visual life card”; then view Family, Life threads and Finances. Compare
+as a visual life card”; then ask separately for visual Family, Life threads and Finances cards. Compare
 each against the text result. Switch to Dot voice and ask for the same saved
 life without advancing time. Reopen the chat and verify the revision is
 unchanged. If the card fails to render, ask for the same Chronicle in plain

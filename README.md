@@ -12,7 +12,8 @@ The rule-driven Python simulation registers 44 annual specialist systems (not 44
   attach a widget. Ask for the same committed facts in text or voice.
 - **Optional visual Chronicle.** Explicit requests for a visual card display
   the saved life, recorded parent–child links, individual fictional finances
-  or evidence-linked story threads. Read-only tabs never submit a decision.
+  or evidence-linked story threads. Each is a focused conversation card; its
+  single refresh control never submits a decision.
 - **Stories grounded in records.** Open promises, recent resolved commitments,
   shared ambitions, relationship journeys and independent NPC goals are drawn
   from one committed snapshot. No forecast, inferred marriage or fabricated

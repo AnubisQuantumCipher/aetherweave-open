@@ -81,7 +81,8 @@ relationship_scene are ordinary structured reads without UI attachment.
 chronicle_summary(view) supports **life**, **family**, **threads** and
 **finances** in text/voice; render_chronicle(view) returns identical committed
 facts with an optional read-only MCP Apps resource. open_dashboard explicitly
-opens the previous full dashboard. The Chronicle never calls a mutation tool,
+opens the previous full dashboard. Each Chronicle view is a separate inline card requested in conversation.
+Its sole refresh control reads the displayed view. The Chronicle never calls a mutation tool,
 and the browser/stdio/hosted authority and recovery contracts are unchanged.
 Legacy money is labeled as rounded display values; current canonical money
 uses exact cents. Family edges are the existing bounded authoritative kinship

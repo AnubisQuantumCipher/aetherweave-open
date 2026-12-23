@@ -163,7 +163,14 @@ jobs:
         run: |
           python3 -m pip install playwright==1.62.0
           python3 -m playwright install --with-deps chromium
-          bash tests/run-mobile.sh
+          AETHERWEAVE_CHRONICLE_SCREENSHOTS="$RUNNER_TEMP/chronicle-screenshots" bash tests/run-mobile.sh
+      - name: Retain synthetic Chronicle visual evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: living-chronicle-visuals-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/chronicle-screenshots/
+          if-no-files-found: error
+          retention-days: 30
 
   spark-m1:
     name: Linux M1 full proof and integration

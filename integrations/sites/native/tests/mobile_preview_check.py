@@ -178,37 +178,67 @@ def main():
         response=desktop.request.post(origin+"/mcp",headers={"Origin":origin,"Content-Type":"application/json","Mcp-Method":"resources/read"},data={"jsonrpc":"2.0","id":6,"method":"resources/read","params":{"uri":uri}})
         assert response.ok
         html=response.json()["result"]["contents"][0]["text"]
-        actual=mcp(desktop,"render_chronicle",{"view":"life"})
-        assert actual==mcp(desktop,"chronicle_summary",{"view":"life"})
-        ch=context.new_page();ch.goto(origin);ch.set_viewport_size({"width":320,"height":844})
-        ch.set_content('<style>body{margin:0}iframe{width:100%;height:100vh;border:0}</style><iframe id="chronicle" sandbox="allow-scripts" title="Living Chronicle"></iframe>')
-        ch.evaluate("""({html,actual})=>{
-          const frame=document.querySelector('#chronicle');window.reads=[];
-          addEventListener('message',async e=>{
-            if(e.source!==frame.contentWindow||e.data?.jsonrpc!=='2.0')return;
-            const m=e.data;const send=x=>frame.contentWindow.postMessage({jsonrpc:'2.0',...x},'*');
-            if(m.method==='ui/initialize'){send({id:m.id,result:{}});send({method:'ui/notifications/tool-result',params:{structuredContent:actual}});return;}
-            if(m.method!=='tools/call')return;
-            window.reads.push(m.params.name);
-            if(m.params.name!=='chronicle_summary'){send({id:m.id,error:{code:-32601,message:'Read-only test host'}});return;}
-            const r=await fetch('/mcp',{method:'POST',headers:{'Content-Type':'application/json','Mcp-Method':'tools/call'},body:JSON.stringify({jsonrpc:'2.0',id:m.id,method:'tools/call',params:m.params})});
-            const data=await r.json();send({id:m.id,result:data.result});
-          });frame.srcdoc=html;
-        }""",{"html":html,"actual":actual})
-        view=ch.frame_locator("#chronicle")
-        expect(view.locator("#title")).to_have_text(actual["name"],timeout=30000)
-        expect(view.locator("#identity")).to_contain_text("Saved revision 2")
-        assert ch.evaluate("window.reads")==[]
-        for label,heading in (("Family","The living family"),("Life threads","Promises to keep"),("Finances","Liquid savings")):
-            view.get_by_role("button",name=label,exact=True).tap()
-            expect(view.get_by_text(heading,exact=True)).to_be_visible(timeout=30000)
-            expect(view.locator("#identity")).to_contain_text("Saved revision 2")
-            assert ch.frames[-1].evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        assert ch.evaluate("window.reads")==["chronicle_summary"]*3
-        assert mcp(desktop,"show_life_card",{})==read
-        assert mcp(fresh,"chronicle_summary",{"view":"family"})["revision"]==2
-        ch.close()
-        print("REAL CHROMIUM LIVING CHRONICLE PASS: text/visual equality, four views, 320px, read-only host, exact unchanged save.",flush=True)
+        # Create one actual recorded promise on the disposable restored account,
+        # then render four distinct cards from that one committed snapshot.
+        contacts=mcp(fresh,"relationship_contacts",{})["contacts"]
+        target=next(c["id"] for c in contacts if any(
+            o["id"]=="make_promise" for o in mcp(fresh,"relationship_scene",{"target_id":c["id"]})["choices"]))
+        promise=mcp(fresh,"relationship_interact",{"revision":2,"epoch":restored["epoch"],
+                   "target_id":target,"action":"make_promise","evidence":None})
+        assert promise["revision"]==3
+        preview_state=mcp(fresh,"show_life_card",{})
+        import pathlib
+        shotdir=pathlib.Path(os.environ.get("AETHERWEAVE_CHRONICLE_SCREENSHOTS","chronicle-screenshots"))
+        shotdir.mkdir(parents=True,exist_ok=True)
+        captures=[]
+        for key,heading in (("life","Current chapter"),("family","The living family"),("threads","Promises to keep"),("finances","Liquid savings")):
+            actual=mcp(fresh,"render_chronicle",{"view":key})
+            assert actual==mcp(fresh,"chronicle_summary",{"view":key}) and actual["revision"]==3
+            ch=fresh.new_page();ch.goto(origin);ch.set_viewport_size({"width":390,"height":844})
+            ch.set_content('<style>body{margin:0}iframe{width:100%;height:760px;border:0;display:block}</style><iframe id="chronicle" sandbox="allow-scripts" title="Living Chronicle"></iframe>')
+            ch.evaluate("""({html,actual})=>{
+              const frame=document.querySelector('#chronicle');window.reads=[];
+              const send=x=>frame.contentWindow.postMessage({jsonrpc:'2.0',...x},'*');
+              window.changeTheme=theme=>send({method:'ui/notifications/host-context-changed',params:{theme}});
+              addEventListener('message',async e=>{
+                if(e.source!==frame.contentWindow||e.data?.jsonrpc!=='2.0')return;
+                const m=e.data;
+                if(m.method==='ui/initialize'){send({id:m.id,result:{hostContext:{theme:'dark'}}});send({method:'ui/notifications/tool-result',params:{structuredContent:actual}});return;}
+                if(m.method==='ui/notifications/size-changed'){const h=m.params?.height;if(Number.isInteger(h)&&h>0&&h<3000)frame.style.height=(h+6)+'px';return;}
+                if(m.method!=='tools/call')return;
+                window.reads.push([m.params.name,m.params.arguments.view]);
+                if(m.params.name!=='chronicle_summary'||m.params.arguments.view!==actual.view){send({id:m.id,error:{code:-32601,message:'Read-only current view only'}});return;}
+                const r=await fetch('/mcp',{method:'POST',headers:{'Content-Type':'application/json','Mcp-Method':'tools/call'},body:JSON.stringify({jsonrpc:'2.0',id:m.id,method:'tools/call',params:m.params})});
+                const data=await r.json();send({id:m.id,result:data.result});
+              });frame.srcdoc=html;
+            }""",{"html":html,"actual":actual})
+            view=ch.frame_locator("#chronicle")
+            expect(view.locator("#title")).to_have_text(actual["name"],timeout=30000)
+            expect(view.get_by_text(heading,exact=True).first).to_be_visible(timeout=30000)
+            expect(view.locator("#identity")).to_contain_text("Saved revision 3")
+            assert ch.evaluate("window.reads")==[]
+            child=ch.frames[-1]
+            expect(view.locator("html")).to_have_attribute("data-theme","dark")
+            for width in (320,390):
+                ch.set_viewport_size({"width":width,"height":844})
+                assert child.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+                assert view.get_by_role("button").count()==1
+                assert view.get_by_role("button",name="Refresh this view").bounding_box()["height"]>=44
+            for theme in ("dark","light"):
+                ch.evaluate("theme=>window.changeTheme(theme)",theme)
+                expect(view.locator("html")).to_have_attribute("data-theme",theme)
+                path=shotdir/f"{key}-{theme}.png"
+                view.locator("main").screenshot(path=str(path))
+                captures.append(path.name)
+            view.get_by_role("button",name="Refresh this view").tap()
+            expect(view.locator("#status")).to_have_text("Saved snapshot · not a live stream",timeout=30000)
+            assert ch.evaluate("window.reads")==[["chronicle_summary",key]]
+            assert mcp(fresh,"show_life_card",{})==preview_state
+            assert mcp(desktop,"show_life_card",{})==read
+            ch.close()
+        assert len(captures)==8
+        (shotdir/"manifest.json").write_text(json.dumps({"fixture":"synthetic restored seed 42; no live player","revision":3,"captures":captures,"host":"local sandboxed synthetic MCP host running real Chromium","resource_sha256":hashlib.sha256(html.encode()).hexdigest()},indent=2))
+        print("REAL CHROMIUM LIVING CHRONICLE PASS: four separate 320/390px cards, dark and light, exact committed data, 8 screenshots, one current-view refresh, no save changes.",flush=True)
         fresh.close();desktop.close()
         print("REAL BROWSER CONTINUITY PASS: two contexts same identity, actual MCP text read, separate synthetic owner, checksum export, exact restore; no mutation of the original.",flush=True)
         assert not errors,errors
