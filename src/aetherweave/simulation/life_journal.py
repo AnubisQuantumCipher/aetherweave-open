@@ -180,3 +180,49 @@ def life_journal(world: WorldState, revision: int, cursor: str | None = None,
             "family": {"ancestors": people(ancestors), "descendants": people(descendants),
                        "truncated": len(ancestors) > 24 or len(descendants) > 24},
             "note": "Fictional recorded history, not a restore archive or authenticated document. World history does not establish that the protagonist participated."}
+
+
+def recorded_event_evidence(world: WorldState, committed_revision: int, revision: int,
+                            protagonist_id: str, event_index: int, event_year: int,
+                            expected_title: str | None = None, actor_id: str | None = None,
+                            participant_id: str | None = None) -> dict[str, Any]:
+    """Check exact recorded fields, not the truth of arbitrary narration."""
+    _validate(world, committed_revision)
+    if type(revision) is not int or revision != committed_revision:
+        raise ValueError("Stale evidence revision; refresh the committed life.")
+    if type(protagonist_id) is not str or protagonist_id != world.protagonist_id:
+        raise ValueError("Evidence belongs to a different active character.")
+    if type(event_index) is not int or not 0 <= event_index < len(world.event_log):
+        raise ValueError("No recorded event at that index.")
+    event = world.event_log[event_index]
+    if type(event_year) is not int or event_year != event.year:
+        raise ValueError("Recorded event year differs.")
+    actual_actor = event.actor_id if event.actor_id in world.characters else None
+    participants = list(dict.fromkeys(pid for pid in event.involved if pid in world.characters))
+    checks = ["revision", "protagonist_id", "event_index", "event_year"]
+    if expected_title is not None:
+        if type(expected_title) is not str or not 1 <= len(expected_title) <= 120 or expected_title != event.title[:120]:
+            raise ValueError("Recorded displayed title differs.")
+        checks.append("displayed_title")
+    if actor_id is not None:
+        if type(actor_id) is not str or not actor_id or actor_id != actual_actor:
+            raise ValueError("Recorded event actor differs or is unknown.")
+        checks.append("actor_id")
+    if participant_id is not None:
+        if type(participant_id) is not str or not participant_id or participant_id not in participants:
+            raise ValueError("Claimed participant is not recorded in this event.")
+        checks.append("participant_id")
+    cause = None
+    if type(event.cause_id) is int and 0 <= event.cause_id < event_index:
+        source = world.event_log[event.cause_id]
+        if source.year <= event.year:
+            cause = {"event_index": event.cause_id, "year": source.year, "title": source.title[:120]}
+    return {**_identity(world, committed_revision), "status": "recorded_fields_match",
+            "read_only": True, "checked_fields": checks,
+            "event": {"event_index": event_index, "year": event.year, "title": event.title[:120],
+                     "title_truncated": len(event.title) > 120, "description": event.description[:500],
+                     "description_truncated": len(event.description) > 500, "origin": event.origin[:120],
+                     "category": event.category, "actor_id": actual_actor,
+                     "recorded_participant_ids": participants[:20],
+                     "participants_truncated": len(participants) > 20, "cause": cause},
+            "note": "Only these recorded fictional fields were checked. Participation is not agency; a causal reference is a recorded link, not proof of motives. No natural-language statement, future outcome, human consent, or authentic-play provenance is certified."}

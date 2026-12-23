@@ -31,7 +31,7 @@ for f,h in {
  'authority.adb':'dfe6b8bce6ef61237881f60a1b3c5b91facefec32480ddc34715f017a6b978e8'}.items():
     if sha((repo/'kernel'/'src'/f).read_bytes()) != h:raise SystemExit('Authority source digest mismatch')
 # Bind the exact mandatory host glue and Python profile to this worker build.
-for f,h in {'src/aetherweave/authority.py': '22628380937140750f8932ec4b4cb206f0c82386b46b4f1feec779b530ba4b15', 'integrations/sites/native/source/authority-profile.py.in': '272e30bab1fc1958b15265d9c9317b4fb9fd3aff7683a4e06b102f7626689669', 'src/aetherweave/_authority_profile.py': '771c4f25ea43bebe1cedc5591a29f5a4fb4f5db49be96f094da1358d5a042085', 'integrations/sites/native/source/native-engine.mjs': '36d7fef459f2d07e04c09a0a1a77c7b530bef184f77cf7cd2f0fb014972955ec'}.items():
+for f,h in {'src/aetherweave/authority.py': 'eeea992e796b038a0a8f20bf732d1a5e4ffe13edf02594398697b80a57c7ced4', 'integrations/sites/native/source/authority-profile.py.in': '272e30bab1fc1958b15265d9c9317b4fb9fd3aff7683a4e06b102f7626689669', 'src/aetherweave/_authority_profile.py': '771c4f25ea43bebe1cedc5591a29f5a4fb4f5db49be96f094da1358d5a042085', 'integrations/sites/native/source/native-engine.mjs': '36d7fef459f2d07e04c09a0a1a77c7b530bef184f77cf7cd2f0fb014972955ec'}.items():
     if sha((repo/f).read_bytes()) != h:raise SystemExit('Hosted authority profile digest mismatch')
 authority_wasm=(src/'authority-m1.wasm').read_bytes()
 if sha(authority_wasm) != '094e136fa41328fcafe06d1c1f64a140ca6a5928afba12bc2d8faee53814ce85':raise SystemExit('Authority Wasm digest mismatch')

@@ -12,7 +12,7 @@ from aetherweave.simulation import conversational as conversation
 from aetherweave.simulation import life_journal as journal
 from aetherweave.simulation import ambient_life as ambient
 from continuity import MAX_PAUSED, Life, Session, SessionStore, advance_favor, offer_card, resolve_favor, schedule_favor
-from decisions import execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for
+from decisions import execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for, npc_agency_status_for
 Revision = Annotated[int, Field(strict=True, ge=1, le=1000)]
 Seed = Annotated[int, Field(strict=True, ge=0, le=999_999)]
 current = ContextVar('aetherweave_request_state')
@@ -239,4 +239,30 @@ def relationship_journey_decide(revision: Revision, target_id: Annotated[str,Fie
     """Commit only the displayed exact choice after explicit player confirmation. No year or money moves."""
     with _session(write=True) as state:
         return execute(state,"relationship_journey_decide",dict(revision=revision,target_id=target_id,step=step,offer_digest=offer_digest))
+
+
+def recorded_event_evidence(revision: Revision,
+    protagonist_id: Annotated[str,Field(min_length=1,max_length=200)],
+    event_index: Annotated[int,Field(strict=True,ge=0,le=20000)],
+    event_year: Annotated[int,Field(strict=True,ge=1800,le=5000)],
+    expected_title: Annotated[str,Field(min_length=1,max_length=120)] | None = None,
+    actor_id: Annotated[str,Field(min_length=1,max_length=200)] | None = None,
+    participant_id: Annotated[str,Field(min_length=1,max_length=200)] | None = None) -> dict[str,Any]:
+    """Read exact recorded event fields with current life identity and revision. Not a narration verifier. Do not infer agency from participation."""
+    with _session() as state:
+        if state.world is None:
+            raise ValueError("Start a fictional life first.")
+        return journal.recorded_event_evidence(state.world,state.revision,revision,protagonist_id,event_index,event_year,expected_title,actor_id,participant_id)
+
+def npc_agency_status(target_id: Annotated[str,Field(min_length=1,max_length=128)] | None = None) -> dict[str,Any]:
+    """Read bounded independent NPC goals, actual initiative history, or eligibility to enable. No time advances."""
+    with _session() as state:
+        return npc_agency_status_for(state,target_id)
+
+
+def npc_agency_enable(revision: Revision) -> dict[str,Any]:
+    """Only after explicit confirmation, activate independent NPC goals. They choose their own preferences; no year or money moves."""
+    with _session(write=True) as state:
+        return execute(state,"npc_agency_enable",dict(revision=revision))
+
 

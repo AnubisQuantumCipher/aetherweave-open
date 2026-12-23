@@ -26,6 +26,7 @@ from .substance import SubstanceHabit
 from .traits import TraitVector
 from .shared_ambition import SharedAmbition
 from .relationship_journey import RelationshipJourney
+from .npc_agency import NpcAgency
 
 
 class Memory(BaseModel):
@@ -265,6 +266,7 @@ class WorldState(BaseModel):
 
     shared_ambition: SharedAmbition | None = None
     relationship_journey: RelationshipJourney | None = None
+    npc_agency: NpcAgency | None = None
 
     @model_serializer(mode="wrap")
     def _serialize(self, handler):
@@ -273,6 +275,8 @@ class WorldState(BaseModel):
             out.pop("shared_ambition", None)
         if self.relationship_journey is None:
             out.pop("relationship_journey", None)
+        if self.npc_agency is None:
+            out.pop("npc_agency", None)
         return out
 
     @field_validator("schema_version", mode="before")

@@ -13,7 +13,7 @@ a{color:#9bdcf3}button,input,.button{font:inherit;border-radius:10px;padding:10p
 <section class="section" id="auth" hidden><h2>Begin, then come back anytime</h2><p>Sign in with ChatGPT. Your fictional game lives in this Site, and you can return to the same world on another device using the same account.</p><p><a class="button" href="/signin-with-chatgpt?return_to=/" target="_top">Sign in with ChatGPT</a></p><p class="muted">Voluntary playtest for adults 18+. No installation or payment is requested by this browser game.</p></section>
 <section class="section" id="game" hidden><h2 id="name"></h2><section id="quick-guide" hidden aria-label="Guided next step"><h3 id="guide-title">Your next chapter</h3><p id="guide-note"></p><button id="guided-open">Guide my next year</button></section><p id="story"></p><section id="welcome" hidden><p>Create your own fictional life. Read and talk without advancing; choose when a year passes.</p>
 <div id="start-options"><button id="start">Start my life</button></div><p class="muted">Fictional events may include illness, grief, crime and financial difficulty. This is entertainment, not advice. Play only when you want to.</p><details><summary>Advanced: choose a world seed</summary><label for="seed">World seed (0–999999)</label><input id="seed" type="number" min="0" max="999999" step="1" inputmode="numeric"><p><button class="secondary" id="start-seed">Start with this seed</button></p><small>The same starting seed can be used to replay an initial scenario. Your later decisions still matter.</small></details></section>
-<div id="choices"></div><details id="checkpoint" hidden><summary>My save · backup and restore</summary><p class="muted">Save files contain fictional world and decision history. Keep them private. Use the same engine version to restore. Import works only when this account has no existing life. Erasing your game deletes its active and paused lives from this playtest; export a backup first if you want to keep them.</p><button id="export-save" class="secondary" hidden>Download my save</button><div id="erase-save" hidden><label for="erase-confirm">Type ERASE MY WORLD to permanently erase this game from the active playtest</label><input id="erase-confirm" type="text" maxlength="20" autocomplete="off"><button id="erase" class="secondary">Erase my game</button></div><div id="import-save" hidden><label for="save-file">Restore a save file (up to 1.5 MB)</label><input id="save-file" type="file" accept=".json,application/json"><p><button id="restore" class="secondary">Restore selected file</button></p></div></details><p id="save-note" class="muted" hidden></p><nav id="navigation" aria-label="Game sections" hidden><button id="refresh" class="secondary">My life</button><button id="contacts" class="secondary">Relationships</button><button id="family" class="secondary">Family tree</button><button id="goal" class="secondary">Shared home goal</button><button id="journey" class="secondary">Relationship journey</button><button id="plan" class="secondary">Plan the year</button><button id="journal" class="secondary">Life journal</button><button id="recap" class="secondary">Life briefing</button><button id="ambient" class="secondary">While you were away</button></nav></section>
+<div id="choices"></div><details id="checkpoint" hidden><summary>My save · backup and restore</summary><p class="muted">Save files contain fictional world and decision history. Keep them private. Use the same engine version to restore. Import works only when this account has no existing life. Erasing your game deletes its active and paused lives from this playtest; export a backup first if you want to keep them.</p><button id="export-save" class="secondary" hidden>Download my save</button><div id="erase-save" hidden><label for="erase-confirm">Type ERASE MY WORLD to permanently erase this game from the active playtest</label><input id="erase-confirm" type="text" maxlength="20" autocomplete="off"><button id="erase" class="secondary">Erase my game</button></div><div id="import-save" hidden><label for="save-file">Restore a save file (up to 1.5 MB)</label><input id="save-file" type="file" accept=".json,application/json"><p><button id="restore" class="secondary">Restore selected file</button></p></div></details><p id="save-note" class="muted" hidden></p><nav id="navigation" aria-label="Game sections" hidden><button id="refresh" class="secondary">My life</button><button id="contacts" class="secondary">Relationships</button><button id="family" class="secondary">Family tree</button><button id="goal" class="secondary">Shared home goal</button><button id="journey" class="secondary">Relationship journey</button><button id="agency" class="secondary">Their own lives</button><button id="plan" class="secondary">Plan the year</button><button id="journal" class="secondary">Life journal</button><button id="recap" class="secondary">Life briefing</button><button id="ambient" class="secondary">While you were away</button></nav></section>
 <p id="status" role="status" aria-live="polite">Checking your saved world…</p><button class="secondary" id="retry-read" hidden>Refresh saved world</button>
 <section class="section"><h2>Play in conversation, too</h2><p>If the AetherWeave plugin for this exact Site is connected in your ChatGPT account, open it and ask “Show my life” or speak to your Dot, where available. Both interfaces use the same Site-scoped save. If you do not have the plugin, you can still play here in your browser.</p><p class="muted">Sharing a Site does not itself share its plugin. Public plugin distribution is a separate approval process.</p></section>
 <footer><h2 id="help">Help &amp; playtest information</h2><details><summary>How does my game save?</summary><p>Your next revision saves only after the game engine completes a decision. If something interrupts a turn, refresh your life before acting again. When a pending decision appears, retry that exact decision, not a new one. If available, use the checkpoint export/import controls to keep or restore a copy; never publish someone else's save.</p></details>
@@ -29,7 +29,7 @@ const mutations=new Set(["start_life","play_one_year","new_life","resume_life","
 const goalNL=String.fromCharCode(10);
 const goalWrites=new Set(['shared_ambition_propose','shared_ambition_decide']);
 for(const n of goalWrites)mutations.add(n);
-const journeyWrites=new Set(["relationship_journey_decide"]);for(const n of journeyWrites)mutations.add(n);
+const journeyWrites=new Set(["relationship_journey_decide"]);mutations.add("npc_agency_enable");for(const n of journeyWrites)mutations.add(n);
 function goalCents(text){
  if(typeof text!=='string'||!/^[0-9]{1,11}([.][0-9]{1,2})?$/.test(text))throw Error('Use fictional dollars with up to two decimal places.');
  const [whole,fraction='']=text.split('.');const cents=BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));
@@ -56,7 +56,7 @@ async function request(path,body,epoch=current?.epoch){
 }
 function call(name,args={}){return request('/play',{name,args:mutations.has(name)?{...args,epoch:current?.epoch??''}:args});}
 function button(label,fn,secondary=false,container=$('choices')){const b=document.createElement('button');b.textContent=label;b.disabled=busy;if(secondary)b.className='secondary';const offeredEpoch=current?.epoch;b.onclick=()=>{if(current?.epoch!==offeredEpoch){$('status').textContent='World generation changed. Refresh before choosing again.';$('game').hidden=true;$('retry-read').hidden=false;return;}fn();};container.append(b);}
-function action(label,name,args){button(label,()=>run(name,args));}
+function action(label,name,args){button(label,()=>{const suffix=["play_one_year","play_planned_year"].includes(name)?" Advance one fictional year.":" No action beyond this exact selection.";if(confirm(label+"?"+suffix))run(name,args);});}
 function resetSection(title,story){$('choices').replaceChildren();$('name').textContent=title;$('story').textContent=story;$('welcome').hidden=true;$('quick-guide').hidden=true;}
 function render(result){
  current=result.card??result;
@@ -109,6 +109,11 @@ function renderJourneyPreview(x){
  goalFresh(x);resetSection('Relationship journey · preview',[journeyLabel(x.action)+' with '+x.participant_name,'Independent fictional response: '+x.response,journeyReason(x.reason),x.evidence_index==null?'No supporting event recorded.':'Recorded evidence #'+x.evidence_index,'No change until confirmed.'].join(goalNL));
  if(['accept','decline','withdraw'].includes(x.response)&&typeof x.offer_digest==='string')button('Confirm exactly: '+journeyLabel(x.action)+' · '+x.response,()=>{try{goalFresh(x);if(confirm('Record this exact displayed fictional relationship response? No year or money moves.'))run('relationship_journey_decide',{revision:x.revision,target_id:x.target_id,step:x.action,offer_digest:x.offer_digest});}catch(e){$('status').textContent=e.message;}},false);
  button('Relationship journey status',()=>read('relationship_journey_status',{},renderJourneyStatus),true);
+}
+function renderAgency(x){
+ if(x.pending){resetSection('A decision is pending','No new activation available.');return;}
+ goalFresh(x);resetSection('Their own lives',[x.note??'',...(x.goals??[]).map(g=>g.name+' · '+g.kind+' · '+g.preference+' · '+g.status+' · adopted at evidence #'+g.activation_event_index+goalNL+(g.initiatives??[]).map(i=>i.year+' · '+i.action+' · '+i.status+' · evidence #'+i.event_index).join(goalNL))].join(goalNL+goalNL));
+ if(x.can_enable===true)button('Enable independent NPC goals (no year advances)',()=>{try{goalFresh(x);if(confirm('Enable one bounded cohort of goals these fictional people choose for themselves? No year or funds move.'))run('npc_agency_enable',{revision:x.revision});}catch(e){$('status').textContent=e.message;}},false);
 }
 function renderJourneyStatus(x){
  if(x.pending){resetSection('A decision is pending','No new relationship decision is available. Refresh the saved life.');button('Refresh saved world',()=>run('show_life_card'),true);return;}
@@ -172,8 +177,8 @@ function renderRecap(x){
 function renderAmbient(x){
  resetSection('Everyday life · revision '+x.revision,(x.enabled?'Ambient life is enabled for this year.':'Ambient life is paused or not yet enabled.')+'\\nNo year advancement, money, major relationship changes or other penalties occur while away. Moments are calculated at catch-up, never invented by chat.'+'\\n\\n'+(x.moments??[]).map(m=>m.year+' · #'+m.seq+': '+m.text).join('\\n')+(x.skipped?'\\nSome older intervals were skipped by the catch-up limit.':''));
  if(x.enabled){
-  button('Collect available everyday moments',()=>run('collect_ambient',{revision:x.revision}));
-  button('Pause ambient life',()=>run('configure_ambient',{revision:x.revision,mode:'pause'}),true);
+  button('Collect available everyday moments',()=>{if(confirm('Collect due everyday moments? No year advances.'))run('collect_ambient',{revision:x.revision});});
+  button('Pause ambient life',()=>{if(confirm('Pause everyday moments?'))run('configure_ambient',{revision:x.revision,mode:'pause'});},true);
  }else button('Enable ambient life for this year',()=>{if(confirm('Enable optional everyday moments? No year advances and major decisions remain yours.'))run('configure_ambient',{revision:x.revision,mode:'enable'});},true);
 }
 async function read(name,args,draw){
@@ -190,6 +195,7 @@ async function run(name,args={}){
   render(card);
   if(goalWrites.has(name)&&!card.pending&&x.status==='completed')renderGoalStatus(await call('shared_ambition_status'));
   if(journeyWrites.has(name)&&!card.pending&&x.status==='completed')renderJourneyStatus(await call('relationship_journey_status'));
+  if(name==='npc_agency_enable'&&!card.pending&&x.status==='completed')renderAgency(await call('npc_agency_status'));
   if(!card.pending&&['configure_ambient','collect_ambient'].includes(name))renderAmbient(await call('ambient_status'));
   $('status').textContent=x.status==='cancelled'?'Pending decision cancelled.':x.status==='refused'?'Decision refused. The saved world is unchanged.':x.status==='already_started'?'Existing world loaded.':x.status==='no_change'?'No new everyday moments yet.':card.pending||x.status==='pending'?'Not yet committed. Retry the existing decision.':name==='show_life_card'?'Saved world loaded.':'Decision committed. Your world is saved.';
   if(name==='play_planned_year'&&!card.pending&&x.card?.plan_receipt){const p=x.card.plan_receipt;$('status').textContent+=' The planned year completed; observed changes reflect the whole simulation year.';}
@@ -240,6 +246,7 @@ $('restore').onclick=async()=>{
 };
 $('goal').onclick=()=>read('shared_ambition_status',{},renderGoalStatus);
 $('journey').onclick=()=>read('relationship_journey_status',{},renderJourneyStatus);
+$('agency').onclick=()=>read('npc_agency_status',{},renderAgency);
 $('contacts').onclick=()=>read('relationship_contacts',{},renderContacts);
 $('family').onclick=()=>read('family_tree',{},renderFamily);
 $('journal').onclick=()=>read('life_journal',{},renderJournal);
@@ -248,7 +255,7 @@ $('ambient').onclick=()=>read('ambient_status',{},renderAmbient);
 $('plan').onclick=()=>read('year_plan',{},renderPlan);$('guided-open').onclick=()=>read('year_plan',{},renderPlan);
 $('refresh').onclick=()=>run('show_life_card');
 $('retry-read').onclick=()=>run('show_life_card');
-$('start').onclick=()=>run('start_life',{seed:randomSeed()});
-$('start-seed').onclick=()=>{const i=$('seed');if(i.value!==''&&i.checkValidity())run('start_life',{seed:Number(i.value)});else i.reportValidity();};
+$('start').onclick=()=>{if(confirm('Create a fresh fictional life?'))run('start_life',{seed:randomSeed()});};
+$('start-seed').onclick=()=>{const i=$('seed');if(i.value!==''&&i.checkValidity()){if(confirm('Create a fresh fictional life with this seed?'))run('start_life',{seed:Number(i.value)});}else i.reportValidity();};
 run('show_life_card');
 `;

@@ -350,6 +350,10 @@ def commit_staged_world(world: WorldState, staged: WorldState, *, action: str, h
     verify_goal_transition(world, staged, action)
     from aetherweave.simulation.relationship_journey import verify_journey_transition
     verify_journey_transition(world, staged, action)
+    from aetherweave.simulation.lifecycle_contract import verify_lifecycle_transition
+    verify_lifecycle_transition(world, staged, action)
+    from aetherweave.simulation.npc_agency import verify_agency_transition
+    verify_agency_transition(world, staged, action)
     if action in authority.YEAR_ACTIONS and world._local_save_token is not None:
         previous = world._local_year_span
         start = previous[0] if previous and previous[1] == world.current_year else world.current_year
@@ -643,6 +647,8 @@ class Director:
                     ambition.settle_year(ws, completed_year=year)
                 events.extend(ws.event_log[start:])
                 ambition.validate_world(ws)
+            from aetherweave.simulation.living_relationships import settle_promises
+            events.extend(settle_promises(ws, completed_year=year))
             # Explicit relationship journeys retain their own causal close.
             # Death or actual recorded severe conflict can end a journey;
             # no annual agent may silently create commitment.
@@ -657,6 +663,8 @@ class Director:
                 if closure is not None:
                     events.append(closure)
                 journey.validate_world(ws)
+            from aetherweave.simulation.npc_agency import advance_year as advance_npc_agency
+            events.extend(advance_npc_agency(ws, completed_year=year))
             # Memory stores recorded facts even for terminal years. No
             # ordinary specialist is invoked after the death record.
             for agent in deferred_memory:
@@ -720,7 +728,7 @@ class Director:
             if prot.finances is not None:
                 prot.finances.set_cents("annual_income", 0)
         from aetherweave.simulation.living_relationships import settle_promises
-        settled = settle_promises(ws)
+        settled = settle_promises(ws) if not corrected else []
         if settled:
             result.events.extend(settled)
             result.narrative += " " + " ".join(e.description for e in settled)

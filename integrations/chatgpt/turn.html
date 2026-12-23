@@ -16,16 +16,16 @@ h1{margin:.35em 0 .15em;font-family:Georgia,serif}p{line-height:1.55;white-space
 <small>AetherWeave · Playtest</small>
 <h1 id="title">One life. A world that goes on.</h1>
 <p id="when"></p><p id="story" aria-live="polite">Connecting to the simulation…</p>
-<p id="guideHint"></p><p id="legacy"></p><div id="buttons" aria-label="Choices"></div><p id="error" role="status"></p>
+<p id="policyHint" role="status"></p><p id="guideHint"></p><p id="legacy"></p><div id="buttons" aria-label="Choices"></div><p id="error" role="status"></p>
 </main>
 <script>
 const byId = id => document.getElementById(id);
 let seq = 0, current = null, panel = null, busy = false, expandedPlans = false;
 const pending = new Map();
-let drawGeneration=0, currentCapacity=null;
+let drawGeneration=0, currentCapacity=null, mcpWritePolicy=null;
 const mutations=new Set(["start_life","play_one_year","new_life","resume_life","continue_as_heir","choose_legacy","answer_family_offer","retry_pending","relationship_interact","play_planned_year","configure_ambient","collect_ambient","cancel_pending"]);
 const goalNL=String.fromCharCode(10);
-const goalWrites=new Set(['shared_ambition_propose','shared_ambition_decide','relationship_journey_decide']);
+const goalWrites=new Set(['shared_ambition_propose','shared_ambition_decide','relationship_journey_decide','npc_agency_enable']);
 for(const n of goalWrites)mutations.add(n);
 function goalCents(text){
  if(typeof text!=='string'||!/^[0-9]{1,11}([.][0-9]{1,2})?$/.test(text))throw Error('Use fictional dollars with up to two decimal places.');
@@ -53,16 +53,17 @@ function rpc(method, params) {
 function consume(result) {
   if (result?.isError) throw Error("The simulation rejected that action. Reopen the card and try again.");
   const response = result?.structuredContent;
+  if(["browser_review_only","private_read_only"].includes(response?.mcp_write_policy))mcpWritePolicy=response.mcp_write_policy;
   if (response?.status==="pending" || response?.pending) {
     current=response.card??current;panel={pending:response.pending??response,epoch:response.epoch};draw();return true;
   }
-  if((response?.offer_digest&&(response?.terms||response?.action))||(response&&(Object.hasOwn(response,'goal')||Object.hasOwn(response,'journey')))){panel=response;expandedPlans=false;draw();return true;}
+  if((response?.offer_digest&&(response?.terms||response?.action))||(response&&(Object.hasOwn(response,'goal')||Object.hasOwn(response,'journey')||Object.hasOwn(response,'goals')&&Object.hasOwn(response,'can_enable')))){panel=response;expandedPlans=false;draw();return true;}
   if (Array.isArray(response?.contacts)||Array.isArray(response?.nodes)||response?.contact_id||Array.isArray(response?.choices)&&typeof response?.character_id==="string"&&response?.skill_limit!==undefined) {
     panel=response;expandedPlans=false;draw();return true;
   }
   const state = response?.card??response;
   if (!state || !["start","playing","ended","legacy","favor"].includes(state.stage)) return false;
-  current = state; currentCapacity=response.capacity??null; panel=null; expandedPlans=false; draw(); return true;
+  current = state; currentCapacity=response.capacity??null;mcpWritePolicy=response.mcp_write_policy??mcpWritePolicy; panel=null; expandedPlans=false; draw(); return true;
 }
 window.addEventListener("message", e => {
   if (e.source !== parent || e.data?.jsonrpc !== "2.0") return;
@@ -77,6 +78,7 @@ window.addEventListener("message", e => {
   if (msg.error) p.reject(Error("The simulation could not complete that action.")); else p.resolve(msg.result);
 });
 function button(label, name, args) {
+  if(mcpWritePolicy&&mutations.has(name))return;
   // Capture the token together with the actual offered control; do not
   // graft a refreshed token onto an old option. Private legacy views omit it.
   const epoch=panel ? panel.epoch : current?.epoch;
@@ -84,7 +86,7 @@ function button(label, name, args) {
   const submitted=mutations.has(name)&&typeof epoch==="string"?{...args,epoch}:args;
   const b=document.createElement("button"); b.type="button"; b.textContent=label; b.disabled=busy; if(name==="year_plan")b.className="primary";
   b.addEventListener("click",async () => {
-    if (busy) return;
+    if (busy || mcpWritePolicy&&mutations.has(name)) return;
     if(goalWrites.has(name)&&drawGeneration!==offeredGeneration)return;
     if(goalWrites.has(name)&&current&&(current.revision!==args.revision||current.epoch!==epoch)){panel={uncertain:true};byId('error').textContent='Saved world changed. Refresh before choosing again.';draw();return;}
     busy=true; byId("error").textContent=""; draw();
@@ -105,6 +107,7 @@ function journeyReason(reason){return ({missing_positive_contact:'No recorded po
 function draw() {
   if (!current && !panel) return;
   drawGeneration++;
+  byId("policyHint").textContent=mcpWritePolicy==="browser_review_only"?"This plugin is read-only. Review and choose an offered action in the same signed-in browser Site.":mcpWritePolicy==="private_read_only"?"This private plugin is read-only. No mutation was submitted.":"";
   byId("buttons").replaceChildren();
   byId("guideHint").textContent="";
   if(panel){
@@ -123,6 +126,9 @@ function draw() {
       byId('story').textContent='Check adult eligibility and exact fictional terms. Preview is read only.';
       const send=goalForm(byId('buttons'),scene,args=>goalReadPreview(scene,args,gen));
       localButton('Preview these terms (read only)',()=>{if(gen!==drawGeneration)return;try{send();}catch(e){byId('error').textContent=e.message;}});
+    }else if(Object.hasOwn(panel,'goals')&&Object.hasOwn(panel,'can_enable')){
+      byId('title').textContent='Their own lives';byId('story').textContent=[panel.note??'',...(panel.goals??[]).map(g=>g.name+' · '+g.kind+' · '+g.preference+' · '+g.status+' · evidence #'+g.activation_event_index+goalNL+(g.initiatives??[]).map(i=>i.year+' · '+i.action+' · '+i.status+' · evidence #'+i.event_index).join(goalNL))].join(goalNL+goalNL);
+      if(panel.can_enable===true)button('Confirm independent NPC goals (no year advances)','npc_agency_enable',{revision:panel.revision});
     }else if(panel.offer_digest&&panel.action){
       byId('title').textContent='Relationship journey · preview';
       byId('story').textContent=[journeyLabel(panel.action)+' with '+panel.participant_name,'Independent fictional response: '+panel.response,journeyReason(panel.reason),panel.evidence_index==null?'No supporting event recorded.':'Recorded evidence #'+panel.evidence_index,'No change until confirmed.'].join(goalNL);
@@ -209,7 +215,7 @@ function draw() {
   }
   if (current.stage==="ended" && current.heirs.length===0) byId("when").textContent+=" · No eligible heirs";
   if (current.stage==="ended") button("Review your life","year_plan",{});
-  if (current.stage==="playing") {button("Plan the year","year_plan",{});button("Relationships","relationship_contacts",{});button("Shared home goal","shared_ambition_status",{});button("Relationship journey","relationship_journey_status",{});button("Family tree","family_tree",{});}
+  if (current.stage==="playing") {button("Plan the year","year_plan",{});button("Relationships","relationship_contacts",{});button("Shared home goal","shared_ambition_status",{});button("Relationship journey","relationship_journey_status",{});button("Their own lives","npc_agency_status",{});button("Family tree","family_tree",{});}
   if (current.can_start_new) button("New life · save current","new_life",{revision:current.revision});
   for (const life of current.paused || []) {
     button(`Resume ${life.name} · ${life.year} (#${life.slot})`,"resume_life",

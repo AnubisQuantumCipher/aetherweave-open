@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-// v0.15 deliberately adds relationship-journey controls; compare both metadata
+// v0.16 deliberately adds independent NPC controls and read-only policy; compare both metadata
 // variants against this exact updated dashboard blob, rather than the v0.12
 // historical dashboard (0f26d8d7ba8b90c2ee0ba78a8095b32faebc2948).
-const expected='63dea722746d2deaba069919d10574c4fa3197f2';
+const expected='c9b6ead48ed2709508010d37ab360670161dc86e';
 const strict=r=>r?.resultType==="complete"&&r.ttlMs===0&&r.cacheScope==="private";
 let count=0;
 for(const kind of ["public"]){

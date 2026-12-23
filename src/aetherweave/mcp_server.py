@@ -45,6 +45,17 @@ from aetherweave.simulation import (
 class LocalMCP(FastMCP):
     """The public local server object itself refuses HTTP transports."""
 
+    async def list_tools(self):
+        tools = await super().list_tools()
+        if os.environ.get("AETHERWEAVE_MCP_READ_ONLY") not in (None, "0"):
+            return [t for t in tools if t.name in _READ_ONLY_TOOLS]
+        return tools
+
+    async def call_tool(self, name, arguments):
+        if os.environ.get("AETHERWEAVE_MCP_READ_ONLY") not in (None, "0") and name not in _READ_ONLY_TOOLS:
+            raise ValueError("Local MCP read-only mode; no game operation applied.")
+        return await super().call_tool(name, arguments)
+
     def run(self, transport="stdio", *args, **kwargs):
         if transport != "stdio":
             raise ValueError("Only trusted local stdio MCP is supported.")

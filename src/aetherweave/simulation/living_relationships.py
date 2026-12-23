@@ -270,9 +270,15 @@ def interact(world: WorldState, target: str, action: str, evidence: int | None =
     return _emit(world, actor, target, "broken", f"You told {name} that you would not keep your promise.", -3.0, -6.0, evidence)
 
 
-def settle_promises(world: WorldState) -> list[Event]:
-    """After a year advances, record expiry in the completed year, once."""
-    when = world.current_year - 1
+def settle_promises(world: WorldState, *, completed_year: int | None = None) -> list[Event]:
+    """Record expiry once, before v2's closing memory and journey phases.
+
+    Legacy callers may still invoke after year increment. The explicit
+    completed year is the frozen completed turn, not a clock mutation.
+    """
+    if completed_year is not None and (type(completed_year) is not int or completed_year != world.current_year):
+        raise ValueError("Promise settlement must bind the completed turn")
+    when = world.current_year - 1 if completed_year is None else completed_year
     results = []
     pending = _pending(world, settlement=True)
     if not pending:
@@ -294,7 +300,7 @@ def settle_promises(world: WorldState) -> list[Event]:
                 raise ValueError("Relationship evidence capacity reached.")
             world.event_log.append(event)
             results.append(event)
-        elif world.current_year > int(e.impacts["due_year"]):
+        elif when + 1 > int(e.impacts["due_year"]):
             name = world.characters[target].name
             results.append(_emit(world, actor, target, "missed",
                                  f"You missed your commitment to {name}.", -4.0, -8.0, i, event_year=when))

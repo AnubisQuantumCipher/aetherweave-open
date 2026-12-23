@@ -67,9 +67,24 @@ class FinancesAgent(AgentBase):
         budgeting = getattr(world, "_annual_focus", "") == "financial_focus" and (
             ctx is None or ctx.status in {"free","unemployed","retired"}
         )
+        # Versioned v2 household policy: same fictional essential-cost
+        # parameters as the separately modeled participant, no invented
+        # dependents, and no retroactive changes to older transactions.
+        essential = money.round_cents(_ESSENTIAL_COST)
+        dependents = ()
+        if world.schema_version >= 2:
+            from aetherweave.simulation.participant_budget import (
+                _dependents, DEPENDENT_CENTS, HEALTH_CENTS,
+            )
+            dependents = _dependents(world, prot.id)
+            essential += len(dependents) * DEPENDENT_CENTS
+            if ctx is not None and ctx.status == "hospitalized":
+                essential += HEALTH_CENTS
+        cash_before = fin.cents("liquid_savings")
+        debt_before = fin.cents("debt_principal")
         allocation = allocate(
-            income_cents, fin.cents("liquid_savings"), fin.cents("debt_principal"),
-            essential_cents=money.round_cents(_ESSENTIAL_COST),
+            income_cents, cash_before, debt_before,
+            essential_cents=essential,
             discretionary_rate=0.30 if budgeting else _DISCRETIONARY_RATE,
             tax_rate=_INCOME_TAX_RATE,
         )
@@ -77,6 +92,7 @@ class FinancesAgent(AgentBase):
         fin.post("liquid_savings", credit=allocation.savings_credit_cents)
         fin.post("liquid_savings", debit=allocation.savings_draw_cents)
         unmet = allocation.unmet_cents
+        borrowing = 0
         if unmet:
             from aetherweave import authority
             next_debt, borrowing = authority.consumer_borrow(fin.cents("debt_principal"), unmet)
@@ -86,6 +102,35 @@ class FinancesAgent(AgentBase):
             unmet -= borrowing
         prot.finances = fin
         events: list[Event] = []
+        if world.schema_version >= 2:
+            # This is a transaction-stage receipt, not a net-worth promise:
+            # ambient investments/other specialist changes are separate.
+            if (fin.cents("liquid_savings") != cash_before + allocation.savings_credit_cents - allocation.savings_draw_cents
+                    or fin.cents("debt_principal") != debt_before - allocation.debt_payment_cents + borrowing):
+                raise ValueError("Household budget postings disagree with allocation")
+            events.append(Event(
+                year=year, category="world", title="Household budget recorded",
+                description="Modeled annual wages, taxes, essential costs, discretionary costs and consumer credit were allocated using household budget v2.",
+                involved=[prot.id], actor_id=prot.id, origin="agent:finances",
+                tags=["finance", "household_budget_v2"],
+                impacts={
+                    "cash_before_cents": float(cash_before),
+                    "cash_after_cents": float(fin.cents("liquid_savings")),
+                    "debt_before_cents": float(debt_before),
+                    "debt_after_cents": float(fin.cents("debt_principal")),
+                    "gross_cents": float(income_cents),
+                    "tax_cents": float(allocation.tax_cents),
+                    "essential_cents": float(essential),
+                    "discretionary_cents": float(allocation.discretionary_cents),
+                    "dependent_count": float(len(dependents)),
+                    "health_cost_cents": float(300000 if ctx is not None and ctx.status == "hospitalized" else 0),
+                    "debt_service_cents": float(allocation.debt_payment_cents),
+                    "savings_cents": float(allocation.savings_credit_cents),
+                    "draw_cents": float(allocation.savings_draw_cents),
+                    "borrowing_cents": float(borrowing),
+                    "unmet_cents": float(unmet),
+                },
+            ))
         if unmet > 0:
             events.append(Event(
                 year=year, category="chaos", title="Household budget shortfall",

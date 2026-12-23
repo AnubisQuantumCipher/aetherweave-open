@@ -76,13 +76,22 @@ tools.push(
  {name:"preview_relationship_journey",description:"Preview an exact dating invitation, serious commitment invitation or withdrawal. The NPC response is independently determined from recorded evidence. Read only; present the displayed response and ask before committing.",inputSchema:schema(journeyFields,journeyKeys),annotations:readHints},
  {name:"relationship_journey_decide",description:"Only after the player expressly confirms the exact displayed fictional relationship step, commit it using its offer digest and current revision. No year or money moves. Never claim consent merely from a preview.",inputSchema:schema({revision:rev,...journeyFields,offer_digest:job},["revision",...journeyKeys,"offer_digest"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}}
 );
+const evidenceFields={revision:{type:'integer',minimum:1,maximum:1000},protagonist_id:text,event_index:{type:'integer',minimum:0,maximum:20000},event_year:goalYear,expected_title:{type:'string',minLength:1,maxLength:120},actor_id:text,participant_id:text,epoch:{type:'string',pattern:'^(initial|[0-9a-f]{32})$'}};
+const evidenceKeys=Object.keys(evidenceFields).filter(k=>k!=='epoch');
+const evidenceRequired=['revision','protagonist_id','event_index','event_year'];
+conversationTools.add('recorded_event_evidence');
+tools.push({name:'recorded_event_evidence',description:'Check exact committed fictional event fields against current epoch, active character, revision, event index and year. Optional displayed title, actor and participant must match; not a certification of arbitrary narration or human consent. Read only.',inputSchema:schema(evidenceFields,[...evidenceRequired,'epoch']),annotations:readHints});
+conversationTools.add('npc_agency_status');
+tools.push({name:'npc_agency_status',description:'Read fictional contacts’ independent goals and actual initiative evidence. No save or year changes.',inputSchema:schema({target_id:{type:'string',minLength:1,maxLength:128}}),annotations:readHints},{name:'npc_agency_enable',description:'Only after explicit confirmation activate one bounded cohort of independently chosen NPC goals. No year, money or romance changes.',inputSchema:schema({revision:rev},['revision']),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
+const MCP_READ_ALLOWLIST=new Set(['show_life_card','poll_turn','recap_life','read_life_history','relationship_contacts','relationship_scene','family_tree','world_updates','year_plan','voice_plan','inspect_contact','life_recap','life_journal','ambient_status','shared_ambition_status','preview_shared_ambition','relationship_journey_status','preview_relationship_journey','recorded_event_evidence','npc_agency_status']);
+const strictMcp=env=>env?.AETHERWEAVE_MCP_READ_ONLY!==undefined&&env.AETHERWEAVE_MCP_READ_ONLY!=='0';
 const mutations=new Set(tools.filter(t=>!t.annotations.readOnlyHint).map(t=>t.name));
 for(const tool of tools)if(mutations.has(tool.name)){
  tool.inputSchema.properties.epoch={type:"string",pattern:"^(initial|[0-9a-f]{32})$"};
  tool.inputSchema.required.push("epoch");
  tool.description+=" Use the exact epoch from the offered read or pending result. Missing/stale epoch: refresh, reassess and confirm again; never replay automatically.";
 }
-const actionNames = new Set([...tools.slice(1,8).map(x=>x.name),"relationship_interact","play_planned_year","shared_ambition_propose","shared_ambition_decide","relationship_journey_decide"]);
+const actionNames = new Set([...tools.slice(1,8).map(x=>x.name),"relationship_interact","play_planned_year","shared_ambition_propose","shared_ambition_decide","relationship_journey_decide","npc_agency_enable"]);
 const enc = new TextEncoder();
 const json = (x,status=200)=>Response.json(x,{status,headers:{"Cache-Control":"no-store"}});
 const hash = async x=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(x)))).map(b=>b.toString(16).padStart(2,"0")).join("");
@@ -159,6 +168,7 @@ function validateAction(action,a,card){
  requireTrue(actionNames.has(action),"Unsupported action");
  if(action==="start_life"){requireTrue(keys(a,["seed"])&&int(a.seed,0,999999),"Invalid seed");return;}
  if(action==="shared_ambition_propose"){requireTrue(keys(a,["revision",...goalKeys,"offer_digest"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&goalArgs(a)&&ID.test(a.offer_digest),"Invalid or stale shared goal proposal");return;}
+ if(action==="npc_agency_enable"){requireTrue(keys(a,["revision"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing","Invalid or stale NPC agency activation");return;}
  if(action==="relationship_journey_decide"){requireTrue(keys(a,["revision",...journeyKeys,"offer_digest"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&journeyArgs(a)&&ID.test(a.offer_digest),"Invalid or stale relationship journey choice");return;}
  if(action==="shared_ambition_decide"){requireTrue(keys(a,["revision","decision","terms_digest"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&["confirm_counter","withdraw"].includes(a.decision)&&ID.test(a.terms_digest),"Invalid or stale shared goal decision");return;}
  if(action==="play_planned_year"){requireTrue(keys(a,["revision","plan_id"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&validText(a.plan_id,80),"Invalid or stale year plan");return;}
@@ -260,7 +270,7 @@ async function commitTrusted(db,owner,result,epoch){
     snapshot.world.protagonist_id===(j.action==="continue_as_heir"?args.heir_id:before.world.protagonist_id),"Wrong active life");
  }
  if(["play_one_year","play_planned_year"].includes(j.action))requireTrue(result.card.year===prev.year+1,"Year did not advance exactly once");
- else if(["choose_legacy","answer_family_offer","continue_as_heir","relationship_interact","ambient_transition","shared_ambition_propose","shared_ambition_decide","relationship_journey_decide"].includes(j.action))requireTrue(result.card.year===prev.year,"Non-year action changed game year");
+ else if(["choose_legacy","answer_family_offer","continue_as_heir","relationship_interact","ambient_transition","shared_ambition_propose","shared_ambition_decide","relationship_journey_decide","npc_agency_enable"].includes(j.action))requireTrue(result.card.year===prev.year,"Non-year action changed game year");
  requireTrue(enc.encode(JSON.stringify({format:"aetherweave-save",version:1,revision:next,checkpoint:result.checkpoint,checkpoint_sha256:digest})).length<=MAX_REQUEST,"Save would exceed backup limit");
  const cardJson=JSON.stringify(result.card);
  const q1=db.prepare("INSERT INTO players(owner,revision,card_json,checkpoint,checkpoint_sha256,last_job) SELECT ?,?,?,?,?,? WHERE COALESCE((SELECT revision FROM players WHERE owner=?),0)=? AND COALESCE((SELECT checkpoint_sha256 FROM players WHERE owner=?),'')=? AND EXISTS(SELECT 1 FROM jobs WHERE owner=? AND job_id=? AND status='pending') AND EXISTS(SELECT 1 FROM owner_incarnations WHERE owner=? AND epoch=?) ON CONFLICT(owner) DO UPDATE SET revision=excluded.revision,card_json=excluded.card_json,checkpoint=excluded.checkpoint,checkpoint_sha256=excluded.checkpoint_sha256,last_job=excluded.last_job WHERE players.revision=?").bind(owner,next,cardJson,result.checkpoint,digest,id,owner,base,owner,old?.checkpoint_sha256??"",owner,id,owner,epoch,base);
@@ -302,6 +312,7 @@ async function callTool(db,owner,name,a){
  requireTrue(obj(a),"Arguments must be an object");
  const before=await readEpoch(db,owner);
  let epoch=before,args=a,admitted=false;
+ if(name==='recorded_event_evidence'){requireTrue(Object.hasOwn(a,'epoch')&&epochOK(a.epoch)&&before===a.epoch,'Stale evidence world generation; refresh the saved life.');const {epoch:supplied,...rest}=a;args=rest;}
  if(mutations.has(name)){
   requireTrue(Object.hasOwn(a,"epoch"),"Missing world generation. Refresh and explicitly choose again.");
   const {epoch:supplied,...rest}=a;args=rest;
@@ -346,6 +357,8 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
  }
 
  if(conversationTools.has(name)){
+  if(name==="npc_agency_status")requireTrue(keys(a,["target_id"],[])&&(a.target_id===undefined||validText(a.target_id,128)),"Invalid NPC agency query");
+  if(name==='recorded_event_evidence')requireTrue(keys(a,evidenceKeys,evidenceRequired)&&int(a.revision,1,1000)&&validText(a.protagonist_id)&&int(a.event_index,0,20000)&&int(a.event_year,1800,5000)&&(!Object.hasOwn(a,'expected_title')||validText(a.expected_title,120))&&(!Object.hasOwn(a,'actor_id')||validText(a.actor_id))&&(!Object.hasOwn(a,'participant_id')||validText(a.participant_id)),'Invalid evidence query');
   if(name==="relationship_journey_status")requireTrue(keys(a,[]),"Unexpected relationship journey arguments");
   if(name==="preview_relationship_journey")requireTrue(keys(a,journeyKeys)&&journeyArgs(a),"Invalid relationship journey preview");
   if(name==="shared_ambition_status")requireTrue(keys(a,[]),"Unexpected shared goal arguments");
@@ -356,13 +369,13 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
   if(name==="life_recap")requireTrue(keys(a,["cursor","opt_in"],["opt_in"])&&typeof a.opt_in==="boolean"&&(a.cursor===undefined||bounded(a.cursor,100)),"Invalid recap query");
   if(name==="life_journal")requireTrue(keys(a,["cursor","limit"],[])&&(a.cursor===undefined||bounded(a.cursor,100))&&(a.limit===undefined||int(a.limit,1,12)),"Invalid journal query");
   const state=await getState(db,owner);
-  if(!state){if(["inspect_contact","preview_shared_ambition","preview_relationship_journey"].includes(name))throw Error("Start a life first");return {stage:"start",revision:0,events:[],choices:[]};}
+  if(!state){if(["inspect_contact","preview_shared_ambition","preview_relationship_journey","recorded_event_evidence"].includes(name))throw Error("Start a life first");return {stage:"start",revision:0,events:[],choices:[]};}
   await admitPlayer(db,owner);await allowPilotRequest(db,owner);
   const j=await pending(db,owner);
   // Pending work must never be translated into another offered action.
   if(j&&["voice_plan","inspect_contact","preview_shared_ambition","preview_relationship_journey"].includes(name))return {stage:"pending",revision:state.revision,choices:[],pending:publicJob(j),notice:"Read the committed life or retry the pending decision; no new choice is available."};
   const projection=await inspectNative(state.checkpoint,null,"",name,-1,a);
-  return j&&["shared_ambition_status","relationship_journey_status"].includes(name)?{...projection,choices:[],pending:publicJob(j)}:projection;
+  return j&&["shared_ambition_status","relationship_journey_status","npc_agency_status"].includes(name)?{...projection,choices:[],can_enable:false,pending:publicJob(j)}:projection;
  }
  // Pilot bounds cover all actual engine execution and heavy model reads.
  // A signed-in visitor merely reading an empty card doesn't reserve a seat.
@@ -519,7 +532,7 @@ export default {async fetch(request,env){
  let body;try{const reader=request.body?.getReader();requireTrue(reader,"Body required");let chunks=[],n=0;for(;;){const x=await reader.read();if(x.done)break;n+=x.value.byteLength;if(n>MAX_REQUEST){await reader.cancel();return json({error:"Request too large"},413);}chunks.push(x.value);}const bytes=new Uint8Array(n);let p=0;for(const x of chunks){bytes.set(x,p);p+=x.length;}body=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));requireTrue(obj(body)&&body.jsonrpc==="2.0","Invalid JSON RPC");}catch{return json({jsonrpc:"2.0",id:null,error:{code:-32700,message:"Invalid request"}},400);}
  const {id,method,params}=body;
  if(method==="server/discover")return json({jsonrpc:"2.0",id,result:{resultType:"complete",ttlMs:0,cacheScope:"private",supportedVersions:["2026-07-28"],capabilities:{tools:{},resources:{},extensions:{"io.modelcontextprotocol/ui":{}}}}});
- if(method==="tools/list")return json({jsonrpc:"2.0",id,result:{resultType:"complete",ttlMs:0,cacheScope:"private",tools}});
+ if(method==="tools/list")return json({jsonrpc:"2.0",id,result:{resultType:"complete",ttlMs:0,cacheScope:"private",tools:strictMcp(env)?tools.filter(t=>MCP_READ_ALLOWLIST.has(t.name)):tools}});
  if(method==="resources/list")return json({jsonrpc:"2.0",id,result:{resultType:"complete",ttlMs:0,cacheScope:"private",resources:[{uri:uiURI,name:"AetherWeave life dashboard",mimeType:"text/html;profile=mcp-app"}]}});
  if(method==="resources/read"){
   if(params?.uri!==uiURI)return json({jsonrpc:"2.0",id,error:{code:-32602,message:"Unknown resource"}});
@@ -527,6 +540,6 @@ export default {async fetch(request,env){
  }
  if(method!=="tools/call")return json({jsonrpc:"2.0",id,error:{code:-32601,message:"Unknown method"}});
  const owner=request.headers.get("oai-authenticated-user-id");if(!validText(owner,256)||owner.startsWith("fixture:"))return json({jsonrpc:"2.0",id,error:{code:-32001,message:"Authentication required"}},401);
- try{requireTrue(obj(params)&&validText(params.name),"Invalid tool request");const r=await callTool(env.DB,owner,params.name,params.arguments??{});return json({jsonrpc:"2.0",id,result:{resultType:"complete",content:[{type:"text",text:JSON.stringify(r)}],structuredContent:r,isError:false}});}
+ try{requireTrue(obj(params)&&validText(params.name),"Invalid tool request");requireTrue(!strictMcp(env)||MCP_READ_ALLOWLIST.has(params.name),"Browser review required. This deployment blocks all MCP writes and unknown actions; no game operation was queued. Open the same signed-in Site in your browser, read the current life and choose the exact offered action.");const r=await callTool(env.DB,owner,params.name,params.arguments??{});if(strictMcp(env))r.mcp_write_policy="browser_review_only";return json({jsonrpc:"2.0",id,result:{resultType:"complete",content:[{type:"text",text:JSON.stringify(r)}],structuredContent:r,isError:false}});}
  catch(e){return json({jsonrpc:"2.0",id,result:{resultType:"complete",content:[{type:"text",text: e instanceof Error ? e.message : "Bridge refused request"}],isError:true}});}
 }};

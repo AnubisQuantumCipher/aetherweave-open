@@ -328,12 +328,16 @@ def save_world(world: WorldState, life_id: str | None = None) -> Path:
             from aetherweave.simulation.shared_ambitions import validate_committed_world
             validate_committed_world(candidate)
             from aetherweave.simulation.relationship_journey import validate_committed_world as validate_journey
+            from aetherweave.simulation.npc_agency import validate_committed_world as validate_agency
+            validate_agency(candidate)
             validate_journey(candidate)
             if financial_prior is not None:
                 from aetherweave.simulation.relationship_journey import verify_journey_persistence
                 from aetherweave.simulation.shared_ambitions import verify_goal_persistence
                 verify_journey_persistence(financial_prior, candidate)
                 verify_goal_persistence(financial_prior, candidate)
+                from aetherweave.simulation.npc_agency import verify_agency_persistence
+                verify_agency_persistence(financial_prior, candidate)
             candidate._local_year_span = world._local_year_span
             candidate._local_authorization = world._local_authorization
             authority.snapshot(prior, candidate)
@@ -361,6 +365,8 @@ def load_world(life_id: str, *, acquire: bool = False) -> WorldState:
         from aetherweave.simulation.shared_ambitions import validate_committed_world
         validate_committed_world(world)
         from aetherweave.simulation.relationship_journey import validate_committed_world as validate_journey
+        from aetherweave.simulation.npc_agency import validate_committed_world as validate_agency
+        validate_agency(world)
         validate_journey(world)
         world._local_save_token = (str(path.resolve()), hashlib.sha256(payload).hexdigest())
         from aetherweave import authority
@@ -389,6 +395,8 @@ def list_lives() -> list[dict[str, Any]]:
             from aetherweave.simulation.shared_ambitions import validate_committed_world
             validate_committed_world(world)
             from aetherweave.simulation.relationship_journey import validate_committed_world as validate_journey
+            from aetherweave.simulation.npc_agency import validate_committed_world as validate_agency
+            validate_agency(world)
             validate_journey(world)
             result.append({"id": path.stem, "seed": world.seed, "current_year": world.current_year,
                            "protagonist": world.protagonist().name, "updated": updated})

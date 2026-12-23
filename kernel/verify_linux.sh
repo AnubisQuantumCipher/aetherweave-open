@@ -26,7 +26,9 @@ assert authority.PROFILE == "linux-m1-v1"
 assert Path(authority.__file__).resolve().is_relative_to(Path.cwd())
 raise SystemExit(pytest.main(["-q", "tests/test_shared_ambition_integration.py",
                               "tests/test_goal_integrity_audit.py", "tests/test_relationship_journey_core.py",
-                              "tests/test_relationship_journey_integration.py", "tests/test_relationship_annual_isolation.py"]))
+                              "tests/test_relationship_journey_integration.py", "tests/test_relationship_annual_isolation.py",
+                              "tests/test_npc_agency_core.py", "tests/test_npc_agency_integration.py",
+                              "tests/test_lifecycle_contract.py", "tests/test_recorded_event_evidence.py"]))
 '
 )
 python kernel/tests/test_local_stdio.py "$PWD" python-v1

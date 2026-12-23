@@ -19,6 +19,7 @@ GoalYear = Annotated[int, Field(strict=True, ge=1800, le=5000)]
 GoalDigest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 GOAL_ACTIONS = {"shared_ambition_propose", "shared_ambition_decide"}
 JOURNEY_ACTION = "relationship_journey_decide"
+AGENCY_ACTION = "npc_agency_enable"
 
 
 class DecisionRefused(ValueError):
@@ -80,6 +81,8 @@ def _card(state: Session) -> dict[str, Any]:
         result["relationship_journey"] = {"stage":j.status,"participant_id":j.participant_id,
             "participant_name":world.characters[j.participant_id].name,
             "note":"Read relationship_journey_status for recorded choices and evidence; not marriage or jointly owned finances."}
+    if world.npc_agency is not None:
+        result["npc_agency"] = {"enabled": True, "note": "Read npc_agency_status for recorded independent goals and initiatives."}
     return result
 
 
@@ -336,6 +339,38 @@ def _relationship_journey_decide(state, next_revision, revision: Revision, targe
     return _card(state)
 
 
+def npc_agency_status_for(state: Session, target_id: str | None = None) -> dict[str, Any]:
+    from aetherweave.simulation import npc_agency as agency
+    if state.world is None:
+        return {"stage": "start", "revision": 0, "enabled": False, "goals": [], "can_enable": False}
+    result = agency.status(state.world, target_id)
+    result.update(revision=state.revision, year=state.world.current_year, can_enable=False)
+    if not result["enabled"] and _card(state)["stage"] == "playing" and state.revision < 1000:
+        staged = state.world.model_copy(deep=True)
+        try:
+            agency.activate(staged)
+        except ValueError:
+            pass
+        else:
+            result["can_enable"] = True
+    return result
+
+
+def _npc_agency_enable(state, next_revision, revision: Revision) -> dict[str, Any]:
+    """Explicit same-year activation; NPCs select their own modeled goals."""
+    from aetherweave.simulation import npc_agency as agency
+    if _card(state)["stage"] != "playing":
+        raise DecisionRefused("Resolve pending family decisions first.")
+    staged = _current(state, revision).model_copy(deep=True)
+    try:
+        events = agency.activate(staged)
+    except ValueError as exc:
+        raise DecisionRefused(str(exc)) from exc
+    state.world, state.revision = staged, next_revision
+    state.story = " ".join(e.description for e in events)
+    return _card(state)
+
+
 def _ambient_transition(state, next_revision, revision: Revision, mode: ambient.Mode, authoritative_now: int) -> dict[str, Any]:
     """Internal host-clock operation; never pass a client-supplied clock."""
     world = _current(state, revision)
@@ -361,6 +396,7 @@ _WRITERS = {
     "shared_ambition_propose": _shared_ambition_propose,
     "shared_ambition_decide": _shared_ambition_decide,
     JOURNEY_ACTION: _relationship_journey_decide,
+    AGENCY_ACTION: _npc_agency_enable,
     "resume_life": _resume_life,
     "start_life": _start_life,
 }
@@ -400,7 +436,7 @@ def _validate(old, new, action, args, expected):
     else:
         if action != "ambient_transition":
             from aetherweave.models.money import verify_transition
-            if action not in GOAL_ACTIONS and action != JOURNEY_ACTION:
+            if action not in GOAL_ACTIONS and action not in {JOURNEY_ACTION, AGENCY_ACTION}:
                 for char in w.characters.values():
                     char.finances.canonicalize()
                     char.career.canonicalize_wage()
@@ -416,6 +452,10 @@ def _validate(old, new, action, args, expected):
         verify_goal_transition(old.world,w,action)
         from aetherweave.simulation.relationship_journey import verify_journey_transition
         verify_journey_transition(old.world,w,action)
+        from aetherweave.simulation.npc_agency import verify_agency_transition
+        verify_agency_transition(old.world,w,action)
+        from aetherweave.simulation.lifecycle_contract import verify_lifecycle_transition
+        verify_lifecycle_transition(old.world,w,action)
         require(new.paused == old.paused, "Ordinary turn changed paused lives")
         if action == "ambient_transition":
             require(new.model_dump(exclude={"revision", "ambient"}) ==
@@ -430,7 +470,7 @@ def _validate(old, new, action, args, expected):
                     "Invalid legacy closure")
         if action == "answer_family_offer":
             require(new.favor is None, "Offer not consumed")
-        if action in {"relationship_interact", JOURNEY_ACTION} or action in GOAL_ACTIONS:
+        if action in {"relationship_interact", JOURNEY_ACTION, AGENCY_ACTION} or action in GOAL_ACTIONS:
             require(new.legacy == old.legacy and new.favor == old.favor,
                     "Unexpected family state change")
         if action in authority.YEAR_ACTIONS:
@@ -459,6 +499,8 @@ def validate_lives(state):
         validate_committed_world(w)
         from aetherweave.simulation.relationship_journey import validate_committed_world as validate_journey
         validate_journey(w)
+        from aetherweave.simulation.npc_agency import validate_committed_world as validate_agency
+        validate_agency(w)
         actor = w.protagonist()
         require(actor.id == w.protagonist_id and actor.is_protagonist and
                 all(k == p.id and p.is_protagonist == (k == actor.id) for k, p in w.characters.items()),

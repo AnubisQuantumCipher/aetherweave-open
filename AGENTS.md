@@ -6,7 +6,7 @@ This guide lets an agent (or human contributor) set up, extend, test, and balanc
 
 **Permanent invariants that apply here**:
 - Every work-class timeout is 3600 seconds (harness runs, long exports, sim batches). Exempt: short polls, heartbeats, signal escalation.
-- Self-repair of broken code is delegated to GPT-5.5 via Codex (high reasoning) — plan first, do not blind-retry.
+- Investigate broken code using reproducible failure evidence. Make the smallest scoped correction, rerun affected and independent acceptance tests, and record unresolved proof/deployment gates. No particular model or external tool is necessary to establish correctness.
 - Every audit/report is grounded — no fabricated stories or stats.
 - No weaponization paths in this project (life sim); if any offensive content ever appears, it is out of scope.
 
@@ -149,13 +149,13 @@ Structured state is the single source of truth. Every narrator, every agent, eve
 
 **Rules every extension must follow**:
 
-1. **LifeContext is the gate.** Read it from `getattr(world, "_life_context", None)` in the Director's tick. Honor `allowed_event_categories` (filter your output) and `suppressed_agents` (skip entirely if your name is listed).
+1. **LifeContext is the gate.** Read it from `getattr(world, "_life_context", None)` in the Director's tick. Authorize side effects before modifying state; do not rely on post-mutation event filtering. Honor `allowed_event_categories` and `suppressed_agents` before proposing the candidate change. Invalid emissions abort the detached turn.
 
 2. **Every Event needs an `origin=` kwarg.** Use `agent:<name>` for specialist agents, `rule:<name>` for simulation rules, `authored` for author-mode mutations, `rule:curator` for the event catalog. Invariant 7 enforces zero `legacy` origins.
 
-3. **No client-side reconciliation.** The MCP client (Grok, Claude) must NEVER be the reconciliation layer. All structured-state mutation happens server-side. `get_canonical` returns the canonical prose every client sees.
+3. **No client-side reconciliation.** The MCP client must NEVER be the reconciliation layer. All structured-state mutation happens server-side. `get_canonical` returns the canonical prose every client sees.
 
-4. **Refuse to generate contradictions.** A career generator with no career to report must stay silent — don't demote, don't fabricate. The LifeContext filter is the proper gate.
+4. **Refuse to generate contradictions.** A career generator with no career to report must stay silent — don't demote, don't fabricate. The pre-mutation LifeContext gate and staged transition validation are the proper controls.
 
 5. **Achievements are idempotent on persisted state.** Read `prot.earned_ribbons`, not transient agent instance state. A ribbon ID in that set is the contract.
 
@@ -471,3 +471,31 @@ This is a living document. Update it when you add agents, change contracts, or l
 The math (rules) is the authority. Structured state is the truth. The stories emerge. The player reflects.
 
 Welcome to the Weave.
+
+
+## Cross-domain review acceptance (v0.16 candidate)
+
+- The simulation is structured Python, not 44 autonomous LLM agents. The
+  verified Ada/SPARK scalar and exact-cent authority has a narrowly scoped
+  proof boundary. Identity, consent, lifecycle, histories and storage remain
+  application-level contracts and adversarial tests.
+- Introduce no action without a classified authority transition, revision
+  guard, current-life identity, causal receipts, persistence validation,
+  and actual entrypoint tests. A successful partial test cannot authorize
+  the release of a different commit.
+- A player's account or explicit tool parameters do not cryptographically
+  attest their human presence. The optional strict MCP policy separates
+  read-only tool access from browser review without claiming human proof.
+- Independent fictional goals have bounded activation and initiative history.
+  Goal status is evidence, not permission to invent a character's feelings.
+  Cross-domain lifecycle checks prevent an annual death from retaining open
+  promises, ambitions, employment or unsupported relationship states.
+- Raw hosted capacity is finite. Do not delete previous histories, increase
+  limits without qualification, or fabricate an heir to meet a target.
+  Offline archives and explicit new-incarnation revision renewal are
+  separately documented; they are not storage-backed live compaction.
+- Before public release run the exact master qualification, including
+  dependency, wheel install, native bridge, full regression and mandatory
+  proof gates; the release-admission workflow mechanically refuses missing,
+  stale or mismatched receipts. Keep local, hosted and human acceptance
+  evidence distinct. Do not label demo feedback as measured retention.

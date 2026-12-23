@@ -19,10 +19,33 @@ from aetherweave.simulation import conversational as conversation
 from aetherweave.simulation import life_journal as journal
 
 from continuity import MAX_PAUSED, Life, Session, SessionStore, advance_favor, offer_card, resolve_favor, schedule_favor
-from decisions import execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for
+from decisions import execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for, npc_agency_status_for
 
 URI = "ui://aetherweave/turn.html"
-app = FastMCP("AetherWeave Playtest")
+_ALPHA_READ_TOOLS = frozenset({
+    "show_life_card", "recap_life", "read_life_history", "relationship_contacts",
+    "relationship_scene", "family_tree", "world_updates", "year_plan",
+    "voice_plan", "inspect_contact", "life_recap", "life_journal",
+    "shared_ambition_status", "preview_shared_ambition", "relationship_journey_status",
+    "preview_relationship_journey", "npc_agency_status", "recorded_event_evidence",
+})
+
+
+class AlphaMCP(FastMCP):
+    """Explicit read-only option for the trusted local transport."""
+    async def list_tools(self):
+        tools = await super().list_tools()
+        if os.environ.get("AETHERWEAVE_MCP_READ_ONLY") not in (None, "0"):
+            return [t for t in tools if t.name in _ALPHA_READ_TOOLS]
+        return tools
+
+    async def call_tool(self, name, arguments):
+        if os.environ.get("AETHERWEAVE_MCP_READ_ONLY") not in (None, "0") and name not in _ALPHA_READ_TOOLS:
+            raise ValueError("Local MCP read-only mode; no game operation applied.")
+        return await super().call_tool(name, arguments)
+
+
+app = AlphaMCP("AetherWeave Playtest")
 _lock = RLock()
 _memory = Session()
 _store: SessionStore | None = None
@@ -36,6 +59,8 @@ Seed = Annotated[int, Field(strict=True, ge=0, le=999_999)]
 @contextmanager
 def _session(*, write: bool = False):
     global _memory, _store
+    if write and os.environ.get("AETHERWEAVE_MCP_READ_ONLY") not in (None,"0"):
+        raise ValueError("Local MCP read-only mode; no game operation applied.")
     with _lock:
         path = os.environ.get("AETHERWEAVE_ALPHA_DB")
         if path:
@@ -63,7 +88,10 @@ def turn_card() -> str:
 def show_life_card() -> dict[str, Any]:
     """Open AetherWeave's current turn card without advancing the simulation."""
     with _session() as state:
-        return _card(state)
+        card = _card(state)
+        if os.environ.get("AETHERWEAVE_MCP_READ_ONLY") not in (None, "0"):
+            card["mcp_write_policy"] = "private_read_only"
+        return card
 
 
 @app.tool(annotations=READ)
@@ -357,6 +385,34 @@ def relationship_journey_decide(revision: Revision, target_id: Annotated[str,Fie
     """Commit only the displayed exact choice after explicit player confirmation. No year or money moves."""
     with _session(write=True) as state:
         return execute(state,"relationship_journey_decide",dict(revision=revision,target_id=target_id,step=step,offer_digest=offer_digest))
+
+@app.tool(annotations=READ)
+def recorded_event_evidence(revision: Revision,
+    protagonist_id: Annotated[str,Field(min_length=1,max_length=200)],
+    event_index: Annotated[int,Field(strict=True,ge=0,le=20000)],
+    event_year: Annotated[int,Field(strict=True,ge=1800,le=5000)],
+    expected_title: Annotated[str,Field(min_length=1,max_length=120)] | None = None,
+    actor_id: Annotated[str,Field(min_length=1,max_length=200)] | None = None,
+    participant_id: Annotated[str,Field(min_length=1,max_length=200)] | None = None) -> dict[str,Any]:
+    """Read exact recorded event fields with current life identity and revision. Not a narration verifier. Do not infer agency from participation."""
+    with _session() as state:
+        if state.world is None:
+            raise ValueError("Start a fictional life first.")
+        return journal.recorded_event_evidence(state.world,state.revision,revision,protagonist_id,event_index,event_year,expected_title,actor_id,participant_id)
+
+@app.tool(annotations=READ)
+def npc_agency_status(target_id: Annotated[str,Field(min_length=1,max_length=128)] | None = None) -> dict[str,Any]:
+    """Read bounded independent NPC goals, actual initiative history, or eligibility to enable. No time advances."""
+    with _session() as state:
+        return npc_agency_status_for(state,target_id)
+
+
+@app.tool(annotations=COMMIT_WRITE)
+def npc_agency_enable(revision: Revision) -> dict[str,Any]:
+    """Only after explicit confirmation, activate independent NPC goals. They choose their own preferences; no year or money moves."""
+    with _session(write=True) as state:
+        return execute(state,"npc_agency_enable",dict(revision=revision))
+
 
 if __name__ == "__main__":
     app.run(transport="stdio")

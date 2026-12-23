@@ -33,6 +33,8 @@ jobs:
           uv build --out-dir "$work/dist"
           wheel=$(find "$work/dist" -name '*.whl' -type f)
           test -n "$wheel"
+          mkdir -p "$RUNNER_TEMP/qualified-wheel"
+          cp "$wheel" "$RUNNER_TEMP/qualified-wheel/"
           uv export --locked --no-dev --extra mcp --no-emit-project --format requirements-txt > "$work/deps.txt"
           uv venv "$work/venv"
           uv pip sync --python "$work/venv/bin/python" "$work/deps.txt"
@@ -62,6 +64,15 @@ jobs:
           names = mcp_server._tool_names();
           assert 'play_planned_year' in names and 'get_canonical' in names and 'author_event' not in names, names;
           print(f'{len(names)} MCP tools registered')"
+
+      - name: Upload tested release wheel
+        if: matrix.python == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: qualified-wheel-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/qualified-wheel/*.whl
+          if-no-files-found: error
+          retention-days: 30
 
   sites-bridge:
     name: Sites bridge (isolated synthetic world)
@@ -118,6 +129,7 @@ jobs:
       - run: node test-capacity.mjs
       - run: node test-shared-ambition-hosted.mjs
       - run: node test-relationship-journey-hosted.mjs
+      - run: node test-review-remediation.mjs
       - run: FAULT_MODE=wrong-successor node test-financial-hosted.mjs
       - run: FAULT_MODE=trap node test-financial-hosted.mjs
       - run: python3 tests/ui-correction/run.py
