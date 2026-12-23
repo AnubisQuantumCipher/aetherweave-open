@@ -10,6 +10,7 @@ from aetherweave.simulation import living_relationships as relationships
 from aetherweave.simulation import year_plan as planning
 from aetherweave.simulation import conversational as conversation
 from aetherweave.simulation import life_journal as journal
+from aetherweave.simulation import ambient_life as ambient
 from continuity import MAX_PAUSED, Life, Session, SessionStore, advance_favor, offer_card, resolve_favor, schedule_favor
 from legacy import eligible_heirs, open_legacy, resolve_legacy
 Revision = Annotated[int, Field(strict=True, ge=1, le=1000)]
@@ -289,3 +290,25 @@ def life_journal(cursor: Annotated[str, Field(max_length=100)] | None = None, li
             return {"stage":"start","revision":0,"events":[]}
         return journal.life_journal(state.world,state.revision,cursor,limit)
 
+
+
+def ambient_status(after: int = 0) -> dict[str, Any]:
+    """Read committed ambient moments only, with no clock or save mutation."""
+    with _session() as state:
+        if state.world is None:
+            return {"revision": 0, "enabled": False, "cursor": 0, "moments": []}
+        return {"revision": state.revision, **ambient.recap(state.world, state.ambient, after)}
+
+
+def ambient_transition(revision: Revision, mode: ambient.Mode, authoritative_now: int) -> dict[str, Any]:
+    """Internal host-clock operation; never pass a client-supplied clock."""
+    with _session(write=True) as state:
+        world = _current(state, revision)
+        if state.legacy is not None or (state.favor is not None and state.favor.offered):
+            raise ValueError("Resolve the pending family decision first")
+        before = world.model_dump_json()
+        state.ambient = ambient.transition(world, state.ambient, mode, authoritative_now)
+        if world.model_dump_json() != before:
+            raise ValueError("Ambient state changed the annual world")
+        state.revision += 1
+        return {**_card(state), "ambient": ambient.recap(world, state.ambient)}

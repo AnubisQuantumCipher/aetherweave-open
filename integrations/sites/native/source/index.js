@@ -50,6 +50,11 @@ tools.push(
  {name:"life_recap",description:"Read cursor-bound committed fictional updates only after the player opts in. No automatic time advance or schedule.",inputSchema:schema({opt_in:{type:"boolean"},cursor:cursorSchema},["opt_in"]),annotations:readHints},
  {name:"life_journal",description:"Read one bounded portable journal page of real recorded fictional events and causal evidence. Use cursor only on the same revision.",inputSchema:schema({cursor:cursorSchema,limit:{type:"integer",minimum:1,maximum:12}}),annotations:readHints}
 );
+tools.push(
+ {name:"ambient_status",description:"Read committed everyday-life moments, without changing time or save. Cursor is scoped to the current life.",inputSchema:schema({after:{type:"integer",minimum:0,maximum:1000000}},[]),annotations:readHints},
+ {name:"configure_ambient",description:"Only on explicit player request enable or pause optional ambient life. No year advances and no major life state changes. The server supplies the clock.",inputSchema:schema({revision:rev,mode:{type:"string",enum:["enable","pause"]}},["revision","mode"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
+ {name:"collect_ambient",description:"On a player asking what happened while away, collect due bounded everyday moments ONLY when they previously enabled ambient life. No year advances, no romance or financial decisions. Read saved status afterward.",inputSchema:schema({revision:rev},["revision"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}}
+);
 const actionNames = new Set([...tools.slice(1,8).map(x=>x.name),"relationship_interact","play_planned_year"]);
 const enc = new TextEncoder();
 const json = (x,status=200)=>Response.json(x,{status,headers:{"Cache-Control":"no-store"}});
@@ -75,6 +80,10 @@ const cardOf=s=>{
 function publicJob(j){return j?{job_id:j.job_id,base_revision:j.base_revision,action:j.action,status:j.status}:null;}
 async function readCard(db,owner){const s=await getState(db,owner),j=await pending(db,owner);return {card:cardOf(s),pending:publicJob(j),engine_status:j?"pending_engine_execution":"committed",note:"Time advances only when the hosted simulation commits the exact next revision."};}
 function validateAction(action,a,card){
+ if(action==="ambient_transition"){
+  requireTrue(keys(a,["revision","mode","authoritative_now"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&["enable","pause","collect"].includes(a.mode)&&int(a.authoritative_now,0,4102444800),"Invalid or stale ambient transition");
+  return;
+ }
  requireTrue(actionNames.has(action),"Unsupported action");
  if(action==="start_life"){requireTrue(keys(a,["seed"])&&int(a.seed,0,999999),"Invalid seed");return;}
  if(action==="play_planned_year"){requireTrue(keys(a,["revision","plan_id"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&validText(a.plan_id,80),"Invalid or stale year plan");return;}
@@ -116,7 +125,7 @@ async function commitTrusted(db,owner,result){
  const old=await getState(db,owner);requireTrue((old?.revision??0)===base,"Stale engine result");
  const prev=cardOf(old);
  if(["play_one_year","play_planned_year"].includes(j.action))requireTrue(result.card.year===prev.year+1,"Year did not advance exactly once");
- else if(["choose_legacy","answer_family_offer","continue_as_heir","relationship_interact"].includes(j.action))requireTrue(result.card.year===prev.year,"Non-year action changed game year");
+ else if(["choose_legacy","answer_family_offer","continue_as_heir","relationship_interact","ambient_transition"].includes(j.action))requireTrue(result.card.year===prev.year,"Non-year action changed game year");
  const cardJson=JSON.stringify(result.card);
  const q1=db.prepare("INSERT INTO players(owner,revision,card_json,checkpoint,checkpoint_sha256,last_job) SELECT ?,?,?,?,?,? WHERE COALESCE((SELECT revision FROM players WHERE owner=?),0)=? AND EXISTS(SELECT 1 FROM jobs WHERE owner=? AND job_id=? AND status='pending') ON CONFLICT(owner) DO UPDATE SET revision=excluded.revision,card_json=excluded.card_json,checkpoint=excluded.checkpoint,checkpoint_sha256=excluded.checkpoint_sha256,last_job=excluded.last_job WHERE players.revision=?").bind(owner,next,cardJson,result.checkpoint,digest,id,owner,base,owner,id,base);
  const q2=db.prepare("UPDATE jobs SET status='completed',result_sha256=? WHERE owner=? AND job_id=? AND status='pending' AND EXISTS(SELECT 1 FROM players WHERE owner=? AND revision=? AND last_job=? AND checkpoint_sha256=?)").bind(digest,owner,id,owner,next,id,digest);
@@ -148,6 +157,26 @@ async function runQueued(db,owner,id,queued){
 }
 async function callTool(db,owner,name,a){
  requireTrue(obj(a),"Arguments must be an object");
+ if(["ambient_status","configure_ambient","collect_ambient"].includes(name)){
+  const read=name==="ambient_status";
+  requireTrue(read?keys(a,["after"],[])&&(a.after===undefined||int(a.after,0,1000000)):
+    name==="configure_ambient"?keys(a,["revision","mode"])&&int(a.revision,1,999)&&["enable","pause"].includes(a.mode):
+    keys(a,["revision"])&&int(a.revision,1,999),"Invalid ambient arguments");
+  const state=await getState(db,owner);
+  if(!state){requireTrue(read,"Start a life first");return {revision:0,enabled:false,cursor:0,moments:[]};}
+  await admitPlayer(db,owner);await allowPilotRequest(db,owner);
+  const status=await inspectNative(state.checkpoint,null,"","ambient_status",-1,{after:a.after??0});
+  if(read)return status;
+  requireTrue(a.revision===state.revision&&cardOf(state).stage==="playing","Stale or unavailable ambient decision");
+  requireTrue(!(await pending(db,owner)),"Resolve existing pending action");
+  const mode=name==="configure_ambient"?a.mode:"collect";
+  const now=Math.floor(Date.now()/1000);
+  requireTrue(int(now,0,4102444800)&&(status.last_clock===null||now>=status.last_clock),"Authoritative clock unavailable");
+  if(mode==="enable"&&status.enabled||mode==="pause"&&!status.enabled||mode==="collect"&&(!status.enabled||now<status.next_due))
+   return {status:"no_change",revision:state.revision,ambient:status};
+  return enqueueAndRun(db,owner,"ambient_transition",{revision:a.revision,mode,authoritative_now:now});
+ }
+
  if(conversationTools.has(name)){
   const bounded=(v,n)=>typeof v==="string"&&v.length<=n;
   if(name==="voice_plan")requireTrue(keys(a,["plan_id","target_id"],[])&&(a.plan_id===undefined||bounded(a.plan_id,80))&&(a.target_id===undefined||bounded(a.target_id,200)),"Invalid voice plan query");

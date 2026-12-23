@@ -2,7 +2,7 @@ import json,hashlib,sys,math
 from pydantic import validate_call
 from continuity import Session, Paused
 import headless_api as api
-ACTIONS={'start_life','play_one_year','new_life','resume_life','continue_as_heir','choose_legacy','answer_family_offer','relationship_interact','play_planned_year'}
+ACTIONS={'start_life','play_one_year','new_life','resume_life','continue_as_heir','choose_legacy','answer_family_offer','relationship_interact','play_planned_year','ambient_transition'}
 def apply(job):
     if type(job) is not dict or set(job)!={'job_id','action','args','base_revision','checkpoint','checkpoint_sha256'} or type(job['args']) is not dict or job['action'] not in ACTIONS or type(job['base_revision']) is not int or not 0 <= job['base_revision'] <= 999: raise ValueError('invalid job')
     old=None; cp=job['checkpoint']
@@ -22,7 +22,7 @@ def apply(job):
         before=api.show_life_card(); fn=validate_call(getattr(api,job['action']),config={'strict':True}); card=fn(**job['args'])
         if card['revision']!=job['base_revision']+1: raise ValueError('revision mismatch')
         if job['action'] in {'play_one_year','play_planned_year'} and card['year']!=before['year']+1: raise ValueError('year mismatch')
-        if job['action']=='relationship_interact' and card['year']!=before['year']: raise ValueError('relationship action advanced time')
+        if job['action'] in {'relationship_interact','ambient_transition'} and card['year']!=before['year']: raise ValueError('non-year action advanced time')
         current=api.current.get(); a,p=current.payloads()
         # Ordinary active-world decisions must not rewrite paused bytes (including
         # older fields normalized by Pydantic on read). Only switching changes archive.
@@ -59,7 +59,7 @@ def validate_portable(checkpoint, revision):
     if type(old) is not dict or set(old)!={'active','paused'} or type(old['active']) is not str or (old['paused'] is not None and type(old['paused']) is not str):
         raise ValueError('invalid checkpoint envelope')
     active=_portable_json(old['active'])
-    if type(active) is not dict or set(active)!={'world','revision','story','legacy','favor'} or type(active['revision']) is not int or active['revision']!=revision:
+    if type(active) is not dict or set(active) not in ({'world','revision','story','legacy','favor'}, {'world','revision','story','legacy','favor','ambient'}) or type(active['revision']) is not int or active['revision']!=revision:
         raise ValueError('invalid active life')
     # Session validates world and all nested engine types; use JSON mode to
     # preserve JSON-specific conversions for archived integer keys.
@@ -69,7 +69,7 @@ def validate_portable(checkpoint, revision):
         if type(archive) is not dict or set(archive)!={'lives'} or type(archive['lives']) is not dict:
             raise ValueError('invalid archive')
         for key,life in archive['lives'].items():
-            if not key.isascii() or not key.isdecimal() or len(key)>4 or str(int(key))!=key or type(life) is not dict or set(life)!={'world','revision','story','legacy','favor'} or type(life['revision']) is not int or life['revision']!=int(key):
+            if not key.isascii() or not key.isdecimal() or len(key)>4 or str(int(key))!=key or type(life) is not dict or set(life) not in ({'world','revision','story','legacy','favor'}, {'world','revision','story','legacy','favor','ambient'}) or type(life['revision']) is not int or life['revision']!=int(key):
                 raise ValueError('invalid paused revision')
         state.paused=Paused.model_validate_json(old['paused'],strict=True).lives
     if state.revision!=revision or state.world is None or not all(1<=k==v.revision<revision and v.world is not None for k,v in state.paused.items()):
@@ -88,6 +88,8 @@ def validate_portable(checkpoint, revision):
     seeds=set()
     for life in [state,*state.paused.values()]:
         world_check(life.world)
+        if life.ambient is not None and life.ambient.seed != life.world.seed:
+            raise ValueError("ambient world mismatch")
         if life.world.seed in seeds:
             raise ValueError('duplicate world seed')
         seeds.add(life.world.seed)
@@ -98,7 +100,7 @@ def validate_portable(checkpoint, revision):
         api.current.reset(token)
 
 def inspect(checkpoint, target=None, topic="", operation="contacts", after=-1, args=None):
-    if operation in {"voice_plan","inspect_contact","life_recap","life_journal"}:
+    if operation in {"voice_plan","inspect_contact","life_recap","life_journal","ambient_status"}:
         if checkpoint is None:
             if operation=="inspect_contact": raise ValueError("Start a life first")
             return {"stage":"start","revision":0,"events":[],"choices":[]}

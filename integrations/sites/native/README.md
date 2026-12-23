@@ -8,7 +8,7 @@ Requires Node 22+, Python 3, and Internet access for pinned Pyodide dependencies
 
 1. In this directory, run `npm ci --ignore-scripts`.
 2. Run `python3 build.py`. It checks every upstream input against SHA-256 pins, generates static WASM assets and packages only enumerated source files from this repository. It refuses to overwrite an existing build.
-3. Run `node test.mjs`. This performs exact synthetic-game checkpoint comparisons, independent player isolation, duplicate/concurrent decisions, and browser/API interoperability using Miniflare.
+3. Run `node test.mjs` and `node test-ambient.mjs`. This performs exact synthetic-game checkpoint comparisons, independent player isolation, duplicate/concurrent decisions, and browser/API interoperability using Miniflare.
 4. Create a fresh ChatGPT Site with Worker hosting, then run `node configure.mjs <your-fresh-site-project-id>` here. The generated `dist` is the deployment artifact; it contains the Worker, schema, and hosting manifest. Use the official Sites publishing workflow to publish the new Site. Never reuse another player's project ID.
 5. Open the Site, sign in with ChatGPT, and start a new life. If the Site-generated MCP plugin is available in your ChatGPT account, install/connect it and use it in conversation rather than creating a second save.
 
@@ -56,3 +56,7 @@ A save checksum protects integrity against accidental corruption, not
 authenticity; prior conversation memories are not the save.
 
 Voice-first means the tool output can be read aloud without a dashboard; transport tests exercise MCP and browser with synthetic worlds. They do not prove every device supports the same tools, actual speech recognition, external account installation, or public retention. See the [official capability research](../../../reports/dot_native_research_v0.10.0.md) for the platform boundaries.
+
+## While you were away (v0.11.0)
+
+The optional hosted ambient journal records small moments on return, using the host clock. It never advances the annual simulation or changes major decisions. Use the browser panel, or the revision-bound `ambient_status`, `configure_ambient` and `collect_ambient` tools from Dot or ChatGPT. See the [ambient guide](AMBIENT-LIFE.md) for caps, pause and restore. No automatic schedule is enabled.

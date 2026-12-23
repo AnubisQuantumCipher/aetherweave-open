@@ -84,3 +84,16 @@ console.log('PASS journal evidence page download, explicit pagination and read-o
 next.push({result:pending});$('refresh').click();await settle();assert.equal($('quick-guide').hidden,true);
 console.log('PASS guided subset, local expand, recorded memory read, pending blocks guide');
 assert.equal(next.length,0);console.log('ONBOARDING SCRIPT CONTRACT PASS');
+assert.equal($('ambient').hidden,true);
+next.push({result:played});$('refresh').click();await settle();assert.equal($('ambient').hidden,false);
+const ambientOff={revision:1,enabled:false,cursor:0,moments:[]};
+next.push({result:ambientOff});$('ambient').click();await settle();assert.equal(requests.at(-1).body.name,'ambient_status');
+const enableMoment=flatten($('choices')).find(x=>x.textContent==='Enable ambient life for this year');
+const beforeAmbient=requests.length;confirms=false;enableMoment.click();await settle();assert.equal(requests.length,beforeAmbient);
+confirms=true;const enabledCard={...played,card:{...played.card,revision:2}};const ambientOn={revision:2,enabled:true,cursor:0,moments:[]};
+next.push({result:{status:'completed'}},{result:enabledCard},{result:ambientOn});enableMoment.click();await settle();
+assert.deepEqual(requests.at(-3).body,{name:'configure_ambient',args:{revision:1,mode:'enable'}});
+const collectMoment=flatten($('choices')).find(x=>x.textContent==='Collect available everyday moments');
+next.push({result:{status:'no_change'}},{result:enabledCard},{result:ambientOn});collectMoment.click();await settle();assert.equal($('status').textContent,'No new everyday moments yet.');
+assert.deepEqual(requests.at(-3).body,{name:'collect_ambient',args:{revision:2}});
+assert.equal(next.length,0);console.log('PASS ambient read, explicit enable confirmation, collect no-op status and pending visibility');

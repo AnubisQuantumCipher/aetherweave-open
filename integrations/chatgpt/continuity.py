@@ -5,9 +5,10 @@ import os
 from pathlib import Path
 import sqlite3
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_serializer
 
 from aetherweave.models import Event, WorldState
+from aetherweave.simulation.ambient_life import AmbientState
 
 from legacy import Legacy
 
@@ -33,6 +34,14 @@ class Life(BaseModel):
     story: str = ""
     legacy: Legacy | None = None
     favor: Favor | None = None
+    ambient: AmbientState | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_disabled_legacy_field(self, handler):
+        result = handler(self)
+        if self.ambient is None:
+            result.pop("ambient", None)
+        return result
 
 
 class Paused(BaseModel):
@@ -59,11 +68,15 @@ class Session(Life):
         if self.revision in self.paused:
             raise ValueError("Save revision conflict.")
         previous = Life.model_validate(self.model_dump())
+        if previous.ambient is not None:
+            previous.ambient = previous.ambient.model_copy(update={"enabled": False})
         if slot is not None:
             del self.paused[slot]
         self.paused[self.revision] = previous
         self.world, self.story = target.world, target.story
         self.legacy, self.favor = target.legacy, target.favor
+        self.ambient = (target.ambient.model_copy(update={"enabled": False})
+                        if target.ambient is not None else None)
         self.revision += 1
 
 

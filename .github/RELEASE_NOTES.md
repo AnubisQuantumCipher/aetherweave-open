@@ -1,9 +1,7 @@
-# AetherWeave v0.10.1 — Integrity & Authority
+# AetherWeave v0.11.0 — While you were away (playtest)
 
-Corrective interoperability playtest following independently reproduced v0.10.0 defects. Revised future rules fix terminal chronology, independent health randomness, restricted transitions, truthful pay/status and family records. Local storage is snapshot-indexed with stable OS locks, atomic writes and exact-content CAS. Supported local MCP now uses trusted stdio with revision-bound confirmed plans and heir selection; defective legacy remote authentication, autonomous catch-up and public authenticity claims are retired.
+Adds a separate optional journal of everyday moments to the hosted game. Enable for the current life and year, collect on return, or pause. The server alone supplies elapsed time. No automatic aging, promises, relationship status, financial changes or other major decisions; explicit annual choices remain authoritative.
 
-Existing v1 saves are read/imported unchanged. New worlds and explicit subsequent annual decisions use v2; historical v1 engine replay remains an explicitly selected compatibility operation. Existing histories are not rewritten. Paused checkpoints remain byte-identical on active-year decisions.
+Each four-hour elapsed interval can produce one recorded moment, capped at four per collection and 32 retained. Skipped intervals are not penalized. Duplicate/stale collection is refused or idempotent as applicable. A revision-bound portable export includes the enabled journal, and exact restore preserves it.
 
-Historical byte replays are checked independently for Python 3.11 and 3.12. Diagnostic strategy bots obey restricted-life choices and report freshly committed metrics.
-
-See [qualification and limitations](../reports/integrity_authority_v0.10.1.md). This is an interoperability playtest, not whole-system formal verification or calibrated life prediction. Physical-device voice, second-account installation and adoption remain unqualified.
+Qualification: 1,687 local Python cases passed, all five native test suites passed before and after versioning, and the installed v0.11.0 wheel passed the canonical catalog, CLI, TUI, entrypoint and ambient-module smoke checks. See [qualification and limits](../reports/ambient_life_v0.11.0.md) and the [ambient guide](../integrations/sites/native/AMBIENT-LIFE.md). This remains a playtest; client availability, production deployment, installation by another account, and real-player validation are separate gates.

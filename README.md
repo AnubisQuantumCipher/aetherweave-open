@@ -4,6 +4,17 @@
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
 
+## v0.11.0 — While you were away (playtest)
+
+Enable an optional everyday-life journal in the hosted interface. On return, the simulation can record small routine moments using elapsed time supplied by the host. It is **not** a continuously running simulation: the world year, finances, career, health, relationships, marriage, promises and major decisions stay unchanged. Ask Dot or ChatGPT what happened while you were away, or collect moments from the browser.
+
+- Off by default; explicitly enable or pause for the active life and year.
+- One moment per four elapsed hours, at most four per collection, last 32 retained; no penalty for missed intervals.
+- Collection is revision-bound, duplicate-safe and recorded in the portable save. After advancing a year, changing active lives or succession, explicitly re-enable.
+- Annual advancement remains a separately confirmed player choice.
+
+See [ambient-life controls](integrations/sites/native/AMBIENT-LIFE.md) and [qualification and limits](reports/ambient_life_v0.11.0.md). The source candidate is qualified locally; actual deployment, client availability and long-term player experience are separate evidence.
+
 ## v0.10.1 — Integrity & Authority (playtest)
 
 This corrective release prioritizes consistent ordinary lives and player-owned state, not more simulation domains.
