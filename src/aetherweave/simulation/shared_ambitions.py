@@ -477,3 +477,28 @@ def settle_year(world: WorldState, *, completed_year: int, budget_event_index: i
     status="achieved" if achieved else "expired" if completed_year+1>=t.deadline_year else "active"
     closed=_append(events,world,t,status,None,"Readiness reached." if achieved else "Deadline elapsed without readiness.",idx) if status!="active" else None
     return _install(world,SharedAmbition(status=status,terms_history=goal.terms_history,measurements=[*goal.measurements,m],closed_event_index=closed),events)
+
+
+def verify_goal_persistence(before: WorldState,after: WorldState)->None:
+    """Retain exact existing goal evidence across local snapshot commits."""
+    validate_committed_world(before);validate_committed_world(after)
+    old,new=before.shared_ambition,after.shared_ambition
+    if old is None and new is None:return
+    if after.event_log[:len(before.event_log)]!=before.event_log:raise ValueError("Persisted goal event prefix changed")
+    if old is not None:
+        if new is None or new.measurements[:len(old.measurements)]!=old.measurements or len(new.terms_history)<len(old.terms_history):
+            raise ValueError("Persisted goal history removed or rewritten")
+        if old.status in TERMINAL and old!=new:raise ValueError("Persisted terminal goal immutable")
+        prefix=new.terms_history[:len(old.terms_history)]
+        if prefix!=old.terms_history:
+            a,b=old.terms_history[-1],prefix[-1]
+            if (old.status!="countered" or prefix[:-1]!=old.terms_history[:-1]
+                or a.model_dump(exclude={"consents"})!=b.model_dump(exclude={"consents"})
+                or b.consents[:-1]!=a.consents or len(b.consents)!=len(a.consents)+1
+                or b.consents[-1].actor_id!=b.terms.protagonist_id or b.consents[-1].decision!="accept"):
+                raise ValueError("Persisted terms or consent changed")
+    if old!=new and before.current_year==after.current_year:
+        action="shared_ambition_propose" if old is None or len(new.terms_history)>len(old.terms_history) else "shared_ambition_decide"
+        verify_goal_transition(before,after,action)
+        if before.model_dump(exclude={"shared_ambition","event_log"})!=after.model_dump(exclude={"shared_ambition","event_log"}):
+            raise ValueError("Same-year goal write changed unrelated state")

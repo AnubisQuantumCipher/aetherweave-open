@@ -179,3 +179,11 @@ def test_measurement_event_tamper_refused():
     w=fixture();start(w);g=annual(w)
     w.event_log[g.measurements[0].event_index].impacts["participant_ready_cents"]+=1
     with pytest.raises(ValueError):goal.validate_world(w)
+
+
+def test_local_persistence_refuses_coherent_goal_rollback():
+    w=fixture();g=start(w);goal.withdraw(w,g.current_terms.digest());before=w.model_copy(deep=True)
+    w.event_log=[e for e in w.event_log if e.origin!=goal.ORIGIN];w.shared_ambition=None
+    goal.validate_committed_world(w)
+    with pytest.raises(ValueError):goal.verify_goal_persistence(before,w)
+    goal.verify_goal_persistence(before,before.model_copy(deep=True))

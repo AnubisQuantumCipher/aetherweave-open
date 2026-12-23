@@ -1161,6 +1161,9 @@ def author_event(life_id: str, description: str, *, sandbox_confirmed: StrictBoo
     from aetherweave.simulation.events import apply_event_impacts
 
     world = _load_or_raise(life_id)
+    journey = world.relationship_journey
+    if journey is not None and journey.protagonist_id == world.protagonist_id:
+        raise ValueError("Sandbox prose cannot override a negotiated relationship history.")
     catchup_years, catchup_events, catchup_skipped = _catchup_with_lock(world, life_id)
     prot = world.protagonist()
     if prot.death_year is not None:

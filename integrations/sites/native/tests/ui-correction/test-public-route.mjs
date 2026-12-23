@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-// v0.14 deliberately adds shared-goal controls; compare both metadata
+// v0.15 deliberately adds relationship-journey controls; compare both metadata
 // variants against this exact updated dashboard blob, rather than the v0.12
 // historical dashboard (0f26d8d7ba8b90c2ee0ba78a8095b32faebc2948).
-const expected='430d8b80d07b4704e38920f907751b6788595b74';
+const expected='63dea722746d2deaba069919d10574c4fa3197f2';
 const strict=r=>r?.resultType==="complete"&&r.ttlMs===0&&r.cacheScope==="private";
 let count=0;
 for(const kind of ["public"]){

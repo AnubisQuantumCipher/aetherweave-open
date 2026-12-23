@@ -327,6 +327,13 @@ def save_world(world: WorldState, life_id: str | None = None) -> Path:
             verify_snapshot(candidate, canonical=False)
             from aetherweave.simulation.shared_ambitions import validate_committed_world
             validate_committed_world(candidate)
+            from aetherweave.simulation.relationship_journey import validate_committed_world as validate_journey
+            validate_journey(candidate)
+            if financial_prior is not None:
+                from aetherweave.simulation.relationship_journey import verify_journey_persistence
+                from aetherweave.simulation.shared_ambitions import verify_goal_persistence
+                verify_journey_persistence(financial_prior, candidate)
+                verify_goal_persistence(financial_prior, candidate)
             candidate._local_year_span = world._local_year_span
             candidate._local_authorization = world._local_authorization
             authority.snapshot(prior, candidate)
@@ -353,6 +360,8 @@ def load_world(life_id: str, *, acquire: bool = False) -> WorldState:
         world = WorldState.model_validate_json(payload)
         from aetherweave.simulation.shared_ambitions import validate_committed_world
         validate_committed_world(world)
+        from aetherweave.simulation.relationship_journey import validate_committed_world as validate_journey
+        validate_journey(world)
         world._local_save_token = (str(path.resolve()), hashlib.sha256(payload).hexdigest())
         from aetherweave import authority
         authority.seal(world)
@@ -379,6 +388,8 @@ def list_lives() -> list[dict[str, Any]]:
             world = WorldState.model_validate_json(payload)
             from aetherweave.simulation.shared_ambitions import validate_committed_world
             validate_committed_world(world)
+            from aetherweave.simulation.relationship_journey import validate_committed_world as validate_journey
+            validate_journey(world)
             result.append({"id": path.stem, "seed": world.seed, "current_year": world.current_year,
                            "protagonist": world.protagonist().name, "updated": updated})
         except (OSError, ValueError, KeyError) as exc:

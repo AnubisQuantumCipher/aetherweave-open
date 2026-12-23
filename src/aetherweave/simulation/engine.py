@@ -348,6 +348,8 @@ def commit_staged_world(world: WorldState, staged: WorldState, *, action: str, h
     authority.world(world, staged, action, heir=heir)
     from aetherweave.simulation.shared_ambitions import verify_goal_transition
     verify_goal_transition(world, staged, action)
+    from aetherweave.simulation.relationship_journey import verify_journey_transition
+    verify_journey_transition(world, staged, action)
     if action in authority.YEAR_ACTIONS and world._local_save_token is not None:
         previous = world._local_year_span
         start = previous[0] if previous and previous[1] == world.current_year else world.current_year
@@ -641,6 +643,20 @@ class Director:
                     ambition.settle_year(ws, completed_year=year)
                 events.extend(ws.event_log[start:])
                 ambition.validate_world(ws)
+            # Explicit relationship journeys retain their own causal close.
+            # Death or actual recorded severe conflict can end a journey;
+            # no annual agent may silently create commitment.
+            if ws.relationship_journey is not None:
+                from aetherweave.simulation import relationship_journey as journey
+                j = ws.relationship_journey
+                affected = {j.protagonist_id, j.participant_id}
+                cause_index = next((i for i in range(len(ws.event_log)-1, -1, -1)
+                    if ws.event_log[i].year == year and "death" in ws.event_log[i].tags
+                    and affected.intersection(ws.event_log[i].involved)), None)
+                closure = journey.close_invalid(ws, cause_id=cause_index)
+                if closure is not None:
+                    events.append(closure)
+                journey.validate_world(ws)
             # Memory stores recorded facts even for terminal years. No
             # ordinary specialist is invoked after the death record.
             for agent in deferred_memory:

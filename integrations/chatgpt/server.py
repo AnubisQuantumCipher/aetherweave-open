@@ -4,7 +4,7 @@ from contextlib import contextmanager
 import os
 from pathlib import Path
 from threading import RLock
-from typing import Annotated, Any
+from typing import Literal, Annotated, Any
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -19,7 +19,7 @@ from aetherweave.simulation import conversational as conversation
 from aetherweave.simulation import life_journal as journal
 
 from continuity import MAX_PAUSED, Life, Session, SessionStore, advance_favor, offer_card, resolve_favor, schedule_favor
-from decisions import execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for
+from decisions import execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for
 
 URI = "ui://aetherweave/turn.html"
 app = FastMCP("AetherWeave Playtest")
@@ -335,6 +335,28 @@ def shared_ambition_decide(revision: Revision, decision: str, terms_digest: Goal
     """Confirm the exact counteroffer or withdraw; no year or funds move."""
     with _session(write=True) as state:
         return execute(state,"shared_ambition_decide",dict(revision=revision,decision=decision,terms_digest=terms_digest))
+
+
+@app.tool(annotations=READ)
+def relationship_journey_status() -> dict[str, Any]:
+    """Read the fictional relationship journey and available steps; never advance time."""
+    with _session() as state:
+        return relationship_journey_status_for(state)
+
+
+@app.tool(annotations=READ)
+def preview_relationship_journey(target_id: Annotated[str,Field(min_length=1,max_length=128)], step: Literal["invite_date","commit_relationship","withdraw"]) -> dict[str, Any]:
+    """Preview an exact fictional invitation or withdrawal and independent NPC response. Never assume consent."""
+    with _session() as state:
+        return relationship_journey_preview_for(state,target_id,step)
+
+
+@app.tool(annotations=COMMIT_WRITE)
+def relationship_journey_decide(revision: Revision, target_id: Annotated[str,Field(min_length=1,max_length=128)],
+                                 step: Literal["invite_date","commit_relationship","withdraw"], offer_digest: GoalDigest) -> dict[str, Any]:
+    """Commit only the displayed exact choice after explicit player confirmation. No year or money moves."""
+    with _session(write=True) as state:
+        return execute(state,"relationship_journey_decide",dict(revision=revision,target_id=target_id,step=step,offer_digest=offer_digest))
 
 if __name__ == "__main__":
     app.run(transport="stdio")

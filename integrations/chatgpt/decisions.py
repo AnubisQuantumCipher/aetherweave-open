@@ -18,6 +18,7 @@ GoalCents = Annotated[int, Field(strict=True, ge=0, le=10**12)]
 GoalYear = Annotated[int, Field(strict=True, ge=1800, le=5000)]
 GoalDigest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 GOAL_ACTIONS = {"shared_ambition_propose", "shared_ambition_decide"}
+JOURNEY_ACTION = "relationship_journey_decide"
 
 
 class DecisionRefused(ValueError):
@@ -74,6 +75,11 @@ def _card(state: Session) -> dict[str, Any]:
             "latest_measurement_year":None if latest is None else latest.year,
             "latest_measurement_event_index":None if latest is None else latest.event_index,
             "note":"Read shared_ambition_status for actual current balances, exact terms and evidence; past measurement is not current compliance."}
+    if world.relationship_journey is not None:
+        j = world.relationship_journey
+        result["relationship_journey"] = {"stage":j.status,"participant_id":j.participant_id,
+            "participant_name":world.characters[j.participant_id].name,
+            "note":"Read relationship_journey_status for recorded choices and evidence; not marriage or jointly owned finances."}
     return result
 
 
@@ -298,6 +304,38 @@ def _shared_ambition_decide(state, next_revision, revision: Revision, decision: 
     return _card(state)
 
 
+def relationship_journey_status_for(state: Session) -> dict[str, Any]:
+    from aetherweave.simulation import relationship_journey as journey
+    if state.world is None:
+        return {"stage":"start","revision":0,"journey":None,"choices":[]}
+    result = {"revision":state.revision,"year":state.world.current_year,**journey.status(state.world)}
+    if state.revision >= 1000 or _card(state)["stage"] != "playing":
+        result["choices"] = []
+    return result
+
+
+def relationship_journey_preview_for(state: Session, target_id: str, action: str) -> dict[str, Any]:
+    from aetherweave.simulation import relationship_journey as journey
+    world = _current(state, state.revision)
+    if _card(state)["stage"] != "playing":
+        raise DecisionRefused("Resolve the pending family decision first.")
+    return {"revision":state.revision, "participant_name":world.characters[target_id].name if target_id in world.characters else None,
+            **journey.preview(world, target_id, action)}
+
+
+def _relationship_journey_decide(state, next_revision, revision: Revision, target_id: str,
+                                 step: str, offer_digest: GoalDigest) -> dict[str, Any]:
+    """Apply one explicitly confirmed same-year fictional relationship choice."""
+    from aetherweave.simulation import relationship_journey as journey
+    staged = _current(state, revision).model_copy(deep=True)
+    try:
+        event = journey.decide(staged, target_id, step, offer_digest)
+    except ValueError as exc:
+        raise DecisionRefused(str(exc)) from exc
+    state.world, state.revision, state.story = staged, next_revision, event.description
+    return _card(state)
+
+
 def _ambient_transition(state, next_revision, revision: Revision, mode: ambient.Mode, authoritative_now: int) -> dict[str, Any]:
     """Internal host-clock operation; never pass a client-supplied clock."""
     world = _current(state, revision)
@@ -322,6 +360,7 @@ _WRITERS = {
     "relationship_interact": _relationship_interact,
     "shared_ambition_propose": _shared_ambition_propose,
     "shared_ambition_decide": _shared_ambition_decide,
+    JOURNEY_ACTION: _relationship_journey_decide,
     "resume_life": _resume_life,
     "start_life": _start_life,
 }
@@ -361,11 +400,11 @@ def _validate(old, new, action, args, expected):
     else:
         if action != "ambient_transition":
             from aetherweave.models.money import verify_transition
-            if action not in GOAL_ACTIONS:
+            if action not in GOAL_ACTIONS and action != JOURNEY_ACTION:
                 for char in w.characters.values():
                     char.finances.canonicalize()
                     char.career.canonicalize_wage()
-            else:
+            elif action in GOAL_ACTIONS:
                 # Negotiation is a same-year agreement only. Even legacy
                 # subcent balances must not be silently migrated here.
                 require(w.model_dump(exclude={"shared_ambition", "event_log"}) ==
@@ -375,6 +414,8 @@ def _validate(old, new, action, args, expected):
         authority.world(old.world, w, action, heir=args.get("heir_id"))
         from aetherweave.simulation.shared_ambitions import verify_goal_transition
         verify_goal_transition(old.world,w,action)
+        from aetherweave.simulation.relationship_journey import verify_journey_transition
+        verify_journey_transition(old.world,w,action)
         require(new.paused == old.paused, "Ordinary turn changed paused lives")
         if action == "ambient_transition":
             require(new.model_dump(exclude={"revision", "ambient"}) ==
@@ -389,7 +430,7 @@ def _validate(old, new, action, args, expected):
                     "Invalid legacy closure")
         if action == "answer_family_offer":
             require(new.favor is None, "Offer not consumed")
-        if action == "relationship_interact" or action in GOAL_ACTIONS:
+        if action in {"relationship_interact", JOURNEY_ACTION} or action in GOAL_ACTIONS:
             require(new.legacy == old.legacy and new.favor == old.favor,
                     "Unexpected family state change")
         if action in authority.YEAR_ACTIONS:
@@ -416,6 +457,8 @@ def validate_lives(state):
         verify_snapshot(w, canonical=False)
         from aetherweave.simulation.shared_ambitions import validate_committed_world
         validate_committed_world(w)
+        from aetherweave.simulation.relationship_journey import validate_committed_world as validate_journey
+        validate_journey(w)
         actor = w.protagonist()
         require(actor.id == w.protagonist_id and actor.is_protagonist and
                 all(k == p.id and p.is_protagonist == (k == actor.id) for k, p in w.characters.items()),

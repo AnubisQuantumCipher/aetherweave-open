@@ -25,7 +25,7 @@ const pending = new Map();
 let drawGeneration=0, currentCapacity=null;
 const mutations=new Set(["start_life","play_one_year","new_life","resume_life","continue_as_heir","choose_legacy","answer_family_offer","retry_pending","relationship_interact","play_planned_year","configure_ambient","collect_ambient","cancel_pending"]);
 const goalNL=String.fromCharCode(10);
-const goalWrites=new Set(['shared_ambition_propose','shared_ambition_decide']);
+const goalWrites=new Set(['shared_ambition_propose','shared_ambition_decide','relationship_journey_decide']);
 for(const n of goalWrites)mutations.add(n);
 function goalCents(text){
  if(typeof text!=='string'||!/^[0-9]{1,11}([.][0-9]{1,2})?$/.test(text))throw Error('Use fictional dollars with up to two decimal places.');
@@ -56,7 +56,7 @@ function consume(result) {
   if (response?.status==="pending" || response?.pending) {
     current=response.card??current;panel={pending:response.pending??response,epoch:response.epoch};draw();return true;
   }
-  if((response?.offer_digest&&response?.terms)||(response&&Object.hasOwn(response,'goal'))){panel=response;expandedPlans=false;draw();return true;}
+  if((response?.offer_digest&&(response?.terms||response?.action))||(response&&(Object.hasOwn(response,'goal')||Object.hasOwn(response,'journey')))){panel=response;expandedPlans=false;draw();return true;}
   if (Array.isArray(response?.contacts)||Array.isArray(response?.nodes)||response?.contact_id||Array.isArray(response?.choices)&&typeof response?.character_id==="string"&&response?.skill_limit!==undefined) {
     panel=response;expandedPlans=false;draw();return true;
   }
@@ -100,6 +100,8 @@ function localButton(label, fn) {
   byId("buttons").append(b);
 }
 async function goalReadPreview(scene,args,gen){if(busy||drawGeneration!==gen)return;if(current&&(current.revision!==scene.revision||current.epoch!==scene.epoch)){panel={uncertain:true};byId('error').textContent='Saved world changed. Refresh before choosing again.';draw();return;}busy=true;byId('error').textContent='';draw();try{if(!consume(await rpc('tools/call',{name:'preview_shared_ambition',arguments:args})))throw Error('Unexpected preview. Reopen the card.');}catch(e){panel={uncertain:true};byId('error').textContent=e.message;}finally{busy=false;draw();}}
+function journeyLabel(step){return ({invite_date:'Invite on a date',commit_relationship:'Propose a serious commitment',withdraw:'End the relationship',npc_end:'NPC ended relationship',close_impossible:'Relationship closed'})[step]??'Recorded relationship step';}
+function journeyReason(reason){return ({missing_positive_contact:'No recorded positive contact supports this invitation yet.',not_ready:'Recorded trust, affection or conflict does not support the step.',different_priorities:'Their recorded priorities differ.',recorded_readiness:'Recorded mutual connection supports the response.',player_choice:'You may end the relationship.',recorded_broken_commitment:'A recorded broken commitment and severe conflict caused this ending.',life_ended_or_succeeded:'Consent cannot pass to an heir.'})[reason]??'See recorded relationship evidence.';}
 function draw() {
   if (!current && !panel) return;
   drawGeneration++;
@@ -121,6 +123,16 @@ function draw() {
       byId('story').textContent='Check adult eligibility and exact fictional terms. Preview is read only.';
       const send=goalForm(byId('buttons'),scene,args=>goalReadPreview(scene,args,gen));
       localButton('Preview these terms (read only)',()=>{if(gen!==drawGeneration)return;try{send();}catch(e){byId('error').textContent=e.message;}});
+    }else if(panel.offer_digest&&panel.action){
+      byId('title').textContent='Relationship journey · preview';
+      byId('story').textContent=[journeyLabel(panel.action)+' with '+panel.participant_name,'Independent fictional response: '+panel.response,journeyReason(panel.reason),panel.evidence_index==null?'No supporting event recorded.':'Recorded evidence #'+panel.evidence_index,'No change until confirmed.'].join(goalNL);
+      if(['accept','decline','withdraw'].includes(panel.response))button('Confirm exactly: '+journeyLabel(panel.action)+' · '+panel.response,'relationship_journey_decide',{revision:panel.revision,target_id:panel.target_id,step:panel.action,offer_digest:panel.offer_digest});
+      button('Relationship journey status','relationship_journey_status',{});
+    }else if(Object.hasOwn(panel,'journey')){
+      const j=panel.journey;
+      byId('title').textContent='Relationship journey';
+      byId('story').textContent=[j?panel.participant_name+' · '+panel.stage:'No explicit relationship journey yet.',...(j?.steps??[]).map(s=>s.year+' · '+journeyLabel(s.action)+' · '+s.response+' · evidence #'+s.event_index),panel.note??''].join(goalNL);
+      for(const step of panel.choices??[]){if(step==='invite_date')button('Choose a known contact','relationship_contacts',{});else if(j&&['commit_relationship','withdraw'].includes(step))button('Preview: '+journeyLabel(step),'preview_relationship_journey',{target_id:j.participant_id,step});}
     }else if(panel.offer_digest&&panel.terms){
       byId('title').textContent='Shared home goal · preview';byId('story').textContent=goalPreviewText(panel);
       if(['accept','counter','decline'].includes(panel.response))button(panel.response==='decline'?'Record proposal and NPC decline':panel.response==='counter'?'Record proposal and NPC counteroffer':'Confirm this exact proposal','shared_ambition_propose',{revision:panel.revision,...goalArgs(panel.terms),offer_digest:panel.offer_digest});
@@ -162,7 +174,7 @@ function draw() {
       byId("story").textContent=panel.reply+"\n\n"+(panel.memories??[]).map(m=>m.year+": "+m.description+" ["+m.scope+"]").join("\n");
       byId("legacy").textContent="Trust "+panel.trust+" · Affection "+panel.affection+" · "+(panel.reflection?.summary??"");
       for(const c of panel.choices??[])button(c.label,"relationship_interact",{revision:panel.revision,target_id:panel.contact_id,action:c.id,evidence:c.evidence});
-      if(panel.alive===true&&typeof panel.contact_id==='string'){const scene=panel,gen=drawGeneration;localButton('Check eligibility and preview shared goal',()=>{if(gen!==drawGeneration)return;panel={goalForm:scene,epoch:scene.epoch};draw();});}
+      if(panel.alive===true&&typeof panel.contact_id==='string'){const scene=panel,gen=drawGeneration;localButton('Check eligibility and preview shared goal',()=>{if(gen!==drawGeneration)return;panel={goalForm:scene,epoch:scene.epoch};draw();});button('Preview inviting '+panel.name+' on a date','preview_relationship_journey',{target_id:panel.contact_id,step:'invite_date'});}
       button("Other relationships","relationship_contacts",{});
     }
     button("Back to life","show_life_card",{});
@@ -197,7 +209,7 @@ function draw() {
   }
   if (current.stage==="ended" && current.heirs.length===0) byId("when").textContent+=" · No eligible heirs";
   if (current.stage==="ended") button("Review your life","year_plan",{});
-  if (current.stage==="playing") {button("Plan the year","year_plan",{});button("Relationships","relationship_contacts",{});button("Shared home goal","shared_ambition_status",{});button("Family tree","family_tree",{});}
+  if (current.stage==="playing") {button("Plan the year","year_plan",{});button("Relationships","relationship_contacts",{});button("Shared home goal","shared_ambition_status",{});button("Relationship journey","relationship_journey_status",{});button("Family tree","family_tree",{});}
   if (current.can_start_new) button("New life · save current","new_life",{revision:current.revision});
   for (const life of current.paused || []) {
     button(`Resume ${life.name} · ${life.year} (#${life.slot})`,"resume_life",

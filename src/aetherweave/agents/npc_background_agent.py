@@ -87,6 +87,7 @@ from typing import Iterable, Optional
 
 from aetherweave.agents.base import AgentBase, RngFactory
 from aetherweave.agents.family import known_union_partners
+from aetherweave.simulation.relationship_annual import protected_participant, include_journey_participant
 from aetherweave.models.family import FamilyTree
 from aetherweave.models import (
     Character,
@@ -201,7 +202,8 @@ class NpcBackgroundAgent(AgentBase):
             salience = _salience_of(world, npc.id)
             # Known romantic/marital edges have a real partner. Never create
             # a second anonymous spouse or untracked co-parent for that NPC.
-            known_union = world.schema_version >= 2 and bool(known_union_partners(world, npc.id))
+            known_union = (protected_participant(world, npc.id)
+                           or (world.schema_version >= 2 and bool(known_union_partners(world, npc.id))))
 
             # 1) Marriage — adult, unmarried, in the marriage age window.
             if (
@@ -444,7 +446,7 @@ def _salient_npcs(world: WorldState, *, max_n: int) -> list[Character]:
             continue
         out.append(char)
     from aetherweave.simulation.participant_budget import include_tracked_participant
-    return include_tracked_participant(world, out, max_n)
+    return include_journey_participant(world, include_tracked_participant(world, out, max_n), max_n)
 
 
 def _salience_of(world: WorldState, npc_id: str) -> float:

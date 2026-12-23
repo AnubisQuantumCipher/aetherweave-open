@@ -5,7 +5,7 @@ from ._authority_profile import PROFILE, invoke
 
 YEAR_ACTIONS = frozenset({"play_one_year", "play_planned_year"})
 SAME_YEAR = frozenset({"continue_as_heir", "choose_legacy", "answer_family_offer",
-                       "relationship_interact", "ambient_transition", "shared_ambition_propose", "shared_ambition_decide"})
+                       "relationship_interact", "ambient_transition", "shared_ambition_propose", "shared_ambition_decide", "relationship_journey_decide"})
 SWITCH = frozenset({"new_life", "resume_life"})
 
 

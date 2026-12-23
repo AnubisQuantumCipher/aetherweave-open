@@ -153,7 +153,10 @@ class EventCurator:
         proxy = wealth_proxy(prot.finances.liquid_savings)
         out: list[EventTemplate] = []
         context = getattr(world, "_life_context", None)
+        from aetherweave.simulation.relationship_annual import allows_catalog_template
         for tpl in self.catalog():
+            if not allows_catalog_template(world, tpl.id):
+                continue
             if context is not None and tpl.category not in context.allowed_event_categories:
                 continue
             if not tpl.in_age_range(age):

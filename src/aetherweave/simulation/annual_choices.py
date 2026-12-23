@@ -28,6 +28,9 @@ def family_ids(world) -> set[str]:
                    if h.get("kind") in {"marriage", "romantic_start", "divorce", "breakup"}]
         if markers and markers[-1] in {"marriage", "romantic_start"}:
             family.add(dst)
+    j = world.relationship_journey
+    if j is not None and j.protagonist_id == actor and j.status == "committed":
+        family.add(j.participant_id)
     family.discard(actor)
     return family
 

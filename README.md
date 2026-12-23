@@ -1,12 +1,23 @@
 # AetherWeave: Sovereign Life Simulator
 
-> **v0.14.0 candidate (playtest).** Build a Future Together: an independently negotiated fictional shared goal built on exact-cent authority. Publication, hosted cutover, physical device qualification and player evidence are separate gates.
+> **v0.15.0 candidate (playtest).** Living Relationships: From Connection to Commitment. Independently negotiated fictional relationships, with recorded mutual choices and separate finances. Publication, hosted cutover, physical device qualification and player evidence are separate gates.
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
 
-## v0.14.0 — Build a Future Together (playtest candidate)
+## v0.15.0 — Living Relationships: From Connection to Commitment (playtest candidate)
+
+Choose a known adult non-relative and ask whether they would consider a date. Actual recorded positive contact, directional trust/affection/conflict, and the other character's own priorities determine an independent fictional response; no gender or real-world orientation inference, fabricated past, payment for love, or guaranteed acceptance. An invitation preview changes nothing. Explicitly confirm the exact displayed response or choose not to proceed. If the two characters date, later positive contact and an explicitly chosen commitment may support a serious partnership. A committed relationship is not marriage, children, joint finances or a guarantee of permanence.
+
+- Read `relationship_journey_status`, then `preview_relationship_journey` for a known contact and one offered step: `invite_date`, `commit_relationship`, or `withdraw`. After displaying its independent response, `relationship_journey_decide` uses the exact revision, contact, step and digest. No year or money advances. The native browser and MCP card offer equivalent controls.
+- One bounded explicit journey per world. Declined invitations, later commitments, withdrawals and impossible closure retain their own causal record. A rejected commitment does not automatically end a dating relationship. Severe recorded conflict and a broken commitment may cause independent NPC closure. Death or succession cannot transfer consent.
+- Annual legacy dating/marriage/childbirth does not silently override an active journey. Existing lives without the opt-in record retain their previous behavior. A terminal relationship history cannot be silently reopened for the same pair; no automatic financial transfer or forced romance accompanies a shared savings goal.
+- The relationship rules are deterministic application logic. The unchanged bounded Ada/SPARK authority continues enforcing scalar time and exact financial transitions. Test results do not establish real-world psychological accuracy, public admission, device compatibility or entertainment quality.
+
+See [relationship-journey design and qualification boundaries](reports/relationship_journey_v0.15.0.md).
+
+## v0.14.0 — Build a Future Together (playtest)
 
 Propose a fictional home-readiness ambition to a known adult contact. The other character has a separate, bounded prospective budget and can independently accept, counter, decline, or refuse if the recorded facts are inadequate. Nothing is agreed on a preview alone. Exact terms, the participant's response, both consents, dated actual measurements and the end of the agreement persist as causal records. A successful goal represents individually owned liquid savings above each agreed reserve, with zero outstanding debt at settlement; it does not buy a home, open a joint account, transfer assets or establish romance.
 

@@ -48,6 +48,7 @@ from aetherweave.models import (
     WorldState,
 )
 from aetherweave.models.health import HealthState
+from aetherweave.simulation.relationship_annual import active_journey, include_journey_participant
 from aetherweave.procedural import backstory, random_name, random_surname
 from aetherweave.simulation.rules import mortality_probability, resolve_cause
 from aetherweave.utils.rng import stable_hash32
@@ -115,13 +116,13 @@ class FamilyAgent(AgentBase):
         age = year - prot.birth_year
 
         # 1. Marriage — only meaningful if the protagonist isn't already married.
-        if not _is_married(prot):
+        if not active_journey(world) and not _is_married(prot):
             marriage = self._maybe_marriage(world, year, age, rng)
             if marriage is not None:
                 events.append(marriage)
 
         # 2. Children — gated by marriage + age window + orientation.
-        if _is_married(prot) and _CHILD_AGE_MIN <= age <= _CHILD_AGE_MAX:
+        if not active_journey(world) and _is_married(prot) and _CHILD_AGE_MIN <= age <= _CHILD_AGE_MAX:
             child = self._maybe_child(world, year, rng)
             if child is not None:
                 events.append(child)
@@ -547,7 +548,7 @@ def _salient_npcs(world: WorldState, *, max_n: int) -> list[Character]:
             continue
         out.append(char)
     from aetherweave.simulation.participant_budget import include_tracked_participant
-    return include_tracked_participant(world, out, max_n)
+    return include_journey_participant(world, include_tracked_participant(world, out, max_n), max_n)
 
 
 __all__ = ["FamilyAgent"]

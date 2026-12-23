@@ -85,6 +85,9 @@ class DatingAgent(AgentBase):
     name = "dating"
 
     def tick(self, world: WorldState, year: int, rng_factory: RngFactory) -> list[Event]:
+        from aetherweave.simulation.relationship_annual import active_journey
+        if active_journey(world):
+            return []
         rng = rng_factory("dating")
         prot = world.protagonist()
         age = year - prot.birth_year
@@ -256,11 +259,12 @@ def _existing_dating_edges(world: WorldState) -> list[tuple[str, Relationship]]:
     thread — last ``dating`` kind is not followed by a ``dating_end``,
     ``romance``, or ``marriage`` kind.
     """
+    from aetherweave.simulation.relationship_annual import journey_pair
     pid = world.protagonist_id
     tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
     out: list[tuple[str, Relationship]] = []
     for (a, b), rel in world.graph.edges.items():
-        if a != pid or excludes_romance(world.graph, tree, a, b):
+        if a != pid or journey_pair(world, a, b) or excludes_romance(world.graph, tree, a, b):
             continue
         if not _is_active_dating(rel):
             continue
@@ -293,11 +297,12 @@ def _eligible_npc_edges(world: WorldState, year: int) -> list[tuple[str, Relatio
     same seed even though the underlying dict iteration is insertion-
     ordered.
     """
+    from aetherweave.simulation.relationship_annual import journey_pair
     pid = world.protagonist_id
     tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
     out: list[tuple[str, Relationship]] = []
     for (a, b), rel in world.graph.edges.items():
-        if a != pid or excludes_romance(world.graph, tree, a, b):
+        if a != pid or journey_pair(world, a, b) or excludes_romance(world.graph, tree, a, b):
             continue
         npc = world.characters.get(b)
         if npc is None or npc.is_protagonist:

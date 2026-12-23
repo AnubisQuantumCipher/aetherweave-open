@@ -384,6 +384,12 @@ class NarrativeWeaver:
         partner_clause = (
             f"partnered with {partner_name}" if partner_name else "no partner"
         )
+        journey = world.relationship_journey
+        if journey is not None and journey.protagonist_id == prot.id and partner_name:
+            if journey.status == "dating":
+                partner_clause = f"dating {partner_name}"
+            elif journey.status == "committed":
+                partner_clause = f"mutually committed to {partner_name} (not marriage)"
 
         # Children — count graph-confirmed living direct children.
         child_count = _canonical_child_count(world)
@@ -1037,6 +1043,11 @@ def _canonical_partner_name(world: WorldState) -> str | None:
     from aetherweave.models.family import FamilyTree, excludes_romance
 
     pid = world.protagonist_id
+    j = world.relationship_journey
+    if j is not None and j.protagonist_id == pid and j.status in {"dating", "committed"}:
+        partner = world.characters.get(j.participant_id)
+        if partner is not None and partner.death_year is None:
+            return partner.name
     tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
     for (a, b), rel in world.graph.edges.items():
         if a != pid or excludes_romance(world.graph, tree, a, b):

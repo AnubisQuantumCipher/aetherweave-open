@@ -25,6 +25,7 @@ from .skill_progress import SkillProgress
 from .substance import SubstanceHabit
 from .traits import TraitVector
 from .shared_ambition import SharedAmbition
+from .relationship_journey import RelationshipJourney
 
 
 class Memory(BaseModel):
@@ -263,12 +264,15 @@ class WorldState(BaseModel):
     world_history: Optional["WorldHistory"] = None
 
     shared_ambition: SharedAmbition | None = None
+    relationship_journey: RelationshipJourney | None = None
 
     @model_serializer(mode="wrap")
     def _serialize(self, handler):
         out = handler(self)
         if self.shared_ambition is None:
             out.pop("shared_ambition", None)
+        if self.relationship_journey is None:
+            out.pop("relationship_journey", None)
         return out
 
     @field_validator("schema_version", mode="before")

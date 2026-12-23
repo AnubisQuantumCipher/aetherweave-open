@@ -163,3 +163,22 @@ reply({structuredContent:{status:'completed',card:{...readyCard,revision:43}}},p
 const goal={status:'countered',terms_history:[{terms:{...terms,version:2,participant_target_cents:100000,combined_target_cents:600000},consents:[]}],measurements:[]};
 notify({stage:'countered',goal,terms_digest:digest,revision:43,epoch:sharedEpoch,choices:['confirm_counter','withdraw']});const counter=el('buttons').children.find(b=>b.textContent==='Confirm this exact counteroffer').click();const cReq=messages.at(-1);assert.equal(cReq.params.name,'shared_ambition_decide');assert.equal(cReq.params.arguments.terms_digest,digest);assert.equal(cReq.params.arguments.decision,'confirm_counter');assert.equal(cReq.params.arguments.epoch,sharedEpoch);reply({structuredContent:{status:'pending',pending:{job_id:'job'},epoch:sharedEpoch}},cReq.id);await counter;assert.ok(!labels().some(x=>x.includes('counteroffer')||x.includes('Withdraw')));
 console.log('PASS shared goal exact fictional cents, offer/terms digests, stale generation refusal, read-only preview and pending suppression');
+
+const journeyOffer='e'.repeat(64),journeyTarget='peer_2008_0';
+const datingCard={...readyCard,revision:50,year:2013,age:18};
+const invitation={revision:50,epoch:sharedEpoch,year:2013,target_id:journeyTarget,participant_name:'Known contact',action:'invite_date',offer_digest:journeyOffer,response:'accept',reason:'recorded_readiness',evidence_index:8};
+notify({card:datingCard});
+notify({...invitation,response:'refuse',reason:'missing_positive_contact',evidence_index:null});
+assert.ok(!labels().some(x=>x.startsWith('Confirm exactly:')));
+notify(invitation);assert.match(el('story').textContent,/No change until confirmed/);
+const staleInvite=el('buttons').children.find(x=>x.textContent.startsWith('Confirm exactly:'));
+notify({card:{...datingCard,revision:51}});const noStale=messages.filter(m=>m.method==='tools/call').length;await staleInvite.click();assert.equal(messages.filter(m=>m.method==='tools/call').length,noStale);
+notify({card:datingCard});notify(invitation);
+const invite=el('buttons').children.find(x=>x.textContent.startsWith('Confirm exactly:')).click();
+const inviteReq=messages.at(-1);assert.equal(inviteReq.params.name,'relationship_journey_decide');assert.deepEqual(JSON.parse(JSON.stringify(inviteReq.params.arguments)),{revision:50,target_id:journeyTarget,step:'invite_date',offer_digest:journeyOffer,epoch:sharedEpoch});
+reply({structuredContent:{status:'completed',card:{...datingCard,revision:51}}},inviteReq.id);await invite;
+notify({stage:'dating',journey:{participant_id:journeyTarget,steps:[{year:2013,action:'invite_date',response:'accept',event_index:9}]},revision:51,epoch:sharedEpoch,participant_name:'Known contact',choices:['withdraw'],note:'Not marriage.'});assert.match(el('story').textContent,/dating/);
+const endJourney=el('buttons').children.find(x=>x.textContent==='Preview: End the relationship').click();const endReq=messages.at(-1);assert.equal(endReq.params.name,'preview_relationship_journey');assert.equal(endReq.params.arguments.step,'withdraw');assert.equal(endReq.params.arguments.epoch,undefined);
+reply({structuredContent:{stage:'pending',pending:{job_id:'pending'},revision:51,epoch:sharedEpoch,choices:[]}},endReq.id);await endJourney;
+assert.ok(!labels().some(x=>x.startsWith('Confirm exactly:')||x.includes('End the relationship')));
+console.log('PASS relationship preview refusal, exact revision/digest/epoch, stale controls and pending suppression');

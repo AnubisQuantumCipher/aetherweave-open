@@ -25,7 +25,7 @@ async def smoke() -> None:
 
             tools = {tool.name: tool for tool in (await session.list_tools()).tools}
             assert set(tools) == {"show_life_card", "start_life", "play_one_year", "continue_as_heir", "choose_legacy",
-                                  "new_life", "resume_life", "recap_life", "answer_family_offer", "read_life_history", "relationship_contacts", "relationship_scene", "relationship_interact", "family_tree", "world_updates", "year_plan", "play_planned_year", "voice_plan", "inspect_contact", "life_recap", "life_journal", "shared_ambition_status", "preview_shared_ambition", "shared_ambition_propose", "shared_ambition_decide"}
+                                  "new_life", "resume_life", "recap_life", "answer_family_offer", "read_life_history", "relationship_contacts", "relationship_scene", "relationship_interact", "family_tree", "world_updates", "year_plan", "play_planned_year", "voice_plan", "inspect_contact", "life_recap", "life_journal", "shared_ambition_status", "preview_shared_ambition", "shared_ambition_propose", "shared_ambition_decide", "relationship_journey_status", "preview_relationship_journey", "relationship_journey_decide"}
             uri = tools["show_life_card"].meta["ui"]["resourceUri"]
             content = (await session.read_resource(uri)).contents[0]
             assert content.mimeType == "text/html;profile=mcp-app"
@@ -105,7 +105,7 @@ async def smoke() -> None:
             back = await call("year_plan")
             assert back["guide"]["phase"] == "returning"
             assert back["guide"]["recent_evidence"] == committed["plan_receipt"]["path_evidence"]
-            print(f"PASS: 21 MCP tools, {years} years, handoff to {heir['name']}, "
+            print(f"PASS: 28 MCP tools, {years} years, handoff to {heir['name']}, "
                   "share decision and rejected duplicate; heir continued another year.")
 
 

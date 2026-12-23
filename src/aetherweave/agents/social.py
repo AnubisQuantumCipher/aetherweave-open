@@ -32,6 +32,7 @@ from aetherweave.models import (
     TraitVector,
     WorldState,
 )
+from aetherweave.simulation.relationship_annual import active_journey
 from aetherweave.procedural import backstory, random_name, random_surname
 
 # Cap one-liner backstory length so a runaway grammar expansion can't
@@ -336,7 +337,7 @@ class SocialAgent(AgentBase):
         FamilyAgent owns partner state explicitly.
         """
         prot = world.protagonist()
-        if self._has_romantic_partner(world):
+        if active_journey(world) or self._has_romantic_partner(world):
             return None
         prob = self._romance_probability(prot.traits)
         if rng.random() >= prob:
