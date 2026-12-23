@@ -290,18 +290,28 @@ def save_world(world: WorldState, life_id: str | None = None) -> Path:
     try:
         _lives_dir()
         with _write_lock(lid):
+            prior = None
             token = world._local_save_token
             if path.exists():
-                old_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+                previous = path.read_bytes()
+                old_hash = hashlib.sha256(previous).hexdigest()
                 if token != (str(path.resolve()), old_hash):
                     raise ValueError("Stale or unrelated local snapshot; reload before saving")
+                prior = WorldState.model_validate_json(previous)
             elif token is not None and token[0] == str(path.resolve()):
                 raise ValueError("Prior local snapshot disappeared; restore explicitly")
             payload = world.model_dump_json(indent=2).encode()
-            WorldState.model_validate_json(payload)
+            from aetherweave import authority
+            candidate = WorldState.model_validate_json(payload)
+            candidate._local_year_span = world._local_year_span
+            candidate._local_authorization = world._local_authorization
+            authority.snapshot(prior, candidate)
+            if prior is not None and prior.model_dump_json() == candidate.model_dump_json():
+                return path  # Do not rewrite defaults into untouched historic bytes.
             _atomic_write(path, payload)
+            world._local_year_span = None
             world._local_save_token = (str(path.resolve()), hashlib.sha256(payload).hexdigest())
-    except (OSError, ValueError, LifeLockedError) as exc:
+    except (OSError, ValueError, RuntimeError, LifeLockedError) as exc:
         raise SaveError(lid, path, exc) from exc
     return path
 
@@ -314,6 +324,8 @@ def load_world(life_id: str, *, acquire: bool = False) -> WorldState:
         payload = path.read_bytes()
         world = WorldState.model_validate_json(payload)
         world._local_save_token = (str(path.resolve()), hashlib.sha256(payload).hexdigest())
+        from aetherweave import authority
+        authority.seal(world)
         return world
     except BaseException:
         if holder is not None:

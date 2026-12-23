@@ -2,6 +2,8 @@
 import importlib
 import json
 import sqlite3
+
+import pytest
 from pathlib import Path
 
 from aetherweave.simulation.engine import default_director
@@ -30,11 +32,18 @@ def test_real_legacy_sqlite_initialization_read_and_first_corrected_year(tmp_pat
         year, revision = session.world.current_year, session.revision
         assert session.world.schema_version == 1
     assert raw() == before
+    # Low-level SQL sessions can no longer invent a revision, even around
+    # a real Director result. The public decision path must issue the permit.
+    with pytest.raises(ValueError, match="Unapproved session mutation"):
+        with store.session(write=True) as session:
+            staged = session.world.model_copy(deep=True)
+            staged.schema_version = 2
+            result = default_director(staged).run_year()
+            session.world, session.revision, session.story = staged, revision+1, result.narrative
+    assert raw() == before
+    decisions = importlib.import_module("decisions")
     with store.session(write=True) as session:
-        staged = session.world.model_copy(deep=True)
-        staged.schema_version = 2
-        result = default_director(staged).run_year()
-        session.world, session.revision, session.story = staged, revision+1, result.narrative
+        decisions.execute(session, "play_one_year", {"revision": revision, "choice_id": "drift"})
     assert raw()[1] == before[1]
     with store.session() as session:
         assert session.world.schema_version == 2

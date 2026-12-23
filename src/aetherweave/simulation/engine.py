@@ -12,6 +12,7 @@ signature and determinism guarantees for the core.
 from __future__ import annotations
 
 import os
+from aetherweave import authority
 import random
 import re
 from threading import Lock
@@ -326,13 +327,19 @@ class TurnAbortedError(ValueError):
     """A failed simulation turn did not commit; rebuild from the last world."""
 
 
-def commit_staged_world(world: WorldState, staged: WorldState) -> None:
+def commit_staged_world(world: WorldState, staged: WorldState, *, action: str, heir: str | None = None) -> None:
     """Replace the model's state only after all simulation work succeeds.
 
     The WorldState object remains the authoritative root held by clients.
     References to nested objects are snapshots and must be reacquired.
     This is an in-process commit; persistence adapters own their own CAS.
     """
+    authority.world(world, staged, action, heir=heir)
+    if action in authority.YEAR_ACTIONS and world._local_save_token is not None:
+        previous = world._local_year_span
+        start = previous[0] if previous and previous[1] == world.current_year else world.current_year
+        staged._local_year_span = (start, staged.current_year)
+    authority.seal(staged)
     object.__setattr__(world, "__dict__", staged.__dict__)
     object.__setattr__(world, "__pydantic_fields_set__", staged.__pydantic_fields_set__)
     object.__setattr__(world, "__pydantic_extra__", staged.__pydantic_extra__)
@@ -445,7 +452,11 @@ class Director:
             # Preserve the authoritative root for TUI / MCP callers. No
             # callbacks or publication occur until the complete state exists.
             new_events = staged.event_log[len(original.event_log):]
-            commit_staged_world(original, staged)
+            try:
+                commit_staged_world(original, staged, action="play_one_year")
+            except Exception as exc:
+                self._turn_aborted = True
+                raise TurnAbortedError("Annual commit refused") from exc
             for event in new_events:
                 self.event_stream.publish(event.model_copy(deep=True))
             return result
@@ -609,7 +620,7 @@ class Director:
             narrative = narrative.strip() + f" At the end of {year}, {prot.name}'s life ended at age {age} ({cause})."
 
         # 4. Advance year
-        ws.current_year = year + 1
+        ws.current_year = authority.local(year, annual=True)
 
         deltas: dict[str, Any] = {"vitality": round(prot.health.vitality, 1)}
         if cause is not None:
@@ -836,6 +847,7 @@ def create_initial_world(seed: int, name: str | None = None, *, ruleset_version:
     # Dedicated social-seed RNG: keeps the protagonist trait roll bit-stable
     # if we later change family generation logic.
     _seed_initial_social_circle(ws, random.Random(seed ^ 0x50C1A1))
+    authority.seal(ws)
     return ws
 
 
@@ -1110,7 +1122,17 @@ def living_children_of_protagonist(world: WorldState) -> list[Character]:
     return out
 
 
-def continue_as_child(
+def continue_as_child(world: WorldState, child_id: str, *,
+                      inheritance_rate: float | None = None) -> WorldState:
+    """Stage the entire handoff before changing the caller's root."""
+    staged = world.model_copy(deep=True)
+    _stage_child(staged, child_id, inheritance_rate=inheritance_rate)
+    WorldState.model_validate_json(staged.model_dump_json())
+    commit_staged_world(world, staged, action="continue_as_heir", heir=child_id)
+    return world
+
+
+def _stage_child(
     world: WorldState,
     child_id: str,
     *,

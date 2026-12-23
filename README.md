@@ -1,5 +1,7 @@
 # AetherWeave: Sovereign Life Simulator
 
+> **Private review build.** See [Linux M0 integration and recovery](kernel/README.md) for the separate native test profile, installation, required proof gate and synthetic transport tests. Full functional proof is pending. The portable profile uses Python. No release or live deployment is included.
+
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.

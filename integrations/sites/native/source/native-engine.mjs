@@ -15,9 +15,11 @@ export async function executeNative(job){
  // No awaits while the per-request binding exists. Python's context variable is reset in a finally block.
  py.globals.set('_aether_job_json',encoded);
  try{
-  const out=py.runPython("json.dumps(engine_case.apply(json.loads(_aether_job_json)),ensure_ascii=False,separators=(',',':'))");
+  const out=py.runPython("json.dumps(engine_case.apply(json.loads(_aether_job_json),report_refusal=True),ensure_ascii=False,separators=(',',':'))");
   if(new TextEncoder().encode(out).length>1500000)throw new Error('Native engine output exceeds the boundary');
-  const p=JSON.parse(out); return {job_id:job.job_id,base_revision:job.base_revision,card:p.card,checkpoint:p.checkpoint};
+  const p=JSON.parse(out);
+  if(p.refused===true)return {job_id:job.job_id,base_revision:job.base_revision,refused:true};
+  return {job_id:job.job_id,base_revision:job.base_revision,card:p.card,checkpoint:p.checkpoint};
  }finally{py.globals.delete('_aether_job_json');}
 }
 

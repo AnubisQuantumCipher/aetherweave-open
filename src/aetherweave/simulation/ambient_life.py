@@ -7,6 +7,7 @@ mutated, no reward is accrued, and no absence incurs a penalty.
 from __future__ import annotations
 
 import hashlib
+from aetherweave import authority
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -115,14 +116,10 @@ def transition(world: WorldState, previous: AmbientState | None, mode: Mode, now
         raise ValueError("Re-enable ambient life for the current life and year")
     if mode == "pause":
         return previous.model_copy(update={"enabled": False, "clock": now})
-    slots = (now - previous.clock) // INTERVAL
-    if slots < 1:
-        raise ValueError("No new ambient interval")
-    count = min(slots, MAX_CATCHUP)
+    clock, seq, skipped, count = authority.collect(previous.clock, now, previous.seq, previous.skipped)
     records = tuple(_moment(world, previous.seq + n) for n in range(1, count + 1))
     return AmbientState(enabled=True, seed=world.seed, actor_id=actor, year=year,
-                        clock=previous.clock + slots * INTERVAL,
-                        seq=previous.seq + count, skipped=min(MAX_CLOCK, previous.skipped + slots - count),
+                        clock=clock, seq=seq, skipped=skipped,
                         records=(previous.records + records)[-MAX_RECORDS:])
 
 

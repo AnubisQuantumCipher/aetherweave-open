@@ -64,6 +64,7 @@ def open_legacy(staged: WorldState, heir_id: str) -> Legacy:
                   "title": event.title, "origin": event.origin}
         break
     continue_as_child(staged, heir_id)
+    heir = staged.protagonist()  # root replacement invalidates prior references
     actual = max(0, round((staged.protagonist().finances.liquid_savings - before) * 100))
     share_cents = min(100_000, actual // 10,
                       floor(max(0.0, heir.finances.liquid_savings) * 100)) if sibling else 0

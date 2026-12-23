@@ -1,0 +1,28 @@
+"""Generated Linux-only authority profile. A missing kernel is fatal to writes."""
+from pathlib import Path
+import hashlib
+import subprocess
+import re
+
+PROFILE = "linux-m0-v1"
+_DIGEST = "@DIGEST@"
+_EXE = Path(__file__).resolve().with_name("_authority_m0")
+
+
+def invoke(mode: str, *values: int) -> tuple[int, ...]:
+    if (mode not in {"start", "new", "resume", "same", "year", "tick", "hold", "collect"}
+            or len(values) != (4 if mode == "collect" else 3)
+            or not all(type(n) is int and -(2**63) <= n < 2**63 for n in values)):
+        raise RuntimeError("Invalid M0 request")
+    try:
+        if hashlib.sha256(_EXE.read_bytes()).hexdigest() != _DIGEST:
+            raise RuntimeError("M0 binary digest mismatch")
+        # Pinned local executable, no client path, shell, environment or game data.
+        p = subprocess.run([str(_EXE), mode, *map(str, values)], env={},
+                           stdin=subprocess.DEVNULL, capture_output=True, timeout=3)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RuntimeError("M0 unavailable. Reload committed state.") from exc
+    if (p.returncode or p.stderr or not re.fullmatch(rb"M0(?: (?:0|[1-9][0-9]{0,18})){2,4}\n",
+                                                     p.stdout)):
+        raise RuntimeError("M0 denied or malformed result")
+    return tuple(map(int, p.stdout.split()[1:]))

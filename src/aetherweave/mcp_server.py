@@ -291,6 +291,8 @@ def start_new_life(
             raise ValueError(f"unknown challenge '{challenge_id}'") from e
         apply_challenge(world, challenge)
         world.storyteller_bias["challenge_id"] = challenge.id
+        from aetherweave import authority
+        authority.seal(world)
         challenge_info = _challenge_payload(challenge.id)
     life_id = _save_new_or_raise(world)
     return {

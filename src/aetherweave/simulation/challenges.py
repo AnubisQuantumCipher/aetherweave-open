@@ -230,6 +230,9 @@ def apply_challenge(world: WorldState, challenge: Challenge) -> WorldState:
     """
     for key, value in challenge.init_overrides.items():
         _apply_one_override(world, key, value)
+    from aetherweave import authority
+    if world._local_save_token is None:
+        authority.seal(world)
     return world
 
 

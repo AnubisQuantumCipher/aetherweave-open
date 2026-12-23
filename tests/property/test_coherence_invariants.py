@@ -536,3 +536,23 @@ def test_invariant_11_death_state_gating(seed: int):
     # Vacuous pass when no death occurs within _MAX_TICKS; that's fine —
     # the seed sweep guarantees several trajectories do reach death.
     _ = died
+
+
+@pytest.mark.parametrize("seed", _SEEDS)
+def test_invariant_authority_rejection_precedes_publication(seed, monkeypatch):
+    from aetherweave import authority
+    from aetherweave.simulation.engine import TurnAbortedError
+    world = create_initial_world(seed)
+    director = default_director(world)
+    payload = world.model_dump_json()
+    published = []
+    monkeypatch.setattr(director.event_stream, "publish", published.append)
+
+    def deny(*args, **kwargs):
+        raise RuntimeError("disposable final gate rejection")
+
+    monkeypatch.setattr(authority, "world", deny)
+    with pytest.raises(TurnAbortedError, match="commit refused"):
+        director.run_year()
+    assert not published
+    assert world.model_dump_json() == payload

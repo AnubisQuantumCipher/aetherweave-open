@@ -224,6 +224,8 @@ class WorldState(BaseModel):
     # Version 1 is historical replay; version 2 is the corrected simulation law.
     schema_version: Literal[1, 2] = 1
     # Local-only optimistic save token; never part of a JSON checkpoint.
+    _local_authorization: str | None = PrivateAttr(default=None)
+    _local_year_span: tuple[int, int] | None = PrivateAttr(default=None)
     _local_save_token: tuple[str, str] | None = PrivateAttr(default=None)
     locations: dict[str, Location] = Field(default_factory=dict)
     news_feed: list[NewsItem] = Field(default_factory=list)

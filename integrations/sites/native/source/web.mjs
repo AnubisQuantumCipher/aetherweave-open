@@ -46,7 +46,12 @@ function render(result){
  $('journal').hidden=first||pending;$('recap').hidden=first||pending;$('ambient').hidden=current.stage!=='playing'||pending;
  $('checkpoint').hidden=pending;$('export-save').hidden=first||pending;$('import-save').hidden=!first||pending;$('erase-save').hidden=first||pending;
  $('save-note').hidden=first;$('save-note').textContent=first?'':'Saved revision '+current.revision+' · Fictional world';
- if(result.pending){$('story').textContent+='\\n\\nYour existing decision is pending. A retry cannot create another turn.';action('Retry pending decision','retry_pending',{job_id:result.pending.job_id});return;}
+ if(result.pending){$('story').textContent+='\\n\\nYour existing decision is pending. A retry cannot create another turn.';action('Retry pending decision','retry_pending',{job_id:result.pending.job_id});
+  const job=result.pending;
+  if(Number.isSafeInteger(job.base_revision))button('Cancel pending decision',()=>{
+   if(confirm('Cancel this pending decision? A completed decision cannot be undone.'))run('cancel_pending',{job_id:job.job_id,base_revision:job.base_revision,confirmed:true});
+  },true);
+  return;}
  if(first){$('welcome').hidden=false;return;}
  if(current.stage==='playing'||current.stage==='ended'){
   $('quick-guide').hidden=false;
@@ -144,7 +149,7 @@ async function run(name,args={}){
   const card=name==='show_life_card'?x:await call('show_life_card');
   render(card);
   if(!card.pending&&['configure_ambient','collect_ambient'].includes(name))renderAmbient(await call('ambient_status'));
-  $('status').textContent=x.status==='no_change'?'No new everyday moments yet.':card.pending||x.status==='pending'?'Not yet committed. Retry the existing decision.':name==='show_life_card'?'Saved world loaded.':'Decision committed. Your world is saved.';
+  $('status').textContent=x.status==='cancelled'?'Pending decision cancelled.':x.status==='refused'?'Decision refused. The saved world is unchanged.':x.status==='already_started'?'Existing world loaded.':x.status==='no_change'?'No new everyday moments yet.':card.pending||x.status==='pending'?'Not yet committed. Retry the existing decision.':name==='show_life_card'?'Saved world loaded.':'Decision committed. Your world is saved.';
   if(name==='play_planned_year'&&!card.pending&&x.card?.plan_receipt){const p=x.card.plan_receipt;$('status').textContent+=' The planned year completed; observed changes reflect the whole simulation year.';}
  }catch(e){
   $('status').textContent=e.message+($('auth').hidden?' Refresh the saved world before making another decision.':'');

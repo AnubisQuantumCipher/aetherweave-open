@@ -62,4 +62,34 @@ const recap=await call("recap_life",{},importer);assert.equal(recap.revision,2);
 const history=await call("read_life_history",{},importer);assert.equal(history.revision,2);assert.ok(history.events.length<=6);
 console.log("PASS committed recap and bounded historical events");
 
-console.log('Local bridge and unchanged Python engine passed.');
+console.log('Local bridge and Python engine passed.');
+const cancelled=await call('start_life',{seed:92341},other);
+const abort={job_id:cancelled.job_id,base_revision:0,confirmed:true};
+await refused(()=>call('cancel_pending',abort),/Reservation changed/);
+await refused(()=>call('cancel_pending',{...abort,confirmed:false},other),/Confirm/);
+assert.equal((await call('cancel_pending',abort,other)).status,'cancelled');
+const replacement=await call('start_life',{seed:92341},other);
+assert.notEqual(cancelled.job_id,replacement.job_id);
+async function signed(result,who){
+ const payload=JSON.stringify(result);
+ return call('runner_commit',{payload,signature:sig('aetherweave/commit/v1\n'+payload)},who);
+}
+await refused(()=>signed({...a.result,job_id:cancelled.job_id},other),/Unknown job/);
+await refused(()=>signed({...a.result,job_id:replacement.job_id,card:{...a.result.card,name:'Mismatch'}},other),/disagree/);
+assert.equal((await call('show_life_card',{},other)).card.revision,0);
+assert.equal((await signed({...a.result,job_id:replacement.job_id},other)).revision,1);
+await refused(()=>call('cancel_pending',{...abort,job_id:replacement.job_id},other),/Reservation changed/);
+console.log('PASS signed late completion and card mismatch rejected, new attempt has fresh identity');
+
+const space='synthetic-cancelled-import';
+const orphan=await call('prepare_existing_life_import',{},space);
+const cancelImport={ticket:orphan.ticket,confirmed:true};
+await refused(()=>call('cancel_pending_import',cancelImport,other),/Import changed/);
+await refused(()=>call('cancel_pending_import',{...cancelImport,confirmed:false},space),/Confirm/);
+assert.equal((await call('cancel_pending_import',cancelImport,space)).status,'cancelled');
+const late=await service({method:"import_existing",ticket:orphan.ticket,checkpoint:b.result.checkpoint,card:b.result.card,source_sha256:"a".repeat(64)});
+assert.notEqual(late.status,200);
+assert.equal((await call('show_life_card',{},space)).card.revision,0);
+assert.equal((await call('start_life',{seed:900},space)).status,'pending');
+await refused(()=>call('cancel_pending_import',{ticket:imp.ticket,confirmed:true},importer),/Import changed/);
+console.log('PASS cancelled import cannot arrive late, completed import cannot be cancelled');

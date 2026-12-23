@@ -1,9 +1,10 @@
 import json,hashlib,sys,math
 from pydantic import validate_call
 from continuity import Session, Paused
+from decisions import DecisionRefused
 import headless_api as api
 ACTIONS={'start_life','play_one_year','new_life','resume_life','continue_as_heir','choose_legacy','answer_family_offer','relationship_interact','play_planned_year','ambient_transition'}
-def apply(job):
+def apply(job, *, report_refusal=False):
     if type(job) is not dict or set(job)!={'job_id','action','args','base_revision','checkpoint','checkpoint_sha256'} or type(job['args']) is not dict or job['action'] not in ACTIONS or type(job['base_revision']) is not int or not 0 <= job['base_revision'] <= 999: raise ValueError('invalid job')
     old=None; cp=job['checkpoint']
     if cp is not None:
@@ -19,11 +20,21 @@ def apply(job):
         state=Session()
     token=api.current.set(state)
     try:
-        before=api.show_life_card(); fn=validate_call(getattr(api,job['action']),config={'strict':True}); card=fn(**job['args'])
+        before=api.show_life_card(); fn=validate_call(getattr(api,job['action']),config={'strict':True})
+        try:
+            card=fn(**job['args'])
+        except DecisionRefused:
+            # Only an explicit domain rejection while staging this detached
+            # request can release the reservation. No database write occurred.
+            if report_refusal:
+                return {"refused":True}
+            raise
         if card['revision']!=job['base_revision']+1: raise ValueError('revision mismatch')
         if job['action'] in {'play_one_year','play_planned_year'} and card['year']!=before['year']+1: raise ValueError('year mismatch')
         if job['action'] in {'relationship_interact','ambient_transition'} and card['year']!=before['year']: raise ValueError('non-year action advanced time')
         current=api.current.get(); a,p=current.payloads()
+        if current.revision != card["revision"] or current.world.current_year != card["year"]:
+            raise ValueError("Serialized session and card disagree")
         # Ordinary active-world decisions must not rewrite paused bytes (including
         # older fields normalized by Pydantic on read). Only switching changes archive.
         if old is not None and job['action'] not in {'new_life','resume_life'}:p=old['paused']
@@ -93,6 +104,11 @@ def validate_portable(checkpoint, revision):
         if life.world.seed in seeds:
             raise ValueError('duplicate world seed')
         seeds.add(life.world.seed)
+    from decisions import validate_lives
+    validate_lives(state)
+    from aetherweave import authority
+    for life in [state, *state.paused.values()]:
+        authority.local(life.world.current_year, annual=False)
     token=api.current.set(state)
     try:
         return api.show_life_card()

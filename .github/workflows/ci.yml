@@ -111,3 +111,19 @@ jobs:
       - run: node test-pilot-limits.mjs
       - run: node test-onboarding.mjs
       - run: node test-guided-restart.mjs
+      - run: node test-recovery.mjs
+
+  spark-m0:
+    name: Linux M0 full proof and integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.12'
+      - run: uv sync --locked --extra sites
+      - name: Verify pinned native kernel on a runner with normal local IPC
+        run: uv run --no-sync bash kernel/ci_linux.sh

@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import sqlite3
 
-from pydantic import BaseModel, ConfigDict, Field, model_serializer
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_serializer
 
 from aetherweave.models import Event, WorldState
 from aetherweave.simulation.ambient_life import AmbientState
@@ -53,6 +53,14 @@ class Session(Life):
     # Separate row keeps the original active save readable by older clients.
     paused: dict[int, Life] = Field(default_factory=dict, max_length=MAX_PAUSED, exclude=True)
 
+    _permit: tuple[tuple[str, str], tuple[str, str]] | None = PrivateAttr(default=None)
+
+    def consume(self, before: tuple[str, str]) -> None:
+        after = self.payloads()
+        if before != after and self._permit != (before, after):
+            raise ValueError("Unapproved session mutation")
+        self._permit = None
+
     def payloads(self) -> tuple[str, str]:
         payload = self.model_dump_json()
         archive = Paused(lives=self.paused).model_dump_json()
@@ -60,7 +68,9 @@ class Session(Life):
             raise ValueError("This private save has reached its size limit.")
         return payload, archive
 
-    def switch(self, target: Life, slot: int | None = None) -> None:
+    def switch(self, target: Life, slot: int | None = None, *, next_revision: int) -> None:
+        if next_revision != self.revision + 1:
+            raise ValueError("Invalid successor revision")
         if self.world is None or target.world is None or not 1 <= self.revision < 1000:
             raise ValueError("Cannot switch this life.")
         if slot is None and len(self.paused) >= MAX_PAUSED:
@@ -77,7 +87,7 @@ class Session(Life):
         self.legacy, self.favor = target.legacy, target.favor
         self.ambient = (target.ambient.model_copy(update={"enabled": False})
                         if target.ambient is not None else None)
-        self.revision += 1
+        self.revision = next_revision
 
 
 class SessionStore:
@@ -118,6 +128,7 @@ class SessionStore:
             before, before_archive = state.payloads() if write else (None, None)
             yield state
             if write:
+                state.consume((before, before_archive))
                 payload, archive = state.payloads()
                 # Preserve exact stored bytes when a read/initialization or
                 # an unrelated write leaves that model unchanged, even for

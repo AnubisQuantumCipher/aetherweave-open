@@ -1,0 +1,334 @@
+"""One set of game mutations for memory, SQLite, signed runner and Pyodide."""
+from typing import Any, Annotated
+from pydantic import Field
+from aetherweave import authority
+from aetherweave.authority import require
+from continuity import Paused
+from aetherweave.models import ActionIntent, WorldState
+from aetherweave.simulation.actions import CUSTOM_SENTINEL, derive_options
+from aetherweave.simulation.engine import create_initial_world, default_director
+from aetherweave.simulation import living_relationships as relationships
+from aetherweave.simulation import year_plan as planning
+from aetherweave.simulation import ambient_life as ambient
+from continuity import MAX_PAUSED, Life, Session, advance_favor, offer_card, resolve_favor, schedule_favor
+from legacy import eligible_heirs, open_legacy, resolve_legacy
+Revision = Annotated[int, Field(strict=True, ge=1, le=1000)]
+Seed = Annotated[int, Field(strict=True, ge=0, le=999_999)]
+
+
+class DecisionRefused(ValueError):
+    """An explicit user-domain refusal before a decision can commit."""
+
+
+def _actions(world: WorldState) -> dict[str, ActionIntent]:
+    if world.protagonist().death_year is not None:
+        return {}
+    # Compute eligible future choices under the corrected rules without changing the saved world.
+    future = world.model_copy(deep=True) if world.schema_version == 1 else world
+    if future is not world:
+        future.schema_version = 2
+    return {opt.category: opt for opt in derive_options(
+        future, world.current_year - world.protagonist().birth_year
+    ) if opt.description != CUSTOM_SENTINEL}
+
+
+def _card(state: Session) -> dict[str, Any]:
+    world = state.world
+    if world is None:
+        return {"stage": "start"}
+    person = world.protagonist()
+    year = world.current_year
+    favor = state.favor
+    stage = ("ended" if person.death_year is not None else "legacy" if state.legacy is not None
+             else "favor" if favor is not None and favor.offered else "playing")
+    return {
+        "stage": stage, "revision": state.revision, "name": person.name, "year": year,
+        "age": (year if person.death_year is None else person.death_year) - person.birth_year,
+        "story": state.story,
+        "ruleset_version": world.schema_version,
+        "next_year_ruleset": 2,
+        "ruleset_notice": ("The next explicitly committed year uses corrected rules v2; prior records stay unchanged."
+                           if world.schema_version == 1 else "Corrected rules v2."),
+        "can_start_new": len(state.paused) < MAX_PAUSED and state.revision < 1000,
+        "paused": [{"slot": slot, "name": life.world.protagonist().name,
+                    "year": life.world.current_year} for slot, life in state.paused.items()
+                   if life.world is not None],
+        "legacy": state.legacy.card() if state.legacy is not None else None,
+        "favor": offer_card(world, favor) if stage == "favor" and favor is not None else None,
+        "choices": [{"id": key, "label": opt.description, "intensity": round(opt.intensity, 2)}
+                    for key, opt in _actions(world).items()] if stage == "playing" else [],
+        "heirs": [{"id": child.id, "name": child.name, "age": year-child.birth_year}
+                 for child in eligible_heirs(world)] if stage == "ended" else [],
+    }
+
+
+def _current(state: Session, revision: int) -> WorldState:
+    if state.world is None or revision != state.revision:
+        raise DecisionRefused("The card is out of date. Read the current life before playing.")
+    if state.revision >= 1000:
+        raise DecisionRefused("This playtest has reached its turn limit.")
+    return state.world
+
+
+
+def _start_life(state, next_revision, seed: Seed = 42) -> dict[str, Any]:
+    """Start one fictional life, or return the existing life without resetting it."""
+    if state.world is None:
+        state.world = create_initial_world(seed)
+        state.revision = next_revision
+        state.story = "A new life begins. What will you do with this year?"
+    return _card(state)
+
+
+def _new_life(state, next_revision, revision: Revision, seed: Seed | None = None) -> dict[str, Any]:
+    """Only on explicit request for a new life, pause this life and start another."""
+    world = _current(state, revision)
+    if len(state.paused) >= MAX_PAUSED:
+        raise DecisionRefused("All saves are occupied. Resume a saved life.")
+    used = {world.seed} | {life.world.seed for life in state.paused.values()
+                           if life.world is not None}
+    if seed is None:
+        for step in range(1, MAX_PAUSED + 3):
+            candidate = (world.seed + step) % 1_000_000
+            if candidate not in used:
+                seed = candidate
+                break
+        if seed is None:
+            raise DecisionRefused("No unused seed found.")
+    if seed in used:
+        raise DecisionRefused("That seed is already in use. Resume its life instead.")
+    state.switch(Life(world=create_initial_world(seed),
+                      story="A new life begins. What will you do with this year?"), next_revision=next_revision)
+    return _card(state)
+
+
+def _resume_life(state, next_revision, revision: Revision, slot: Revision) -> dict[str, Any]:
+    """On explicit request, swap the active life with a paused slot from the current card."""
+    _current(state, revision)
+    if slot not in state.paused:
+        raise DecisionRefused("Choose a paused life from the current card.")
+    state.switch(state.paused[slot], slot, next_revision=next_revision)
+    return _card(state)
+
+
+def _play_one_year(state, next_revision, revision: Revision, choice_id: str) -> dict[str, Any]:
+    """On explicit request, advance exactly one fictional year using a listed choice or 'drift'."""
+    world = _current(state, revision)
+    if world.protagonist().death_year is not None:
+        raise DecisionRefused("This life has ended. Choose an eligible heir if one exists.")
+    if state.legacy is not None or (state.favor is not None and state.favor.offered):
+        raise DecisionRefused("Resolve the pending family decision before advancing time.")
+    choices = _actions(world)
+    if choice_id != "drift" and choice_id not in choices:
+        raise DecisionRefused("That choice is not on the current card.")
+    staged = world.model_copy(deep=True)
+    staged.schema_version = 2
+    result = default_director(staged).run_year(choices.get(choice_id))
+    state.favor = advance_favor(staged, state.favor)
+    state.world, state.revision, state.story = staged, next_revision, result.narrative
+    if state.favor is not None and state.favor.offered:
+        state.story += " A sibling remembers your help and has made an offer."
+    return _card(state)
+
+
+def _continue_as_heir(state, next_revision, revision: Revision, heir_id: str) -> dict[str, Any]:
+    """After death, continue as a living child and open the inheritance scene."""
+    staged = _current(state, revision).model_copy(deep=True)
+    state.legacy = open_legacy(staged, heir_id)
+    state.world, state.revision, state.favor = staged, next_revision, None
+    state.story = f"You now play as {staged.protagonist().name}. The world continues."
+    return _card(state)
+
+
+def _choose_legacy(state, next_revision, revision: Revision, choice_id: str) -> dict[str, Any]:
+    """Resolve the fictional inheritance once, without advancing time."""
+    staged = _current(state, revision).model_copy(deep=True)
+    if state.legacy is None:
+        raise DecisionRefused("There is no pending legacy decision.")
+    state.story = resolve_legacy(staged, state.legacy, choice_id)
+    state.favor = schedule_favor(staged, state.legacy) if choice_id == "share" else None
+    state.world, state.revision, state.legacy = staged, next_revision, None
+    return _card(state)
+
+
+def _answer_family_offer(state, next_revision, revision: Revision, choice_id: str) -> dict[str, Any]:
+    """Accept or decline the fictional sibling offer only on the player's explicit choice."""
+    staged = _current(state, revision).model_copy(deep=True)
+    if state.favor is None:
+        raise DecisionRefused("There is no pending offer.")
+    state.story = resolve_favor(staged, state.favor, choice_id)
+    state.world, state.revision, state.favor = staged, next_revision, None
+    return _card(state)
+
+
+def _relationship_interact(state, next_revision, revision: Revision, target_id: str, action: str,
+                            evidence: int | None = None) -> dict[str, Any]:
+    """Only on explicit player choice, commit one offered relationship action. No year advances."""
+    world = _current(state, revision)
+    if state.legacy is not None or (state.favor is not None and state.favor.offered):
+        raise DecisionRefused("Resolve the pending family decision first.")
+    staged = world.model_copy(deep=True)
+    event = relationships.interact(staged, target_id, action, evidence)
+    state.world, state.revision, state.story = staged, next_revision, event.description
+    return _card(state)
+
+
+def _play_planned_year(state, next_revision, revision: Revision, plan_id: Annotated[str, Field(max_length=80)]) -> dict[str, Any]:
+    """On explicit player choice, execute one offered year plan, advancing exactly one fictional year.
+    Require the exact plan ID and revision returned by year_plan; no free-text mutation.
+    """
+    world = _current(state, revision)
+    if state.legacy is not None or (state.favor is not None and state.favor.offered):
+        raise DecisionRefused("Resolve the pending family decision before advancing time.")
+    staged = world.model_copy(deep=True)
+    staged.schema_version = 2
+    result, receipt = planning.run(staged, plan_id)
+    state.favor = advance_favor(staged, state.favor)
+    state.world, state.revision, state.story = staged, next_revision, result.narrative
+    if state.favor is not None and state.favor.offered:
+        state.story += " A sibling remembers your help and has made an offer."
+    return {**_card(state), "plan_receipt": receipt}
+
+
+def _ambient_transition(state, next_revision, revision: Revision, mode: ambient.Mode, authoritative_now: int) -> dict[str, Any]:
+    """Internal host-clock operation; never pass a client-supplied clock."""
+    world = _current(state, revision)
+    if state.legacy is not None or (state.favor is not None and state.favor.offered):
+        raise DecisionRefused("Resolve the pending family decision first")
+    before = world.model_dump_json()
+    state.ambient = ambient.transition(world, state.ambient, mode, authoritative_now)
+    if world.model_dump_json() != before:
+        raise ValueError("Ambient state changed the annual world")
+    state.revision = next_revision
+    return {**_card(state), "ambient": ambient.recap(world, state.ambient)}
+
+
+_WRITERS = {
+    "ambient_transition": _ambient_transition,
+    "answer_family_offer": _answer_family_offer,
+    "choose_legacy": _choose_legacy,
+    "continue_as_heir": _continue_as_heir,
+    "new_life": _new_life,
+    "play_one_year": _play_one_year,
+    "play_planned_year": _play_planned_year,
+    "relationship_interact": _relationship_interact,
+    "resume_life": _resume_life,
+    "start_life": _start_life,
+}
+
+
+def _validate(old, new, action, args, expected):
+    w = new.world
+    require(w is not None and (w.current_year, new.revision) == expected,
+            "Candidate does not match authorized year and revision")
+    person = w.protagonist()
+    cutoff = person.death_year if person.death_year is not None else w.current_year
+    require(0 <= cutoff - person.birth_year <= 200, "Invalid session age")
+    validate_lives(new)
+    if action == "start_life":
+        require(not new.paused and w.seed == args["seed"], "Unexpected initial world")
+    elif action in authority.SWITCH:
+        # Independently reconstruct the archive, including the disabled clocks.
+        previous = Life.model_validate(old.model_dump())
+        if previous.ambient is not None:
+            previous.ambient = previous.ambient.model_copy(update={"enabled": False})
+        archive = dict(old.paused)
+        archive[old.revision] = previous
+        if action == "resume_life":
+            target = archive.pop(args["slot"])
+            if target.ambient is not None:
+                target = target.model_copy(update={"ambient": target.ambient.model_copy(update={"enabled": False})})
+            require(new.model_dump(exclude={"revision"}) == target.model_dump(exclude={"revision"}),
+                    "Resumed life changed")
+        else:
+            require((args["seed"] is None or w.seed == args["seed"]) and new.ambient is None
+                    and new.legacy is None and new.favor is None, "Unexpected new world")
+        require(new.paused == archive, "Unexpected archive change")
+    else:
+        authority.world(old.world, w, action, heir=args.get("heir_id"))
+        require(new.paused == old.paused, "Ordinary turn changed paused lives")
+        if action == "ambient_transition":
+            require(new.model_dump(exclude={"revision", "ambient"}) ==
+                    old.model_dump(exclude={"revision", "ambient"}), "Ambient changed the game")
+        else:
+            require(new.ambient == old.ambient, "Unexpected ambient mutation")
+        if action == "continue_as_heir":
+            require(new.legacy is not None and new.legacy.heir_id == w.protagonist_id
+                    and new.favor is None, "Invalid legacy opening")
+        if action == "choose_legacy":
+            require(new.legacy is None and (new.favor is not None) == (args["choice_id"] == "share"),
+                    "Invalid legacy closure")
+        if action == "answer_family_offer":
+            require(new.favor is None, "Offer not consumed")
+        if action == "relationship_interact":
+            require(new.legacy == old.legacy and new.favor == old.favor,
+                    "Unexpected family state change")
+        if action in authority.YEAR_ACTIONS:
+            require(w.schema_version == 2, "Annual rules not selected")
+    # Validate the actual serialized active model and archive, including in-place edits.
+    active, paused = new.payloads()
+    Session.model_validate_json(active)
+    Paused.model_validate_json(paused)
+
+
+def validate_lives(state):
+    """Shared admission checks for active and paused worlds, including restores."""
+    require(state.world is not None and 1 <= state.revision <= 1000, "Invalid active state")
+    require(len(state.paused) <= MAX_PAUSED and all(
+        1 <= key == life.revision < state.revision for key, life in state.paused.items()),
+        "Invalid saved slot")
+    seeds = set()
+    for life in [state, *state.paused.values()]:
+        w = life.world
+        require(w is not None and w.seed not in seeds and w.protagonist_id in w.characters,
+                "Invalid active or paused identity")
+        seeds.add(w.seed)
+        actor = w.protagonist()
+        require(actor.id == w.protagonist_id and actor.is_protagonist and
+                all(k == p.id and p.is_protagonist == (k == actor.id) for k, p in w.characters.items()),
+                "Ambiguous protagonist")
+        require(life.ambient is None or life.ambient.seed == w.seed, "Invalid ambient owner")
+        if life.legacy is not None:
+            scene = life.legacy
+            parent = w.characters.get(scene.parent_id)
+            require(life.favor is None and actor.death_year is None and scene.heir_id == actor.id
+                    and parent is not None and parent.death_year == scene.death_year
+                    and 0 <= scene.share_cents <= min(100_000, scene.inherited_cents // 10),
+                    "Invalid legacy state")
+            from aetherweave.models import FamilyTree
+            children = FamilyTree.from_graph(w.graph, character_ids=w.characters).children_of(parent.id)
+            require(actor.id in children and actor.birth_year <= w.current_year and
+                    (not scene.share_cents or (scene.sibling_id in children and scene.sibling_id != actor.id)),
+                    "Invalid inheritance participants")
+        if life.favor is not None:
+            f = life.favor
+            require(f.heir_id == actor.id and f.sibling_id != actor.id and f.sibling_id in w.characters
+                    and f.cause < len(w.event_log) and w.event_log[f.cause].origin == "rule:legacy_playtest"
+                    and w.event_log[f.cause].involved[:2] == [actor.id, f.sibling_id],
+                    "Invalid family offer provenance")
+
+
+def execute(state, action, args):
+    """Only called on a detached copy or inside an uncommitted SQLite transaction."""
+    require(action in _WRITERS, "Unknown decision")
+    if action == "start_life" and state.world is not None:
+        return _card(state)
+    if action != "start_life":
+        _current(state, args["revision"])
+        validate_lives(state)
+        stage = _card(state)["stage"]
+        if action not in authority.SWITCH:
+            wanted = {"continue_as_heir": "ended", "choose_legacy": "legacy",
+                      "answer_family_offer": "favor"}.get(action, "playing")
+            require(stage == wanted, "Resolve the pending family decision or read the current stage first.")
+    old = state.model_copy(deep=True)
+    target = 0
+    if action == "resume_life":
+        require(args["slot"] in old.paused, "Choose a paused life from the current card.")
+        target = old.paused[args["slot"]].world.current_year
+    expected = authority.session(action, old.world.current_year if old.world else 0, old.revision, target)
+    card = _WRITERS[action](state, expected[1], **args)
+    _validate(old, state, action, args, expected)
+    require(all(card.get(k) == v for k, v in _card(state).items()), "Card and final state disagree")
+    state._permit = (old.payloads(), state.payloads())
+    return card

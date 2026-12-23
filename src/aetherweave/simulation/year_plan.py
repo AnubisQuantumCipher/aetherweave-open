@@ -170,7 +170,7 @@ def run(world: WorldState, plan_id: str) -> tuple[YearResult, dict[str, Any]]:
     staged = world.model_copy(deep=True)
     result, receipt = _run_staged(staged, plan_id)
     WorldState.model_validate_json(staged.model_dump_json())
-    commit_staged_world(world, staged)
+    commit_staged_world(world, staged, action="play_planned_year")
     return result, receipt
 
 
