@@ -44,6 +44,21 @@ jobs:
           HOME="$work/home" XDG_DATA_HOME="$work/home/data" \
             "$work/venv/bin/python" -I "$source/tests/packaging/check_installed_wheel.py" "$wheel" "$source"
 
+      - name: Fresh unlocked wheel MCP handshake
+        shell: bash
+        run: |
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          source="$PWD"
+          wheel=$(find "$RUNNER_TEMP/qualified-wheel" -name '*.whl' -type f)
+          test -n "$wheel"
+          uv venv "$work/venv"
+          uv pip install --python "$work/venv/bin/python" "$wheel[mcp]"
+          mkdir -p "$work/run" "$work/home"
+          cd "$work/run"
+          HOME="$work/home" XDG_DATA_HOME="$work/home/data" \
+            "$work/venv/bin/python" -I "$source/tests/packaging/check_unlocked_mcp.py" "$source"
+
       - name: Full test suite
         run: uv run pytest -q
 

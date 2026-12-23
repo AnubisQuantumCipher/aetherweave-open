@@ -7,8 +7,80 @@ earlier outcome. The authoritative plan validator still decides writes.
 from __future__ import annotations
 
 from aetherweave.models import WorldState
+from aetherweave.simulation import living_relationships as relationships
 
 MAX_GUIDED = 3
+
+
+def _moment(world: WorldState, choices: list[dict], memory: dict | None) -> dict:
+    """One bounded, evidence-linked reason to return. No new event or decision."""
+    actor = world.protagonist_id
+    year = world.current_year
+    if world.protagonist().death_year is not None:
+        return {"headline": "This life ended. Review its recorded history.", "evidence": None, "contact": None}
+    if len(world.event_log) > relationships.MAX_EVENTS:
+        return {"headline": "The historical evidence limit has been reached.", "evidence": None, "contact": None}
+
+    # A pending commitment is the strongest near-term hook; read the exact
+    # promise and keep/break options on its contact scene before acting.
+    pending = []
+    for idx, event in relationships._pending(world).items():
+        if len(event.involved) != 2 or event.involved[0] != actor:
+            continue
+        target = event.involved[1]
+        if not relationships._known(world, target) or not relationships._live(world, target):
+            continue
+        due = int(event.impacts["due_year"])
+        if due < year:
+            continue
+        pending.append((due, idx, target, event))
+    if pending:
+        due, idx, target, event = min(pending, key=lambda p: (p[0], p[1]))
+        name = world.characters[target].name
+        when = "this year" if due == year else f"in {due}"
+        return {"headline": f"Your recorded promise to {name} is due {when}. Review it before choosing your next year.",
+                "evidence": {"event_index": idx, "year": event.year, "title": event.title},
+                "contact": {"target_id": target, "name": name}, "kind": "promise"}
+
+    # Latest annual NPC initiative or major causal event, not an old repeated
+    # reflection. Read only a bounded recent window and current/previous year.
+    for idx in range(len(world.event_log)-1, max(-1, len(world.event_log)-129), -1):
+        event = world.event_log[idx]
+        if event.year not in (year, year-1):
+            continue
+        tags = set(event.tags)
+        is_initiative = event.origin == "rule:npc_agency" and "initiative" in tags
+        if not is_initiative and not tags.intersection({"death", "loss", "marriage", "birth", "betrayal", "inheritance", "kept", "broken", "missed"}):
+            continue
+        # Include only known contacts, or the protagonist's own recorded event.
+        parties = set(event.involved) | ({event.actor_id} if event.actor_id else set())
+        targets = sorted(t for t in parties if relationships._known(world, t))
+        if actor not in parties and not targets:
+            continue
+        target = targets[0] if targets else None
+        headline = event.description[:320]
+        if is_initiative:
+            track = next((g for g in (world.npc_agency.tracks if world.npc_agency else [])
+                          if any(r.event_index == idx for r in g.initiatives)), None)
+            if track is None:
+                continue
+            name = world.characters[track.actor_id].name
+            initiative = next(r for r in track.initiatives if r.event_index == idx)
+            kind = track.skill_id if track.kind == "skill" else track.kind
+            headline = f"{name}: {kind} goal, recorded outcome {initiative.status.replace('_', ' ')}. {event.description[:220]}"
+        return {"headline": headline, "evidence": {"event_index": idx, "year": event.year, "title": event.title},
+                "contact": {"target_id": target, "name": world.characters[target].name} if target else None,
+                "kind": "initiative" if is_initiative else "recorded_event"}
+    if memory:
+        return {"headline": f"You have a recorded moment with {memory['name']} from {memory['year']}. Recall it, or choose a new direction.",
+                "evidence": {k: memory[k] for k in ("event_index", "year", "title")},
+                "contact": {"target_id": memory["target_id"], "name": memory["name"]}, "kind": "memory"}
+    bond = next((c for c in choices if c.get("target_id") is not None and c["id"].startswith("bond:")), None)
+    if bond is not None:
+        name = world.characters[bond["target_id"]].name
+        return {"headline": f"Start with one person. Talk to {name}, see what is actually available, and make your first choice when ready.",
+                "evidence": None, "contact": {"target_id": bond["target_id"], "name": name}, "kind": "opening"}
+    return {"headline": "Choose a direction for the next year, or explore the saved life.", "evidence": None, "contact": None, "kind": "opening"}
 
 
 def guide(world: WorldState, choices: list[dict], path: dict) -> dict:
@@ -90,6 +162,6 @@ def guide(world: WorldState, choices: list[dict], path: dict) -> dict:
             break
     return {"phase": phase, "title": title, "note": note,
             "recommended_choice_ids": recommended,
-            "memory_lead": memory, "saved_year": world.current_year,
+            "memory_lead": memory, "moment": _moment(world, choices, memory), "saved_year": world.current_year,
             "recent_evidence": recent[0] if recent else None,
             "read_only": True, "all_choices_available": bool(choices)}

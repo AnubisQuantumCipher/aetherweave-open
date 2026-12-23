@@ -117,7 +117,7 @@ def read_life_history(
     year: Annotated[int | None, Field(ge=0, le=9999)] = None,
     person: Annotated[str | None, Field(max_length=80)] = None,
 ) -> dict[str, Any]:
-    """Read up to six logged fictional events without taking a turn.
+    """Read up to six logged fictional events from a specified year, or the latest 256 records without a year. Never takes a turn.
     Use this when asked what a character did or why an event happened.
     The game records years, not days. When no matching event is recorded, say so.
     """
@@ -126,7 +126,9 @@ def read_life_history(
         if world is None:
             return {"stage": "start", "time_resolution": "year", "events": []}
         person_key = person.strip().casefold() if person else ""
-        base = max(0, len(world.event_log) - 256)
+        if len(world.event_log) > relationships.MAX_EVENTS:
+            raise ValueError("History query capacity exceeded; export a compatible checkpoint.")
+        base = max(0, len(world.event_log) - 256) if year is None else 0
         found = []
         for index in range(len(world.event_log) - 1, base - 1, -1):
             event = world.event_log[index]

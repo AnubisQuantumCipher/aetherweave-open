@@ -138,7 +138,9 @@ function draw() {
       const j=panel.journey;
       byId('title').textContent='Relationship journey';
       byId('story').textContent=[j?panel.participant_name+' · '+panel.stage:'No explicit relationship journey yet.',...(j?.steps??[]).map(s=>s.year+' · '+journeyLabel(s.action)+' · '+s.response+' · evidence #'+s.event_index),panel.note??''].join(goalNL);
-      for(const step of panel.choices??[]){if(step==='invite_date')button('Choose a known contact','relationship_contacts',{});else if(j&&['commit_relationship','withdraw'].includes(step))button('Preview: '+journeyLabel(step),'preview_relationship_journey',{target_id:j.participant_id,step});}
+      for(const step of panel.choices??[]){if(step==='invite_date'){if(Array.isArray(panel.invitation_contacts)){for(const c of panel.invitation_contacts.filter(c=>c.eligible===true))button('Preview inviting '+c.name,'preview_relationship_journey',{target_id:c.id,step});}else button('Choose a known contact','relationship_contacts',{});}else if(j&&['commit_relationship','withdraw'].includes(step))button('Preview: '+journeyLabel(step),'preview_relationship_journey',{target_id:j.participant_id,step});}
+      for(const c of (panel.invitation_contacts??[]).filter(c=>c.eligible===false))byId('story').textContent+=goalNL+c.name+': '+c.reason;
+      for(const c of panel.recorded_commitments??[])button('Inspect '+c.name+' · '+c.basis,'relationship_scene',{target_id:c.target_id});
     }else if(panel.offer_digest&&panel.terms){
       byId('title').textContent='Shared home goal · preview';byId('story').textContent=goalPreviewText(panel);
       if(['accept','counter','decline'].includes(panel.response))button(panel.response==='decline'?'Record proposal and NPC decline':panel.response==='counter'?'Record proposal and NPC counteroffer':'Confirm this exact proposal','shared_ambition_propose',{revision:panel.revision,...goalArgs(panel.terms),offer_digest:panel.offer_digest});
@@ -156,14 +158,15 @@ function draw() {
       const signed=(n,scale=1)=>Number.isFinite(n)?(n>=0?"+":"")+(n*scale).toFixed(1):"not measured";
       let evidence=latest?("\n\nLast recorded year "+latest.year+": "+latest.title+". Observed education "+signed(latest.observed?.education_years)+" yr; career "+signed(latest.observed?.career_capital)+"; stress "+signed(latest.observed?.stress,100)+" points; savings $"+signed(latest.observed?.cash)+". Evidence #"+latest.event_index+"."):"\n\nNo measured year for this life yet.";
       if(ancestor)evidence+="\nAncestor "+ancestor.name+", "+ancestor.year+": "+ancestor.title+" (evidence #"+ancestor.event_index+").";
-      byId("story").textContent=(guide?.note??panel.warning??"Choose one offered yearly plan.")+(history?evidence+" Observed changes are not guaranteed causal effects.":"")+(panel.ruleset_version===1?"\n\n"+panel.ruleset_notice:"");
+      byId("story").textContent=(guide?.moment?.headline?guide.moment.headline+"\n\n":"")+(guide?.note??panel.warning??"Choose one offered yearly plan.")+(history?evidence+" Observed changes are not guaranteed causal effects.":"")+(panel.ruleset_version===1?"\n\n"+panel.ruleset_notice:"");
       const choices=panel.choices??[], ids=new Set(guide?.recommended_choice_ids??[]);
       const filtered=choices.filter(c=>ids.has(c.id));
       const shown=guide&&!expandedPlans&&filtered.length?filtered:choices;
       byId("legacy").textContent=shown.map(c=>c.label+": "+c.reason+" "+c.tradeoff).join("\n\n");
       for(const c of shown)button(c.label+" · advance one year","play_planned_year",{revision:panel.revision,plan_id:c.id});
       if(guide&&!expandedPlans&&shown.length<choices.length)localButton("See all "+choices.length+" plans",()=>{expandedPlans=true;draw();});
-      if(guide?.memory_lead){const m=guide.memory_lead;button("Recall "+m.name+" · evidence #"+m.event_index,"relationship_scene",{target_id:m.target_id});}
+      if(guide?.memory_lead){const m=guide.memory_lead;button("Recall "+m.name+" · evidence #"+m.event_index,"inspect_contact",{target_id:m.target_id,memory_year:m.year});}
+      if(guide?.moment?.contact){const c=guide.moment.contact;button("Talk to "+c.name,"relationship_scene",{target_id:c.target_id});}
     }else if(Array.isArray(panel.contacts)){
       byId("title").textContent="Your relationships";
       byId("story").textContent="Speak to a character, or select them here to see their recorded memories.";
@@ -179,8 +182,10 @@ function draw() {
       byId("when").textContent="Fictional relationship · "+panel.year;
       byId("story").textContent=panel.reply+"\n\n"+(panel.memories??[]).map(m=>m.year+": "+m.description+" ["+m.scope+"]").join("\n");
       byId("legacy").textContent="Trust "+panel.trust+" · Affection "+panel.affection+" · "+(panel.reflection?.summary??"");
+      if(panel.trust_note){byId("legacy").textContent+="\n"+panel.trust_note;for(const t of panel.trust_history??[])byId("legacy").textContent+="\n"+t.year+": "+(t.delta_trust>0?"+":"")+t.delta_trust+" trust ("+t.delta_kind.replaceAll("_"," ")+") "+(t.event_index==null?"":"evidence #"+t.event_index);if(panel.next_step)byId("legacy").textContent+="\nAvailable next step: "+panel.next_step.label;}
       for(const c of panel.choices??[])button(c.label,"relationship_interact",{revision:panel.revision,target_id:panel.contact_id,action:c.id,evidence:c.evidence});
       if(panel.alive===true&&typeof panel.contact_id==='string'){const scene=panel,gen=drawGeneration;localButton('Check eligibility and preview shared goal',()=>{if(gen!==drawGeneration)return;panel={goalForm:scene,epoch:scene.epoch};draw();});button('Preview inviting '+panel.name+' on a date','preview_relationship_journey',{target_id:panel.contact_id,step:'invite_date'});}
+      button("Inspect recorded trust","inspect_contact",{target_id:panel.contact_id});
       button("Other relationships","relationship_contacts",{});
     }
     button("Back to life","show_life_card",{});

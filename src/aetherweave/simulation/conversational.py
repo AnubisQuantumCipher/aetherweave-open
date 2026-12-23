@@ -6,6 +6,7 @@ plan nor a contact's old memory is evidence of a future response.
 from __future__ import annotations
 
 from typing import Any
+import math
 
 from aetherweave.models import WorldState
 from aetherweave.models.family import FamilyTree
@@ -92,8 +93,11 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
     if selected:
         summary = f"{selected['label']}. {selected['reason']} {selected['tradeoff']}"
     elif spoken:
-        summary = " ".join(f"{i}. {c['label']}. {c['tradeoff']}"
-                           for i, c in enumerate(spoken, start=1))
+        # Short check-in first; each full rationale/tradeoff remains in the
+        # exact offered choice and can be explained on request.
+        summary = guide["moment"]["headline"] + " " + " ".join(
+            f"{i}. {c['label']}." for i, c in enumerate(spoken, start=1))
+        summary += " Ask for the tradeoffs or choose one explicitly."
     else:
         summary = "There is no available annual plan. Review the current life card first."
     if goal is not None and goal.status == "active" and goal.current_terms.protagonist_id == world.protagonist_id:
@@ -105,7 +109,7 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
             "ruleset_notice": p["ruleset_notice"],
             "read_only": True, "spoken_summary": summary, "status": p["status"],
             "choices": spoken, "total_choices": len(choices), "selected": selected,
-            "contact_context": context,
+            "contact_context": context, "moment": guide["moment"],
             "commit_instruction": "Do not commit from discussion alone. Only after the player "
                                   "explicitly chooses one plan, call play_planned_year with its "
                                   "exact ID and this revision. That advances exactly one fictional year.",
@@ -120,14 +124,12 @@ def _year_evidence(world: WorldState, target_id: str, year: int) -> list[dict[st
     evidence = []
     for index in range(len(world.event_log) - 1, -1, -1):
         event = world.event_log[index]
-        if event.year != year or target_id not in event.involved:
-            continue
-        direct = actor in event.involved
-        if not direct and not parents.intersection(event.involved):
+        scope = living_relationships.memory_scope(event, actor, target_id, parents)
+        if event.year != year or scope is None:
             continue
         evidence.append({"event_index": index, "year": year, "title": _clip(event.title, 160),
                          "description": event.description[:500], "cause_id": event.cause_id,
-                         "scope": "shared_event" if direct else "parent_generation_event"})
+                         "scope": scope})
         if len(evidence) == MAX_EXACT_MEMORIES:
             break
     return evidence
@@ -167,6 +169,50 @@ def contact_brief(world: WorldState, revision: int, target_id: str, topic: str =
         memory_note = f"Up to {MAX_EXACT_MEMORIES} recent shared or parent-generation records from {memory_year} are shown; exact year takes priority over topic."
     else:
         memory_note = f"No qualifying shared or parent-generation event is recorded for {memory_year}."
+    # Directional history can explain recorded changes, but not every cause
+    # of a current score. Only link a record to an actual matching event.
+    edge = world.graph.get(target_id, world.protagonist_id)
+    changes = []
+    if edge is not None:
+        for item in reversed(edge.history[-32:]):
+            delta = item.get("delta_trust")
+            y = item.get("year")
+            if type(delta) not in (int, float) or not math.isfinite(delta) or not delta or type(y) is not int or y > world.current_year:
+                continue
+            index = item.get("event_index")
+            linked = None
+            if type(index) is int and 0 <= index < len(world.event_log):
+                ev = world.event_log[index]
+                if ev.year == y and living_relationships.memory_scope(ev, world.protagonist_id, target_id, set()) == "shared_event":
+                    linked = index
+            # Older relationship entries did not store event indexes. Match
+            # exact origin, participants, year and description; ambiguity is
+            # left unlinked. An edge delta may be pre-clamp, so use the actual
+            # measured value when the source event records one.
+            if linked is None and item.get("kind") == living_relationships.ORIGIN:
+                matches = [i for i, ev in enumerate(world.event_log)
+                           if ev.origin == living_relationships.ORIGIN and ev.year == y
+                           and ev.involved == [world.protagonist_id, target_id]
+                           and ev.description == item.get("summary")]
+                if len(matches) == 1:
+                    linked = matches[0]
+            actual = world.event_log[linked].impacts.get("trust_delta") if linked is not None else None
+            measured = type(actual) in (int, float) and math.isfinite(actual)
+            changes.append({"year": y, "delta_trust": round(actual if measured else delta, 2),
+                            "delta_kind": "observed_event" if measured else "recorded_edge_input",
+                            "kind": _clip(str(item.get("kind", "")), 80),
+                            "summary": _clip(str(item.get("summary", "")), 240), "event_index": linked})
+            if len(changes) == MAX_EXACT_MEMORIES:
+                break
+    trust_note = ("These are recent recorded edge inputs or measured event changes, not a complete trust ledger."
+                  if changes else "There is no recent recorded trust change that explains this score; do not invent a cause.")
+    if edge is not None:
+        trust_note += f" Last recorded interaction: {edge.last_interact_year}. The simulation includes idle relationship decay, but no complete per-year ledger proves why the current score changed."
+    offered = [a for a in view["choices"] if a["id"] in {"keep_promise", "apologize", "appreciate", "make_promise"}]
+    priority = {"keep_promise": 0, "apologize": 1, "appreciate": 2, "make_promise": 3}
+    step = min(offered, key=lambda a: priority[a["id"]]) if offered else None
+    next_step = {"action": step["id"], "label": step["label"], "evidence": step["evidence"],
+                 "note": "Currently offered same-year action. No change until confirmed; future trust or consent is not guaranteed."} if step else None
     goal = world.shared_ambition
     goal_context = {}
     if goal is not None and target_id == goal.current_terms.participant_id and world.protagonist_id == goal.current_terms.protagonist_id:
@@ -178,8 +224,11 @@ def contact_brief(world: WorldState, revision: int, target_id: str, topic: str =
             "note":"Recorded terms and consent only; current private funds are not asserted as NPC knowledge."}}
     return {**view, **goal_context, "revision": revision, "read_only": True, "attitudes": attitudes,
             "memories": evidence, "requested_memory_year": memory_year,
-            "memory_note": memory_note,
-            "spoken_summary": f"{view['name']}. {score} {view['reflection']['summary']} {memory_note}",
+            "memory_note": memory_note, "trust_history": changes, "trust_note": trust_note,
+            "next_step": next_step,
+            "spoken_summary": f"{view['name']}. {score} {view['reflection']['summary']} {memory_note} "
+                              + (f"One available next step: {next_step['label']}. " if next_step else "")
+                              + trust_note,
             "certainty": "Memories show recorded participation, not private thoughts or unrecorded motives. "
                          "Beliefs are fictional recorded impressions, not verified historical facts. "
                          "Any reply is a simulated template, not new evidence.",

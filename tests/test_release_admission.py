@@ -220,6 +220,10 @@ def test_release_entrypoint(monkeypatch, tmp_path, failure):
     if failure is None:
         gate.release(fake, SHA, TAG, VERSION, tmp_path)
         assert fake.draft["draft"] is False
+        create = next(data for path, method, data in fake.writes if path == "releases" and method == "POST")
+        assert SHA in create["body"] and "Machine-verified release admission" in create["body"]
+        assert "passed all 5 required jobs" in create["body"]
+        assert "not proof of a Site deployment" in create["body"]
         assert fake.writes[-1][0:2] == ("releases/50", "PATCH")
     else:
         with pytest.raises(gate.Refusal):

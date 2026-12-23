@@ -194,9 +194,63 @@ def validate_committed_world(world: WorldState)->None:
     validate_world(world)
 
 
+def recorded_commitment_contacts(world: WorldState, pid: str) -> list[dict]:
+    """Conservative evidence from the same markers used by eligibility."""
+    found: dict[str, str] = {}
+    for (a, b), edge in world.graph.edges.items():
+        if pid not in (a, b):
+            continue
+        other = b if a == pid else a
+        if other == pid or other not in world.characters:
+            continue
+        kinds = [h.get("kind") for h in edge.history]
+        markers = [k for k in kinds if k in {"dating", "romance", "romantic_start", "dating_end", "romantic_end", "breakup", "divorce"}]
+        if "marriage" in kinds:
+            found[other] = "recorded marriage marker"
+        elif world.characters[other].death_year is None and markers and markers[-1] in {"dating", "romance", "romantic_start"}:
+            found.setdefault(other, "recorded romance marker")
+    return [{"target_id": i, "name": world.characters[i].name, "basis": found[i]}
+            for i in sorted(found)[:12]]
+
+
+def invitation_blocker(world: WorldState, target: str) -> str | None:
+    """Use the same eligibility rules in the read-only offer and preview."""
+    p = world.protagonist_id
+    if world.schema_version != 2 or getattr(world, "_historical_money_replay", False):
+        return "An explicit invitation requires current corrected rules."
+    if not _adult(world, p):
+        return "Your character must be a living adult."
+    if world.relationship_journey is not None:
+        return "One explicit journey per world."
+    if len(world.event_log)+2 >= MAX_EVENTS:
+        return "Journey evidence capacity exhausted."
+    if _legacy_commitment(world, p):
+        known = recorded_commitment_contacts(world, p)
+        detail = (" Recorded marker involving " + ", ".join(x["name"] for x in known) + ".") if known else " No named counterpart is established by the blocking marker."
+        return "Your character has an existing recorded relationship; this invitation cannot start a second partnership." + detail
+    if p == target or not _adult(world, target) or _kin(world, p, target):
+        return "Only distinct living non-kin adults may participate."
+    if world.graph.get(p, target) is None or world.graph.get(target, p) is None:
+        return "Known reciprocal contact required."
+    if _legacy_commitment(world, target):
+        return "This contact has an existing recorded relationship; a new invitation is unavailable."
+    return None
+
+
 def status(world: WorldState)->dict[str,Any]:
     validate_world(world);j=world.relationship_journey
-    if j is None:return {"stage":"unstarted","journey":None,"choices":["invite_date"] if world.schema_version==2 and _adult(world,world.protagonist_id) else [],"note":"A fictional invitation is not a guarantee of acceptance."}
+    if j is None:
+        from aetherweave.simulation.living_relationships import contacts
+        candidates = []
+        for contact in contacts(world):
+            blocker = invitation_blocker(world, contact["id"])
+            candidates.append({**contact, "eligible": blocker is None, "reason": blocker})
+        eligible = [c for c in candidates if c["eligible"]]
+        return {"stage":"unstarted","journey":None,"choices":["invite_date"] if eligible else [],
+                "invitation_contacts":candidates,
+                "recorded_commitments":recorded_commitment_contacts(world, world.protagonist_id),
+                "note":"Eligibility is not acceptance. Preview an eligible contact for their independent response."
+                       if eligible else "No invitation is currently offered. Inspect an existing relationship or spend time with a contact instead; no romance changes automatically from this read."}
     choices=[]
     if j.status in ACTIVE and world.protagonist_id==j.protagonist_id:
         choices=["withdraw"]
@@ -213,8 +267,9 @@ def preview(world: WorldState,target_id: str,action: str)->dict[str,Any]:
     if world.graph.get(p,n) is None or world.graph.get(n,p) is None:raise ValueError("Known reciprocal contact required")
     if len(world.event_log)+2>=MAX_EVENTS:raise ValueError("Journey evidence capacity exhausted")
     if action=="invite_date":
-        if j is not None:raise ValueError("One explicit journey per world")
-        if _legacy_commitment(world,p) or _legacy_commitment(world,n):raise ValueError("Existing recorded relationship prevents new invitation")
+        blocker = invitation_blocker(world, n)
+        if blocker is not None:
+            raise ValueError(blocker)
         after=-1
     else:
         if j is None or j.status not in ACTIVE or (p,n)!=(j.protagonist_id,j.participant_id):raise ValueError("No current journey for this contact")

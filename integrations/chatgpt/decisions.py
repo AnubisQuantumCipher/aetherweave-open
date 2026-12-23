@@ -314,6 +314,9 @@ def relationship_journey_status_for(state: Session) -> dict[str, Any]:
     result = {"revision":state.revision,"year":state.world.current_year,**journey.status(state.world)}
     if state.revision >= 1000 or _card(state)["stage"] != "playing":
         result["choices"] = []
+        for contact in result.get("invitation_contacts", []):
+            contact["eligible"] = False
+            contact["reason"] = "No new decision is available at this saved revision."
     return result
 
 

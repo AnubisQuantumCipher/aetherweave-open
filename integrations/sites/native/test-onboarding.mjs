@@ -77,7 +77,7 @@ next.push({result:{status:'completed'}},{result:played});pick.click();await sett
 console.log('PASS view a yearly plan without mutation; one explicitly confirmed offered plan uses exact revision');
 // Guided view is a bounded read-only subset, not another turn.
 const choices=Array.from({length:5},(_,i)=>({id:'p'+i,label:'Plan '+i,reason:'Recorded reason',tradeoff:'Known cost'}));
-const guide={title:'Pick up your life',note:'Choose when ready.',recommended_choice_ids:['p0','p2','p4','forged'],memory_lead:{target_id:'friend-1',name:'Friend',event_index:22}};
+const guide={title:'Pick up your life',note:'Choose when ready.',recommended_choice_ids:['p0','p2','p4','forged'],memory_lead:{target_id:'friend-1',name:'Friend',year:2000,event_index:22}};
 assert.equal($('quick-guide').hidden,false);
 next.push({result:{revision:1,choices,guide}});
 $('guided-open').click();await settle();assert.equal(requests.at(-1).body.name,'year_plan');
@@ -88,7 +88,7 @@ flatten($('choices')).find(x=>x.textContent==='See all 5 plans').click();
 assert.equal(requests.length,readCount);assert.ok(labels().includes('Plan 1'));
 next.push({result:{contact_id:'friend-1',name:'Friend',revision:1,memories:[],choices:[]}});
 flatten($('choices')).find(x=>x.tagName==='button'&&x.textContent.includes('Friend')).click();await settle();
-assert.equal(requests.at(-1).body.name,'relationship_scene');assert.equal(requests.at(-1).body.args.target_id,'friend-1');
+assert.equal(requests.at(-1).body.name,'inspect_contact');assert.equal(requests.at(-1).body.args.target_id,'friend-1');assert.equal(requests.at(-1).body.args.memory_year,2000);
 const journalPage={format:'aetherweave-life-journal-v1',revision:1,note:'Fictional recorded history',events:[{event_index:3,year:2020,title:'Recorded event',description:'Evidence',cause:{event_index:2,title:'Earlier event'}}],has_more:true,next_cursor:'journal:1:3:test'};
 next.push({result:journalPage});$('journal').click();await settle();assert.equal(requests.at(-1).body.name,'life_journal');assert.match($('story').textContent,/Earlier evidence #2/);
 flatten($('choices')).find(x=>x.textContent==='Download this journal page').click();assert.equal(downloads.at(-1).name,'aetherweave-journal-r1-from-3.json');

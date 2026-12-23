@@ -87,18 +87,30 @@ def _tokens(text: str) -> set[str]:
     return set(re.findall(r"[\w'-]{2,32}", text.lower())[:32])
 
 
+def memory_scope(event: Event, actor: str, target: str, parents: set[str]) -> str | None:
+    """Recorded actor and participants establish involvement, not private knowledge."""
+    parties = set(event.involved)
+    if event.actor_id is not None:
+        parties.add(event.actor_id)
+    if target not in parties:
+        return None
+    if actor in parties:
+        return "shared_event"
+    if parents.intersection(parties):
+        return "parent_generation_event"
+    return None
+
+
 def _memories(world: WorldState, target: str, topic: str) -> list[dict[str, Any]]:
     actor = world.protagonist_id
     wanted = _tokens(topic)
     parent_ids = FamilyTree.from_graph(world.graph, character_ids=world.characters).parents.get(actor, set())
     ranked = []
     for i, event in enumerate(_ledger(world)):
-        if event.year > world.current_year or target not in event.involved:
+        scope = memory_scope(event, actor, target, parent_ids)
+        if event.year > world.current_year or scope is None:
             continue
-        direct = actor in event.involved
-        inherited = not direct and bool(parent_ids.intersection(event.involved))
-        if not direct and not inherited:
-            continue
+        direct = scope == "shared_event"
         # Only participation is supported; no private thoughts or invented witnessing.
         # Ancestor memories are explicitly labelled rather than credited to the heir.
         tags = set(event.tags)

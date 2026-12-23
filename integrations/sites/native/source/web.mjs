@@ -96,6 +96,8 @@ function renderContacts(data){
 }
 function renderScene(x,id){
  resetSection(x.name,x.reply+'\\n\\n'+(x.memories??[]).map(m=>m.year+': '+m.description+' ['+m.scope+']').join('\\n'));
+ if(x.trust_note){$('story').textContent+=goalNL+goalNL+x.trust_note;for(const t of x.trust_history??[])$('story').textContent+=goalNL+t.year+': '+(t.delta_trust>0?'+':'')+t.delta_trust+' trust ('+t.delta_kind.replaceAll('_',' ')+') '+(t.event_index==null?'':'evidence #'+t.event_index);if(x.next_step)$('story').textContent+=goalNL+'Available next step: '+x.next_step.label;}
+ button('Inspect recorded trust',()=>read('inspect_contact',{target_id:id},v=>renderScene(v,id)),true);
  const input=document.createElement('input');input.maxLength=200;input.placeholder='Ask about a memory';input.setAttribute('aria-label','Memory topic');input.disabled=busy;$('choices').append(input);
  button('Recall memory',()=>openScene(id,input.value),true);
  for(const c of x.choices??[])action(c.label,'relationship_interact',{revision:x.revision,target_id:id,action:c.id,evidence:c.evidence});
@@ -119,7 +121,9 @@ function renderJourneyStatus(x){
  if(x.pending){resetSection('A decision is pending','No new relationship decision is available. Refresh the saved life.');button('Refresh saved world',()=>run('show_life_card'),true);return;}
  goalFresh(x);const j=x.journey;
  resetSection('Relationship journey',[j?x.participant_name+' · '+x.stage:'No explicit relationship journey yet.',...(j?.steps??[]).map(s=>s.year+' · '+journeyLabel(s.action)+' · '+s.response+' · evidence #'+s.event_index),x.note??''].join(goalNL));
- for(const step of x.choices??[]){if(step==='invite_date')button('Choose a known contact',()=>read('relationship_contacts',{},renderContacts),true);else if(j&&['commit_relationship','withdraw'].includes(step))button('Preview: '+journeyLabel(step),()=>read('preview_relationship_journey',{target_id:j.participant_id,step},renderJourneyPreview),true);}
+ for(const step of x.choices??[]){if(step==='invite_date'){if(Array.isArray(x.invitation_contacts)){for(const c of x.invitation_contacts.filter(c=>c.eligible===true))button('Preview inviting '+c.name,()=>read('preview_relationship_journey',{target_id:c.id,step},renderJourneyPreview),true);}else button('Choose a known contact',()=>read('relationship_contacts',{},renderContacts),true);}else if(j&&['commit_relationship','withdraw'].includes(step))button('Preview: '+journeyLabel(step),()=>read('preview_relationship_journey',{target_id:j.participant_id,step},renderJourneyPreview),true);}
+ for(const c of (x.invitation_contacts??[]).filter(c=>c.eligible===false)){const p=document.createElement('p');p.textContent=c.name+': '+c.reason;$('choices').append(p);}
+ for(const c of x.recorded_commitments??[])button('Inspect '+c.name+' · '+c.basis,()=>openScene(c.target_id),true);
 }
 function renderGoalForm(scene){try{goalFresh(scene);resetSection('Build a future together with '+scene.name,'Fictional home readiness only. Preview checks adult eligibility and independent consent without changing your world.');const send=goalForm($('choices'),scene,args=>read('preview_shared_ambition',args,renderGoalPreview));button('Preview these terms (read only)',()=>{try{goalFresh(scene);send();}catch(e){$('status').textContent=e.message;}},true);}catch(e){$('status').textContent=e.message;}}
 function renderGoalPreview(x){if(x.pending){renderGoalStatus(x);return;}goalFresh(x);resetSection('Shared home goal · preview',goalPreviewText(x));if(['accept','counter','decline'].includes(x.response)&&typeof x.offer_digest==='string'&&x.terms)button(x.response==='decline'?'Record proposal and NPC decline':x.response==='counter'?'Record proposal and NPC counteroffer':'Confirm this exact proposal',()=>{try{goalFresh(x);if(confirm('Record the displayed fictional proposal and independent response? No year or money moves.'))run('shared_ambition_propose',{revision:x.revision,...goalArgs(x.terms),offer_digest:x.offer_digest});}catch(e){$('status').textContent=e.message;}},false);button('Shared goal status',()=>read('shared_ambition_status',{},renderGoalStatus),true);}
@@ -137,7 +141,7 @@ function pathSummary(path){
 function renderPlan(x,showAll=false){
  if(x.pending){resetSection('A decision is pending','Read or retry the existing decision; no new action has committed.');action('Retry pending decision','retry_pending',{job_id:x.pending.job_id});return;}
  const guide=x.guide;
- resetSection(guide?.title??'Plan the year',(guide?.note??x.warning??'Review the offered goals, then choose exactly one plan to advance one year.')+(x.life_path?'\\n\\n'+pathSummary(x.life_path):'')+(x.ruleset_version===1?'\\n\\n'+x.ruleset_notice:''));
+ resetSection(guide?.title??'Plan the year',(guide?.moment?.headline?guide.moment.headline+goalNL+goalNL:'')+(guide?.note??x.warning??'Review the offered goals, then choose exactly one plan to advance one year.')+(x.life_path?'\\n\\n'+pathSummary(x.life_path):'')+(x.ruleset_version===1?'\\n\\n'+x.ruleset_notice:''));
  const choices=x.choices??[];
  const allowed=new Set(guide?.recommended_choice_ids??[]);
  const shown=showAll||!guide?choices:choices.filter(c=>allowed.has(c.id));
@@ -152,8 +156,9 @@ function renderPlan(x,showAll=false){
  if(guide&&!showAll&&list.length<choices.length)button('See all '+choices.length+' plans',()=>renderPlan(x,true),true);
  if(guide?.memory_lead){
   const m=guide.memory_lead;
-  button('Recall '+m.name+' · recorded '+m.year+' (evidence #'+m.event_index+')',()=>openScene(m.target_id),true);
+  button('Recall '+m.name+' · recorded '+m.year+' (evidence #'+m.event_index+')',()=>read('inspect_contact',{target_id:m.target_id,memory_year:m.year},x=>renderScene(x,m.target_id)),true);
  }
+ if(guide?.moment?.contact){const c=guide.moment.contact;button('Talk to '+c.name,()=>openScene(c.target_id),true);}
  if(!choices.length&&!guide)$('story').textContent='No yearly plan is currently available.';
 }
 function openScene(id,topic=''){return read('relationship_scene',{target_id:id,topic},x=>renderScene(x,id));}

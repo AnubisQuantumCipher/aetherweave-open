@@ -32,7 +32,7 @@ DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
 CI_PATH = ".github/workflows/ci.yml"
 PY_STEPS = {
     "Sync dependencies", "Build and test standalone wheel outside checkout",
-    "Full test suite", "SSOT property invariants", "Headless sim smoke (deterministic)",
+    "Fresh unlocked wheel MCP handshake", "Full test suite", "SSOT property invariants", "Headless sim smoke (deterministic)",
     "Strategy harness smoke", "MCP server self-check",
 }
 REQUIRED = {
@@ -239,6 +239,22 @@ def verify_assets(api: GitHub, release_id: int, expected: dict) -> None:
                 "draft asset digest mismatch")
 
 
+def release_body(receipt: dict, notes: str) -> str:
+    """Render verified hosted CI evidence, not prewritten deployment claims."""
+    repo = receipt["repository"]
+    sha = receipt["commit"]
+    run = ident(receipt["ci"]["run_id"])
+    require(bool(REPO.fullmatch(repo)) and bool(SHA.fullmatch(sha)), "invalid release notes evidence")
+    names = sorted(REQUIRED)
+    lines = ["", "## Machine-verified release admission", "",
+             f"- Exact source commit: `{sha}`.",
+             f"- [Qualified master CI](https://github.com/{repo}/actions/runs/{run}) passed all {len(names)} required jobs:",
+             *(f"  - {name}" for name in names),
+             "- Source, tested wheel and qualification manifest were verified by the release workflow.",
+             "- A published release is not proof of a Site deployment, independent player sign-in, human retention or whole-system formal correctness. Those are separate checks."]
+    return notes.rstrip() + "\n" + "\n".join(lines) + "\n"
+
+
 def release(api: GitHub, sha: str, tag: str, version: str, directory: Path) -> None:
     receipt = qualify(api, sha, tag, version)
     wheel_receipt = receipt["qualified_wheel_archive"]
@@ -266,7 +282,7 @@ def release(api: GitHub, sha: str, tag: str, version: str, directory: Path) -> N
     require(qualify(api, sha, tag, version) == baseline, "qualification changed before creation")
     draft = api.write("releases", "POST", {
         "tag_name": tag, "target_commitish": sha, "name": f"AetherWeave {tag}",
-        "body": Path(".github/RELEASE_NOTES.md").read_text(encoding="utf-8"),
+        "body": release_body(receipt, Path(".github/RELEASE_NOTES.md").read_text(encoding="utf-8")),
         "draft": True, "prerelease": True,
     })
     release_id = ident(draft["id"])

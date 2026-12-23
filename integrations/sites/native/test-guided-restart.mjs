@@ -88,7 +88,7 @@ try {
   assert.equal(returned.guide.phase,'returning');
   assert.deepEqual(returned.guide.recent_evidence,made.card.plan_receipt.path_evidence);
   assert.equal(returned.guide.memory_lead.target_id,bond.slice(5));
-  const remembered=await web('relationship_scene',{target_id:returned.guide.memory_lead.target_id});
+  const remembered=await web('inspect_contact',{target_id:returned.guide.memory_lead.target_id,memory_year:returned.guide.memory_lead.year});
   assert.equal(remembered.revision,made.revision);
   const committed=await checkpoint(made.revision);
   console.log('Synthetic first-session API milliseconds:',Date.now()-start);

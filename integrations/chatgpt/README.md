@@ -64,4 +64,8 @@ Read `npc_agency_status` and explicitly confirm `npc_agency_enable` for one same
 
 ## v0.17 Enduring Generations
 
-The [published release](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.17.0) qualifies bounded compressed checkpoints and revision renewal in the shared native browser, not the older private stdio save transport. See [qualification and limits](../../reports/enduring_generations.md). The local stdio history query remains bounded to the most recent 256 events; use the offline campaign archive for explicit older evidence.
+The [published release](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.17.0) qualifies bounded compressed checkpoints and revision renewal in the shared native browser, not the older private stdio save transport. See [qualification and limits](../../reports/enduring_generations.md). In v0.17 the local stdio history query was bounded to the most recent 256 events; in v0.18 an explicit year searches the bounded full log. use the offline campaign archive for explicit older evidence.
+
+## v0.18.0 — A Life Worth Returning To
+
+Install the supported MCP 1.x transport using the declared extras or lockfile. The revised guide and voice response supply a short, grounded next moment: a named contact, actual recent initiative, or a recorded promise due before the next year. Read exact-year memories with the recorded actor and participant roles; use `inspect_contact` to distinguish source-linked trust changes from unrecorded causes. Read `relationship_journey_status` for actual eligible invitation contacts; eligibility never guarantees consent. Every mutation still requires an explicitly selected current offer. [Independent synthetic player evidence](https://github.com/AnubisQuantumCipher/aetherweave-open/blob/master/reports/independent_player_v0.18.0.md). Human player and device evidence is separate.

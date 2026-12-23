@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-// v0.16 deliberately adds independent NPC controls and read-only policy; compare both metadata
-// variants against this exact updated dashboard blob, rather than the v0.12
-// historical dashboard (0f26d8d7ba8b90c2ee0ba78a8095b32faebc2948).
-const expected='c9b6ead48ed2709508010d37ab360670161dc86e';
+// v0.18 adds evidence-linked guide reads, trust detail and eligibility controls.
+// Both metadata variants must serve the exact independently hashed new dashboard.
+// The former v0.16-v0.17 dashboard blob was c9b6ead48ed2709508010d37ab360670161dc86e.
+const expected='e0aa1e1a464fd804b73d4e37188ae3852c4e8208';
 const strict=r=>r?.resultType==="complete"&&r.ttlMs===0&&r.cacheScope==="private";
 let count=0;
 for(const kind of ["public"]){

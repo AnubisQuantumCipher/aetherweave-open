@@ -83,3 +83,7 @@ Read `npc_agency_status` and explicitly confirm `npc_agency_enable` for one same
 ## v0.17 Enduring Generations
 
 See [published release](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.17.0) and [qualification and limits](../../../reports/enduring_generations.md). Lossless compressed pages and locally tested explicit exhausted-revision renewal apply to the shared native browser; compatible readers preserve exact original event indexes. Independent players, devices and public admission remain unqualified.
+
+## v0.18.0 — A Life Worth Returning To
+
+Install the supported MCP 1.x transport using the declared extras or lockfile. The revised guide and voice response supply a short, grounded next moment: a named contact, actual recent initiative, or a recorded promise due before the next year. Read exact-year memories with the recorded actor and participant roles; use `inspect_contact` to distinguish source-linked trust changes from unrecorded causes. Read `relationship_journey_status` for actual eligible invitation contacts; eligibility never guarantees consent. Every mutation still requires an explicitly selected current offer. [Independent synthetic player evidence](https://github.com/AnubisQuantumCipher/aetherweave-open/blob/master/reports/independent_player_v0.18.0.md). Human player and device evidence is separate.

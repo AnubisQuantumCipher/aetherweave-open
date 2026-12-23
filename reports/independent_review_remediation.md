@@ -132,3 +132,7 @@ and verified the published assets. Two existing owner-only Sites were then deplo
 and verified with no change to their saved lives or sharing policy.
 Public plugin admission, independent sign-ins, physical-device behavior, natural
 ten-lifetime campaigns, human attachment and retention remain unqualified.
+
+## v0.18 model-player reassessment
+
+See [A Life Worth Returning To](independent_player_v0.18.0.md). A separate Sol 6.2 evaluator played 38 committed fictional years in two disposable local stdio worlds and exposed packaging, memory consistency, invitation discoverability and return-loop issues. Corrections are independently retested; exact release and hosting qualification are separate. No synthetic model observations enter the human pilot evaluator's independent retention denominator. Natural lifetime survival, career selection, dialogue variety, human attachment, public distribution and device testing remain open.
