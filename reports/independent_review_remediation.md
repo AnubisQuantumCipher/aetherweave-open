@@ -102,16 +102,33 @@ at 7e0c9fd9b745853e94a5da452b22bff5c265f332.
 
 | Sections | Current disposition |
 |---|---|
-| 1, 2 | Baseline identified. Candidate staged. Independent exhaustive source audit remains open. |
+| 1, 2 | Baseline identified. v0.17 published at 80e0b16; independent exhaustive source audit remains open. |
 | 3, 4, 5 | Structured Python rules, 44 specialists, mandatory qualified native profiles and portable reference remain separate. |
 | 6 | One-row pages and receipt batch, competing epoch renewal, stale and recovery tests. No proof across all adapters. |
 | 7, 9, 10, 21 | Keep bounded NPC initiatives, relationship consent and shared goals. Psychological validity, broader ambitions and player attachment remain unmeasured. |
 | 8 | Exact historical year lookup and event evidence after succession. External narration fidelity remains unproven. |
 | 11 | Cent arithmetic preserved. Fictional policy and synthetic savings cannot establish real-world calibration. |
-| 12, 17 | No Ada contract changes. Bounded expansion and adversarial tests add evidence. Local Why3 socket failure leaves full proof open. No whole-system compliance claim. |
+| 12, 17 | No Ada contract changes. Bounded expansion and adversarial tests add evidence. Local Why3 socket failure was followed by successful strict GitHub proof on both isolated PR and master. No whole-system compliance claim. |
 | 13, 14 | Exact compressed snapshots, explicit renewal, historical indexes and bounded recovery. Imports lack signed provenance. Full reconstruction, finite limits and natural campaign survival remain risks. |
-| 15 | Browser and regular ChatGPT/Dot API paths exercised locally. Live sign-in, device and public distribution unqualified. |
+| 15 | Browser and regular ChatGPT/Dot API paths exercised locally; two existing owner-only Sites published and checked. Independent sign-in, physical devices and public distribution unqualified. |
 | 16 | Added mandatory campaign receipt to release admission. Application trust, intent, coupled rules, grounding, platform quotas and actual retention remain independent gates. |
 | 18, 19 | No controlled comparison, economic demand or readiness conclusion. |
 | 20 | Ten consecutive synthetic handoffs and exact replay tested. Ten natural lifetimes and 30 independent participants with D1/D7/D30 follow-up remain open. |
 | 22, 23 | Local execution evidence only. Human interest and emotional continuity require an approved separate pilot. |
+
+## Publication and qualification (December 23, 2026)
+
+Published as [v0.17.0 prerelease](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.17.0)
+at commit `80e0b16ef4c04c28df68434905f5358a9fbf5a05`.
+[Isolated PR CI](https://github.com/AnubisQuantumCipher/aetherweave-open/actions/runs/51367980933)
+and [master CI](https://github.com/AnubisQuantumCipher/aetherweave-open/actions/runs/51372140243)
+each passed five jobs, including 1,991 Python regressions on each of Python 3.11 and 3.12,
+the signed bridge, the native Sites runtime and the strict Linux M1 proof and integration.
+The scoped SPARK proof reports 57 + 142 proved diagnostics with no nonpassing result;
+it does not prove the complete game or its Python, JavaScript or hosting boundaries.
+The [release admission workflow](https://github.com/AnubisQuantumCipher/aetherweave-open/actions/runs/51378532155)
+verified the tested wheel, exact source and qualification manifest before publishing
+and verified the published assets. Two existing owner-only Sites were then deployed
+and verified with no change to their saved lives or sharing policy.
+Public plugin admission, independent sign-ins, physical-device behavior, natural
+ten-lifetime campaigns, human attachment and retention remain unqualified.

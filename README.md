@@ -1,6 +1,8 @@
 # AetherWeave: Sovereign Life Simulator
 
-> **v0.17.0 · Enduring Generations · staged playtest.** Ask about an earlier generation by year. Large worlds use lossless compressed pages. Download a backup and renew exhausted revisions in the signed-in shared browser. [Read the limits and synthetic campaign results](reports/enduring_generations.md).
+> **v0.17.0 · Enduring Generations · published prerelease.** Ask about an earlier generation by year. Large worlds use lossless compressed pages. Download a backup and renew exhausted revisions in the signed-in shared browser. [Read the limits and synthetic campaign results](reports/enduring_generations.md) · [Download v0.17.0](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.17.0).
+
+**Qualification:** [isolated CI](https://github.com/AnubisQuantumCipher/aetherweave-open/actions/runs/51367980933) and [master CI](https://github.com/AnubisQuantumCipher/aetherweave-open/actions/runs/51372140243) passed all ten jobs (1,991 Python regressions per version, scoped Ada/SPARK proof, signed bridge and hosted recovery campaign). [Strict release admission](https://github.com/AnubisQuantumCipher/aetherweave-open/actions/runs/51378532155) verified the released source and wheel; both existing owner-only Sites were updated. Ten controlled handoffs are not ten natural lifetimes. External player onboarding and retention are still unproven.
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 

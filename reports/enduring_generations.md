@@ -1,4 +1,4 @@
-# Enduring Generations • staged v0.17.0
+# Enduring Generations • v0.17.0 prerelease
 
 ## What a player can do
 
@@ -70,8 +70,7 @@ indexes, SQLite overhead, and up to 1000 jobs per account. Admission and rate
 limits do not reserve disk. [Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
 list 128 MB per isolate and plan-dependent CPU budgets. A local workerd run
 cannot qualify production peak memory or CPU. [Sites usage and cost](https://learn.chatgpt.com/docs/sites/usage-and-cost)
-describes shared hosting allowances and metered traffic and storage. No live
-account capacity, charge, production quota or deployment was checked.
+describes shared hosting allowances and metered traffic and storage. No live account capacity, charge or production quota was measured in this local campaign.
 
 ## Reproduce with disposable worlds
 
@@ -110,8 +109,7 @@ with identical checkpoint bytes. The separate legacy and fault tests exercise
 recovery and mandatory hosted authority. The pinned Linux proof toolchain
 downloaded and verified, but Why3 local socket creation was refused here.
 Differential and integration tests cannot replace that mandatory proof gate.
-The exact commit, CI admission, deployment, physical devices and real players
-remain open. No external contact, publishing or user save access was performed.
+At the local candidate stage the exact commit, CI admission and deployment had not yet run. The publication evidence below records their later results. Physical devices and independent real players remain open.
 
 ## Additional controls exercised locally
 
@@ -136,7 +134,7 @@ and authority faults. The private signed request wraps a JSON payload a second
 time. A 1,072,480-byte uncompressed synthetic checkpoint exceeded that request
 budget. Its packed equivalent passed without increasing any transfer limit.
 Private deployments must preserve their original owner policy and cannot
-replace their wrapper with the public one. Neither wrapper was deployed.
+replace their wrapper with the public one. Neither wrapper was deployed during this local test; see publication evidence below.
 
 The independent Linux run passed 172 native-profile integration tests plus
 the boundary, CLI, local stdio and differential checks. An isolated wheel-only
@@ -144,3 +142,20 @@ environment ran the installed CLI, Textual turn and diagnostic entry points.
 Proof, source tests, installed wheel, local workerd, actual Sites and human
 pilot outcomes are separate gates. Reproduce the native checks with the
 pinned tools and normal local IPC as required by the unchanged proof script.
+
+## Publication and qualification (December 23, 2026)
+
+Published as [v0.17.0 prerelease](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.17.0)
+at commit `80e0b16ef4c04c28df68434905f5358a9fbf5a05`.
+[Isolated PR CI](https://github.com/AnubisQuantumCipher/aetherweave-open/actions/runs/51367980933)
+and [master CI](https://github.com/AnubisQuantumCipher/aetherweave-open/actions/runs/51372140243)
+each passed five jobs, including 1,991 Python regressions on each of Python 3.11 and 3.12,
+the signed bridge, the native Sites runtime and the strict Linux M1 proof and integration.
+The scoped SPARK proof reports 57 + 142 proved diagnostics with no nonpassing result;
+it does not prove the complete game or its Python, JavaScript or hosting boundaries.
+The [release admission workflow](https://github.com/AnubisQuantumCipher/aetherweave-open/actions/runs/51378532155)
+verified the tested wheel, exact source and qualification manifest before publishing
+and verified the published assets. Two existing owner-only Sites were then deployed
+and verified with no change to their saved lives or sharing policy.
+Public plugin admission, independent sign-ins, physical-device behavior, natural
+ten-lifetime campaigns, human attachment and retention remain unqualified.

@@ -50,14 +50,18 @@ authenticity; prior conversation memories are not the save.
 Voice-first means the tool output can be read aloud without a dashboard; transport tests exercise MCP and browser with synthetic worlds. They do not prove every device supports the same tools, actual speech recognition, external account installation, or public retention. See the [official capability research](../../reports/dot_native_research_v0.10.0.md) for the platform boundaries.
 
 
-### Shared fictional home-readiness ambition (v0.14 candidate)
+### Shared fictional home-readiness ambition (v0.14 playtest)
 
 `shared_ambition_status` reads a recorded agreement; `preview_shared_ambition` takes an actual adult contact ID, positive individual integer-cent savings targets, separate reserves, review and deadline. Record only the exact offered proposal with explicit player confirmation and `shared_ambition_propose`; `shared_ambition_decide` confirms an exact counteroffer or withdraws. Both writes require current revision (and owner epoch for shared hosted Site) and destructive annotations. No real money, transfer, home purchase, automatic aging or forced romance. The bounded participant budget settles only during an ordinary committed annual turn. Reports/qualification distinguish current readiness from historical achievements and device/hosting limitations.
 
 
-### v0.15 Living Relationships (candidate)
+### v0.15 Living Relationships (playtest)
 Use `relationship_journey_status` to read the recorded fictional arc; `preview_relationship_journey(target_id, step)` for a known adult non-kin and offered `invite_date`, `commit_relationship` or `withdraw`; and explicitly confirm `relationship_journey_decide(revision,target_id,step,offer_digest)` only after displaying the exact independent engine response. Shared Sites additionally require the current owner incarnation token on writes. Preview and status are read-only; explicit choices never advance the year or change money. One bounded tracked arc, terminal history retained; no marriage, children or automatic romance established by these actions. No real-person claim, universal client qualification or public plugin admission.
 
 
-### Their own lives and grounding (v0.16 candidate)
+### Their own lives and grounding (v0.16 playtest)
 Read `npc_agency_status` and explicitly confirm `npc_agency_enable` for one same-year bounded cohort. Actual annual initiative evidence is available through the status and `recorded_event_evidence` query (hosted queries also bind epoch). No implied advances or invented facts. Optional `AETHERWEAVE_MCP_READ_ONLY=1` deployment configuration blocks MCP writes; browser review is a distinct authenticated request, not proof of human presence. In trusted local stdio, a read-only process does not imply browser access to its local file. The ordinary default still requires explicit exact choices. Physical devices, public plugin admission and independent retention remain unqualified.
+
+## v0.17 Enduring Generations
+
+The [published release](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.17.0) qualifies bounded compressed checkpoints and revision renewal in the shared native browser, not the older private stdio save transport. See [qualification and limits](../../reports/enduring_generations.md). The local stdio history query remains bounded to the most recent 256 events; use the offline campaign archive for explicit older evidence.
