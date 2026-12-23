@@ -8,6 +8,43 @@
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
 
+## v0.17.0 — Enduring Generations (current release)
+
+- **Return to earlier generations:** ask Dot or ChatGPT about a particular recorded
+  year. Read up to six source-linked events from that year in the hosted playtest,
+  using their original event indexes and causal references. No invented memories.
+- **Preserve rather than truncate:** larger committed worlds are stored as ordered
+  compressed pages with independent checksums, a validated year index and an exact
+  expanded digest. Existing ordinary saves are read unchanged; an authorized write
+  packs a large checkpoint without throwing old events away.
+- **Continue a long-running life:** at revision 1,000, the shared signed-in browser
+  offers explicit revision renewal after downloading your save. A new epoch
+  invalidates older offers and receipts while preserving fictional state and history.
+  This is bounded recovery, not unlimited storage. Private signed recovery remains
+  a separate owner-only path.
+- **Ten-generation recovery campaign:** verified ten controlled succession handoffs
+  with persistent restart, exact export and restore, historical evidence, competing
+  renewal refusal and identical subsequent decisions. The fixture is accelerated,
+  not ten naturally simulated lifetimes.
+- **Verified release and hosted deployment:** both isolated and master suites passed,
+  with 1,991 regressions on each Python version and the existing scoped SPARK
+  authority proof (57 + 142 proved diagnostics), plus signed and native hosted
+  transport checks. The strict release gate verified source and wheel artifacts.
+  Two existing owner-only Sites were updated and the saved lives preserved.
+- **Limits:** 1.1 MB stored checkpoint, 24 compressed pages/3,145,728 expanded bytes,
+  1.5 MB transfer envelope, 1,000 revisions per epoch, eight paused lives and year
+  5000. Other runtime limits can stop the next turn earlier. No whole-system proof,
+  unrestricted public access, human retention or device compatibility claim.
+
+[Release notes and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.17.0)
+· [Full campaign and qualification report](reports/enduring_generations.md)
+· [Independent review remediation ledger](reports/independent_review_remediation.md)
+
+**Known installation issue:** a fresh unlocked local MCP install may resolve incompatible
+MCP 2.x. For v0.17 use the locked environment or explicitly install
+`pip install -e '.[mcp]' 'mcp>=1.27.2,<2'` from the source checkout. This workaround
+does not affect the qualified hosted runtime or alter the immutable v0.17 artifacts.
+
 ## v0.16.0 — Their Own Lives and Integrity (previous milestone)
 
 Ask how the people in your fictional life are doing. Enable one bounded cohort of up to four important existing contacts; they independently choose a personal ambition and pursue it over three explicitly advanced fictional years. A friend may develop a skill, someone may focus on a career, or a person under stress may choose rest. Progress, constraints, outcomes and event references persist. This is bounded rule-driven NPC behavior, not unrestricted autonomous AI. Enabling is optional, preserves the year and money, and historical lives have no agency record until you opt in.
@@ -181,6 +218,9 @@ Every fresh installation starts empty. No personal saves, account-specific deplo
 **Playtest:** 64 years through the MCP interface, all nine exact menu selections checked, a server restart, a separate parent-to-child handoff, and 64 full simulated lives. See [release notes](.github/RELEASE_NOTES.md).
 
 ## Tested verification (fresh clone)
+
+**Current release v0.17.0:** 1,991 Python regressions on each of 3.11 and 3.12; five isolated and five repeat master jobs passed. [Exact master CI](https://github.com/AnubisQuantumCipher/aetherweave-open/actions/runs/51372140243) and [strict release admission](https://github.com/AnubisQuantumCipher/aetherweave-open/actions/runs/51378532155) are the qualified evidence for the published tag. The controlled ten-handoff campaign, installed wheel and separate bounded component proof are reported in [Enduring Generations](reports/enduring_generations.md). Older counts below are historical.
+
 
 The v0.10.0 qualification recorded **1,616 local pytest cases passed**; see the [dated qualification report](reports/dot_native_qualification_v0.10.0.md) for exact transport evidence and unqualified surfaces. These are tested behaviors, not a proof of whole-system correctness or calibrated human-life realism. The current release must pass its own gates; do not treat historical counts below as current results.
 
