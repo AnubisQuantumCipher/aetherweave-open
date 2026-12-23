@@ -169,6 +169,46 @@ def main():
         assert mcp(desktop,"show_life_card",{})==read
         dashboard.close()
         print("REAL CHROMIUM MCP-APPS RESOURCE PASS: exact HTML, sandboxed synthetic host, no initial notification, read-only reconnect and mobile width.",flush=True)
+        # New visual uses its own resource; ordinary questions are widget-free.
+        tools=desktop.request.post(origin+"/mcp",headers={"Origin":origin,"Content-Type":"application/json","Mcp-Method":"tools/list"},data={"jsonrpc":"2.0","id":5,"method":"tools/list","params":{}}).json()["result"]["tools"]
+        by_name={t["name"]:t for t in tools}
+        for name in ("show_life_card","family_tree","relationship_contacts","relationship_scene","chronicle_summary"):
+            assert "_meta" not in by_name[name]
+        uri=by_name["render_chronicle"]["_meta"]["ui"]["resourceUri"]
+        response=desktop.request.post(origin+"/mcp",headers={"Origin":origin,"Content-Type":"application/json","Mcp-Method":"resources/read"},data={"jsonrpc":"2.0","id":6,"method":"resources/read","params":{"uri":uri}})
+        assert response.ok
+        html=response.json()["result"]["contents"][0]["text"]
+        actual=mcp(desktop,"render_chronicle",{"view":"life"})
+        assert actual==mcp(desktop,"chronicle_summary",{"view":"life"})
+        ch=context.new_page();ch.goto(origin);ch.set_viewport_size({"width":320,"height":844})
+        ch.set_content('<style>body{margin:0}iframe{width:100%;height:100vh;border:0}</style><iframe id="chronicle" sandbox="allow-scripts" title="Living Chronicle"></iframe>')
+        ch.evaluate("""({html,actual})=>{
+          const frame=document.querySelector('#chronicle');window.reads=[];
+          addEventListener('message',async e=>{
+            if(e.source!==frame.contentWindow||e.data?.jsonrpc!=='2.0')return;
+            const m=e.data;const send=x=>frame.contentWindow.postMessage({jsonrpc:'2.0',...x},'*');
+            if(m.method==='ui/initialize'){send({id:m.id,result:{}});send({method:'ui/notifications/tool-result',params:{structuredContent:actual}});return;}
+            if(m.method!=='tools/call')return;
+            window.reads.push(m.params.name);
+            if(m.params.name!=='chronicle_summary'){send({id:m.id,error:{code:-32601,message:'Read-only test host'}});return;}
+            const r=await fetch('/mcp',{method:'POST',headers:{'Content-Type':'application/json','Mcp-Method':'tools/call'},body:JSON.stringify({jsonrpc:'2.0',id:m.id,method:'tools/call',params:m.params})});
+            const data=await r.json();send({id:m.id,result:data.result});
+          });frame.srcdoc=html;
+        }""",{"html":html,"actual":actual})
+        view=ch.frame_locator("#chronicle")
+        expect(view.locator("#title")).to_have_text(actual["name"],timeout=30000)
+        expect(view.locator("#identity")).to_contain_text("Saved revision 2")
+        assert ch.evaluate("window.reads")==[]
+        for label,heading in (("Family","The living family"),("Life threads","Promises to keep"),("Finances","Liquid savings")):
+            view.get_by_role("button",name=label,exact=True).tap()
+            expect(view.get_by_text(heading,exact=True)).to_be_visible(timeout=30000)
+            expect(view.locator("#identity")).to_contain_text("Saved revision 2")
+            assert ch.frames[-1].evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert ch.evaluate("window.reads")==["chronicle_summary"]*3
+        assert mcp(desktop,"show_life_card",{})==read
+        assert mcp(fresh,"chronicle_summary",{"view":"family"})["revision"]==2
+        ch.close()
+        print("REAL CHROMIUM LIVING CHRONICLE PASS: text/visual equality, four views, 320px, read-only host, exact unchanged save.",flush=True)
         fresh.close();desktop.close()
         print("REAL BROWSER CONTINUITY PASS: two contexts same identity, actual MCP text read, separate synthetic owner, checksum export, exact restore; no mutation of the original.",flush=True)
         assert not errors,errors

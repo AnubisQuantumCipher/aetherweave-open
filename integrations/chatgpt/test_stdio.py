@@ -24,17 +24,27 @@ async def smoke() -> None:
                 return result.structuredContent
 
             tools = {tool.name: tool for tool in (await session.list_tools()).tools}
-            assert set(tools) == {"show_life_card", "start_life", "play_one_year", "continue_as_heir", "choose_legacy",
+            assert set(tools) == {"show_life_card", "open_dashboard", "chronicle_summary", "render_chronicle", "start_life", "play_one_year", "continue_as_heir", "choose_legacy",
                                   "new_life", "resume_life", "recap_life", "answer_family_offer", "read_life_history", "relationship_contacts", "relationship_scene", "relationship_interact", "family_tree", "world_updates", "year_plan", "play_planned_year", "voice_plan", "inspect_contact", "life_recap", "life_journal", "shared_ambition_status", "preview_shared_ambition", "shared_ambition_propose", "shared_ambition_decide", "relationship_journey_status", "preview_relationship_journey", "relationship_journey_decide", "npc_agency_status", "npc_agency_enable", "recorded_event_evidence"}
-            uri = tools["show_life_card"].meta["ui"]["resourceUri"]
+            assert not tools["show_life_card"].meta
+            assert not tools["chronicle_summary"].meta
+            uri = tools["open_dashboard"].meta["ui"]["resourceUri"]
             content = (await session.read_resource(uri)).contents[0]
             assert content.mimeType == "text/html;profile=mcp-app"
             assert "One life. A world that goes on." in content.text
             assert (await call("show_life_card"))["stage"] == "start"
+            cr = (await session.read_resource(tools["render_chronicle"].meta["ui"]["resourceUri"])).contents[0]
+            assert "The Living Chronicle" in cr.text
+            assert (await call("chronicle_summary"))["stage"] == "start"
             # Seed 100 no longer guarantees heirs after correcting kinship and economics. Seed 5 is a genuine heir path.
             state = await call("start_life", seed=5)
             assert (await call("start_life", seed=999)) == state
             original = state
+            for view in ("life", "family", "threads", "finances"):
+                a = await call("chronicle_summary", view=view)
+                b = await call("render_chronicle", view=view)
+                assert a == b and a["revision"] == state["revision"] and a["read_only"]
+            assert await call("show_life_card") == state
             guided = await call("year_plan")
             assert guided["guide"]["phase"] == "first_year"
             assert 1 <= len(guided["guide"]["recommended_choice_ids"]) <= 3
@@ -105,7 +115,7 @@ async def smoke() -> None:
             back = await call("year_plan")
             assert back["guide"]["phase"] == "returning"
             assert back["guide"]["recent_evidence"] == committed["plan_receipt"]["path_evidence"]
-            print(f"PASS: 31 MCP tools, {years} years, handoff to {heir['name']}, "
+            print(f"PASS: 34 MCP tools, {years} years, handoff to {heir['name']}, "
                   "share decision and rejected duplicate; heir continued another year.")
 
 

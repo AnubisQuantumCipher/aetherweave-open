@@ -1,5 +1,5 @@
 import {admitPlayer,allowPilotRequest} from "./pilot-limits.mjs";
-import {dashboard} from "./dashboard.mjs";
+import {dashboard,chronicle} from "./dashboard.mjs";
 import {page,script} from "./web.mjs";
 import {executeNative,inspectNative,validatePortable,archiveBytes} from "./native-engine.mjs";
 /* AetherWeave native hosted engine. Only authenticated, explicit player decisions can commit. */
@@ -35,8 +35,13 @@ tools.push(
  {name:"world_updates",description:"Read recent important committed fictional events for an opt-in recap. Use the returned cursor only for the same seed and life; no time advances.",inputSchema:schema({after:{type:"integer",minimum:-1,maximum:20000}},[]),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}}
 );
 const uiURI="ui://aetherweave/turn.html";
-for (const tool of tools)if(["show_life_card","family_tree","relationship_contacts","relationship_scene"].includes(tool.name))
- tool._meta={ui:{resourceUri:uiURI},"openai/ui":{entrypoints:tool.name==="show_life_card"?[{type:"global"},{type:"thread"}]:[]}};
+const chronicleURI="ui://aetherweave/chronicle.html";
+const chronicleViews=["life","family","threads","finances"];
+const chronicleArgs=schema({view:{type:"string",enum:chronicleViews}},[]);
+const visualReadHints={readOnlyHint:true,destructiveHint:false,openWorldHint:false};
+tools.push({name:"open_dashboard",description:"Only on an explicit visual dashboard request. Optional full dashboard; ordinary questions use show_life_card instead.",inputSchema:schema(),annotations:visualReadHints,_meta:{ui:{resourceUri:uiURI},"openai/ui":{entrypoints:[{type:"global"},{type:"thread"}]}}});
+tools.push({name:"chronicle_summary",description:"Text-only committed fictional life, family, life threads or finances. Never requires a widget; no decisions or time advance.",inputSchema:chronicleArgs,annotations:visualReadHints});
+tools.push({name:"render_chronicle",description:"Only when the player explicitly asks for a visual card. Read-only Living Chronicle; if the visual fails read its identical structured/text result or use chronicle_summary.",inputSchema:chronicleArgs,annotations:visualReadHints,_meta:{ui:{resourceUri:chronicleURI}}});
 tools.push(
  {name:"year_plan",description:"Offer grounded plans for this fictional character for one year; read-only.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
  {name:"play_planned_year",description:"Commit one explicitly selected offered plan after the player confirms, one year only, with the current revision. Never infer selection from a question. Tell a v1 player about the revised v2 future rules before confirming.",inputSchema:schema({revision:rev,plan_id:{type:"string",minLength:1,maxLength:80}},["revision","plan_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}}
@@ -83,7 +88,7 @@ conversationTools.add('recorded_event_evidence');
 tools.push({name:'recorded_event_evidence',description:'Check exact committed fictional event fields against current epoch, active character, revision, event index and year. Optional displayed title, actor and participant must match; not a certification of arbitrary narration or human consent. Read only.',inputSchema:schema(evidenceFields,[...evidenceRequired,'epoch']),annotations:readHints});
 conversationTools.add('npc_agency_status');
 tools.push({name:'npc_agency_status',description:'Read fictional contacts’ independent goals and actual initiative evidence. No save or year changes.',inputSchema:schema({target_id:{type:'string',minLength:1,maxLength:128}}),annotations:readHints},{name:'npc_agency_enable',description:'Only after explicit confirmation activate one bounded cohort of independently chosen NPC goals. No year, money or romance changes.',inputSchema:schema({revision:rev},['revision']),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
-const MCP_READ_ALLOWLIST=new Set(['show_life_card','poll_turn','recap_life','read_life_history','relationship_contacts','relationship_scene','family_tree','world_updates','year_plan','voice_plan','inspect_contact','life_recap','life_journal','ambient_status','shared_ambition_status','preview_shared_ambition','relationship_journey_status','preview_relationship_journey','recorded_event_evidence','npc_agency_status']);
+const MCP_READ_ALLOWLIST=new Set(['show_life_card','open_dashboard','chronicle_summary','render_chronicle','poll_turn','recap_life','read_life_history','relationship_contacts','relationship_scene','family_tree','world_updates','year_plan','voice_plan','inspect_contact','life_recap','life_journal','ambient_status','shared_ambition_status','preview_shared_ambition','relationship_journey_status','preview_relationship_journey','recorded_event_evidence','npc_agency_status']);
 const strictMcp=env=>env?.AETHERWEAVE_MCP_READ_ONLY!==undefined&&env.AETHERWEAVE_MCP_READ_ONLY!=='0';
 const mutations=new Set(tools.filter(t=>!t.annotations.readOnlyHint).map(t=>t.name));
 for(const tool of tools)if(mutations.has(tool.name)){
@@ -442,7 +447,17 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
   requireTrue(scene.revision===a.revision&&scene.choices.some(c=>c.id===a.action&&c.evidence===a.evidence),"Relationship choice not offered");
   return enqueueAndRun(db,owner,name,a,epoch);
  }
- if(name==="show_life_card"){requireTrue(keys(a,[]),"Unexpected arguments");return readCard(db,owner);}
+ if(name==="chronicle_summary"||name==="render_chronicle"){
+  requireTrue(keys(a,["view"],[])&&(a.view===undefined||chronicleViews.includes(a.view)),"Invalid Chronicle view");
+  const state=await getState(db,owner);
+  const view=a.view??"life";
+  if(!state)return {format:"aetherweave-chronicle-v1",view,fictional:true,read_only:true,revision:0,stage:"start"};
+  await admitPlayer(db,owner);await allowPilotRequest(db,owner);
+  const result=await inspectNative(state.checkpoint,null,"","chronicle_summary",-1,{view});
+  requireTrue(result?.format==="aetherweave-chronicle-v1"&&result.revision===state.revision,"Chronicle read refused. Refresh the committed life; no decision was queued.");
+  return result;
+ }
+ if(name==="show_life_card"||name==="open_dashboard"){requireTrue(keys(a,[]),"Unexpected arguments");return readCard(db,owner);}
  if(actionNames.has(name))return enqueueAndRun(db,owner,name,a,epoch);
  if(name==="poll_turn"){requireTrue(keys(a,["job_id"])&&ID.test(a.job_id),"Invalid job ID");const j=await getJob(db,owner,a.job_id);requireTrue(j,"Job not found");return {job:publicJob(j),card:cardOf(await getState(db,owner))};}
  if(name==="retry_pending"){requireTrue(keys(a,["job_id"])&&ID.test(a.job_id),"Invalid job ID");const j=await getJob(db,owner,a.job_id);requireTrue(j?.status==="pending","No pending job for this player");return runQueued(db,owner,j.job_id,{status:"pending",job_id:j.job_id,base_revision:j.base_revision,card:cardOf(await getState(db,owner))},epoch);}
@@ -559,10 +574,10 @@ export default {async fetch(request,env){
  const {id,method,params}=body;
  if(method==="server/discover")return json({jsonrpc:"2.0",id,result:{resultType:"complete",ttlMs:0,cacheScope:"private",supportedVersions:["2026-07-28"],capabilities:{tools:{},resources:{},extensions:{"io.modelcontextprotocol/ui":{}}}}});
  if(method==="tools/list")return json({jsonrpc:"2.0",id,result:{resultType:"complete",ttlMs:0,cacheScope:"private",tools:strictMcp(env)?tools.filter(t=>MCP_READ_ALLOWLIST.has(t.name)):tools}});
- if(method==="resources/list")return json({jsonrpc:"2.0",id,result:{resultType:"complete",ttlMs:0,cacheScope:"private",resources:[{uri:uiURI,name:"AetherWeave life dashboard",mimeType:"text/html;profile=mcp-app"}]}});
+ if(method==="resources/list")return json({jsonrpc:"2.0",id,result:{resultType:"complete",ttlMs:0,cacheScope:"private",resources:[{uri:uiURI,name:"AetherWeave life dashboard",mimeType:"text/html;profile=mcp-app"},{uri:chronicleURI,name:"AetherWeave Living Chronicle",mimeType:"text/html;profile=mcp-app"}]}});
  if(method==="resources/read"){
-  if(params?.uri!==uiURI)return json({jsonrpc:"2.0",id,error:{code:-32602,message:"Unknown resource"}});
-  return json({jsonrpc:"2.0",id,result:{resultType:"complete",ttlMs:0,cacheScope:"private",contents:[{uri:uiURI,mimeType:"text/html;profile=mcp-app",text:dashboard,_meta:{ui:{csp:{connectDomains:[],resourceDomains:[]}}}}]}});
+  if(params?.uri!==uiURI&&params?.uri!==chronicleURI)return json({jsonrpc:"2.0",id,error:{code:-32602,message:"Unknown resource"}});
+  return json({jsonrpc:"2.0",id,result:{resultType:"complete",ttlMs:0,cacheScope:"private",contents:[{uri:params.uri,mimeType:"text/html;profile=mcp-app",text:params.uri===uiURI?dashboard:chronicle,_meta:{ui:{csp:{connectDomains:[],resourceDomains:[]}}}}]}});
  }
  if(method!=="tools/call")return json({jsonrpc:"2.0",id,error:{code:-32601,message:"Unknown method"}});
  const owner=request.headers.get("oai-authenticated-user-id");if(!validText(owner,256)||owner.startsWith("fixture:"))return json({jsonrpc:"2.0",id,error:{code:-32001,message:"Authentication required"}},401);

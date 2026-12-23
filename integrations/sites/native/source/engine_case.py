@@ -121,8 +121,10 @@ def validate_portable(checkpoint, revision):
         api.current.reset(token)
 
 def inspect(checkpoint, target=None, topic="", operation="contacts", after=-1, args=None):
-    if operation in {"voice_plan","inspect_contact","life_recap","life_journal","ambient_status","shared_ambition_status","preview_shared_ambition","relationship_journey_status","preview_relationship_journey","recorded_event_evidence","npc_agency_status"}:
+    if operation in {"chronicle_summary","voice_plan","inspect_contact","life_recap","life_journal","ambient_status","shared_ambition_status","preview_shared_ambition","relationship_journey_status","preview_relationship_journey","recorded_event_evidence","npc_agency_status"}:
         if checkpoint is None:
+            if operation == "chronicle_summary":
+                return api.journal.chronicle(None, 0, (args or {}).get("view", "life"))
             if operation in {"inspect_contact","preview_relationship_journey","recorded_event_evidence"}: raise ValueError("Start a life first")
             return {"stage":"start","revision":0,"events":[],"choices":[]}
         old=json.loads(unpack(checkpoint))

@@ -8,5 +8,5 @@ Fully private, reproducible seeds, beautiful Textual TUI.
 See README.md and AGENTS.md for vision, usage, and extension.
 """
 
-__version__ = "0.19.0"
+__version__ = "0.20.0"
 __all__ = ["__version__"]

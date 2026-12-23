@@ -22,8 +22,9 @@ from continuity import MAX_PAUSED, Life, Session, SessionStore, advance_favor, o
 from decisions import execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for, npc_agency_status_for
 
 URI = "ui://aetherweave/turn.html"
+CHRONICLE_URI = "ui://aetherweave/chronicle.html"
 _ALPHA_READ_TOOLS = frozenset({
-    "show_life_card", "recap_life", "read_life_history", "relationship_contacts",
+    "show_life_card", "open_dashboard", "chronicle_summary", "render_chronicle", "recap_life", "read_life_history", "relationship_contacts",
     "relationship_scene", "family_tree", "world_updates", "year_plan",
     "voice_plan", "inspect_contact", "life_recap", "life_journal",
     "shared_ambition_status", "preview_shared_ambition", "relationship_journey_status",
@@ -84,14 +85,39 @@ def turn_card() -> str:
     return Path(__file__).with_name("turn.html").read_text(encoding="utf-8")
 
 
-@app.tool(annotations=READ, meta={"ui": {"resourceUri": URI}})
+@app.tool(annotations=READ)
 def show_life_card() -> dict[str, Any]:
-    """Open AetherWeave's current turn card without advancing the simulation."""
+    """Read committed life in plain structured text, without a widget or time advance."""
     with _session() as state:
         card = _card(state)
         if os.environ.get("AETHERWEAVE_MCP_READ_ONLY") not in (None, "0"):
             card["mcp_write_policy"] = "private_read_only"
         return card
+
+
+@app.resource(CHRONICLE_URI, mime_type="text/html;profile=mcp-app",
+              meta={"ui": {"csp": {"connectDomains": [], "resourceDomains": []}}})
+def chronicle_card() -> str:
+    return Path(__file__).with_name("chronicle.html").read_text(encoding="utf-8")
+
+
+@app.tool(annotations=READ, meta={"ui": {"resourceUri": URI}})
+def open_dashboard() -> dict[str, Any]:
+    """Explicit visual request only: open the optional full game dashboard."""
+    return show_life_card()
+
+
+@app.tool(annotations=READ)
+def chronicle_summary(view: Literal["life", "family", "threads", "finances"] = "life") -> dict[str, Any]:
+    """Read the requested fictional Chronicle facts in text. No widget or writes."""
+    with _session() as state:
+        return journal.chronicle(state.world, state.revision, view)
+
+
+@app.tool(annotations=READ, meta={"ui": {"resourceUri": CHRONICLE_URI}})
+def render_chronicle(view: Literal["life", "family", "threads", "finances"] = "life") -> dict[str, Any]:
+    """Only on explicit request for a visual, render the read-only Chronicle; text result is equally authoritative."""
+    return chronicle_summary(view)
 
 
 @app.tool(annotations=READ)

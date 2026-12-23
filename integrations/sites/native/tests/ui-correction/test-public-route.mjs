@@ -16,7 +16,17 @@ for(const kind of ["public"]){
   };
   const discovery=(await request('server/discover')).result, tools=(await request('tools/list')).result, resources=(await request('resources/list')).result;
   const uri=resources.resources[0].uri;
-  assert.ok(tools.tools.some(t=>t.name==='show_life_card'&&t._meta.ui.resourceUri===uri));
+  assert.ok(tools.tools.some(t=>t.name==='open_dashboard'&&t._meta.ui.resourceUri===uri));
+  for(const name of ['show_life_card','relationship_scene','relationship_contacts','family_tree','chronicle_summary']){
+   assert.ok(tools.tools.find(t=>t.name===name)?.annotations.readOnlyHint);
+   assert.equal(tools.tools.find(t=>t.name===name)._meta,undefined);
+  }
+  const cr=resources.resources.find(r=>r.uri==='ui://aetherweave/chronicle.html').uri;
+  const ct=tools.tools.find(t=>t.name==='render_chronicle');
+  assert.equal(ct._meta.ui.resourceUri,cr);assert.equal(ct.annotations.readOnlyHint,true);
+  const cv=(await request('resources/read',{uri:cr})).result.contents[0];
+  assert.equal(cv.mimeType,'text/html;profile=mcp-app');assert.match(cv.text,/The Living Chronicle/);
+  assert.deepEqual(cv._meta.ui.csp,{connectDomains:[],resourceDomains:[]});
   const data=(await request('resources/read',{uri})).result, card=data.contents[0];
   assert.equal(card.mimeType,'text/html;profile=mcp-app'); assert.deepEqual(card._meta.ui.csp,{connectDomains:[],resourceDomains:[]});
   const bytes=Buffer.from(card.text,'utf8'); assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),expected);

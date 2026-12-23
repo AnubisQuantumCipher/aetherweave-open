@@ -1,4 +1,4 @@
-# Start your own life (v0.19.0 prerelease)
+# Start your own life (v0.20.0 prerelease)
 
 AetherWeave is a fictional, player-controlled life simulation. You can ask
 questions, recall memories and talk through choices without moving time.
@@ -15,8 +15,9 @@ not a save file.
 - **ChatGPT or Dot:** as the Site owner, use Plugins > Personal > Created by
   you and connect the plugin for your exact Site. If available on your
   account and device, ask “Show my saved life without advancing time.”
-  Confirm the character, year and revision before choosing a plan. If the
-  card is unavailable, ask for the result in plain text instead, or use the
+  Confirm the character, year and revision before choosing a plan. Ordinary
+  reads are text-first. Ask explicitly for a visual Living Chronicle or full
+  dashboard when it helps. If the card is unavailable, ask for text instead, or use the
   same signed-in Site in a browser. Do not interpret a failed card as a lost
   save. Personal-account Site plugins cannot be shared directly with other
   accounts; each player can self-deploy their own supported Site or use an
@@ -45,16 +46,16 @@ Once the chosen prerelease is published, in an empty directory with Python
 3.11 or newer, download its exact versioned wheel and qualification manifest:
 
 ```sh
-base=https://github.com/AnubisQuantumCipher/aetherweave-open/releases/download/v0.19.0
-curl --fail --location --output aetherweave-0.19.0-py3-none-any.whl "$base/aetherweave-0.19.0-py3-none-any.whl"
+base=https://github.com/AnubisQuantumCipher/aetherweave-open/releases/download/v0.20.0
+curl --fail --location --output aetherweave-0.20.0-py3-none-any.whl "$base/aetherweave-0.20.0-py3-none-any.whl"
 curl --fail --location --output qualification-manifest.json "$base/qualification-manifest.json"
 python3 - <<'PY'
 import hashlib, json, pathlib
-wheel = pathlib.Path("aetherweave-0.19.0-py3-none-any.whl")
+wheel = pathlib.Path("aetherweave-0.20.0-py3-none-any.whl")
 manifest = json.loads(pathlib.Path("qualification-manifest.json").read_text())
 entry = manifest["artifacts"][wheel.name]
 if (manifest["repository"] != "AnubisQuantumCipher/aetherweave-open"
-        or manifest["tag"] != "v0.19.0"
+        or manifest["tag"] != "v0.20.0"
         or entry["bytes"] != wheel.stat().st_size
         or entry["digest"] != "sha256:" + hashlib.sha256(wheel.read_bytes()).hexdigest()):
     raise SystemExit("Wheel verification failed: do not install")
@@ -62,7 +63,7 @@ print("Verified release wheel bytes")
 PY
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install './aetherweave-0.19.0-py3-none-any.whl[mcp,web]'
+python -m pip install './aetherweave-0.20.0-py3-none-any.whl[mcp,web]'
 aetherweave --help
 ```
 
@@ -113,3 +114,14 @@ software behaviors, not a physical phone, actual voice recognition, a
 different real ChatGPT account, retention or enjoyment. An external pilot
 must separately verify access, consent, account-specific isolation, and
 feedback. No automatic collection or telemetry is required.
+
+## Living Chronicle: physical device check
+
+Use the same authorized life on your phone, not a new seed. Record the current
+name, year and revision with a plain text request. Ask “Show my Living Chronicle
+as a visual life card”; then view Family, Life threads and Finances. Compare
+each against the text result. Switch to Dot voice and ask for the same saved
+life without advancing time. Reopen the chat and verify the revision is
+unchanged. If the card fails to render, ask for the same Chronicle in plain
+text and record the failed client and approximate time. Do not replay any
+decision. Synthetic browser and server tests cannot stand in for this check.

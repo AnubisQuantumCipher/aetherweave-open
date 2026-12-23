@@ -110,6 +110,7 @@ jobs:
           python -B integrations/chatgpt/test_continuity.py
           node integrations/chatgpt/test_card.mjs
           node integrations/chatgpt/test_card_entry.mjs
+          node integrations/chatgpt/test_chronicle_card.mjs
           cd integrations/sites
           node configure.mjs appgprj_ci "$RUNNER_TEMP/aetherweave-test-key"
           bash scripts/build.sh
@@ -146,6 +147,7 @@ jobs:
       - run: node test-shared-ambition-hosted.mjs
       - run: node test-relationship-journey-hosted.mjs
       - run: node test-review-remediation.mjs
+      - run: node test-chronicle.mjs
       - uses: astral-sh/setup-uv@v5
       - name: Enduring Generations hosted campaign
         run: |

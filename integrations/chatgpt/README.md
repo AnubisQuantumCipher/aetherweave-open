@@ -73,3 +73,18 @@ Install the supported MCP 1.x transport using the declared extras or lockfile. T
 ## v0.19.0 real-world playtest readiness
 
 Use the [player quickstart](../../docs/player-quickstart.md) and official GitHub wheel; bare package-name installation resolves a different PyPI project. If the dashboard is missing or unsupported, ask the same plugin for the committed card in plain text. A standalone dashboard can explicitly load a saved life after host initialization; no year advances. Do not retry a potentially committed action without reading the current revision. Contact eligibility is drawn from actual engine prerequisites. The local fixture and browser emulation do not prove phone voice or another account installation.
+
+## v0.20.0 — The Living Chronicle
+
+show_life_card, family_tree, relationship_contacts and
+relationship_scene are ordinary structured reads without UI attachment.
+chronicle_summary(view) supports **life**, **family**, **threads** and
+**finances** in text/voice; render_chronicle(view) returns identical committed
+facts with an optional read-only MCP Apps resource. open_dashboard explicitly
+opens the previous full dashboard. The Chronicle never calls a mutation tool,
+and the browser/stdio/hosted authority and recovery contracts are unchanged.
+Legacy money is labeled as rounded display values; current canonical money
+uses exact cents. Family edges are the existing bounded authoritative kinship
+projection, not inferred marriages. Threads record past and open obligations,
+not predicted outcomes. No new schedule or notification policy is introduced.
+Physical device rendering remains a separate qualification gate.

@@ -226,3 +226,88 @@ def recorded_event_evidence(world: WorldState, committed_revision: int, revision
                      "recorded_participant_ids": participants[:20],
                      "participants_truncated": len(participants) > 20, "cause": cause},
             "note": "Only these recorded fictional fields were checked. Participation is not agency; a causal reference is a recorded link, not proof of motives. No natural-language statement, future outcome, human consent, or authentic-play provenance is certified."}
+
+
+def chronicle(world: WorldState | None, revision: int, view: str) -> dict[str, Any]:
+    """Bounded, presentation-only projection of one committed life.
+
+    The view selects facts, not a new simulation. No implicit recap polling,
+    decision, generated portrait, or inferred familial link is performed.
+    """
+    if view not in ("life", "family", "threads", "finances"):
+        raise ValueError("Choose life, family, threads or finances.")
+    base = {"format": "aetherweave-chronicle-v1", "view": view,
+            "fictional": True, "read_only": True, "revision": revision}
+    if world is None:
+        return {**base, "revision": 0, "stage": "start"}
+    _validate(world, revision)
+    person = world.protagonist()
+    base.update(_identity(world, revision), stage="saved",
+                life_status="alive" if person.death_year is None else "deceased",
+                birth_year=person.birth_year, death_year=person.death_year)
+    if view == "family":
+        return {**base, "family": living_relationships.family_snapshot(world)}
+    if view == "finances":
+        f = person.finances
+        # Do not silently manufacture exact historical cents for legacy saves.
+        if f.money_cents is None:
+            return {**base, "financial_basis": "legacy_rounded",
+                    "balances": {k: f.cents(k) for k in (
+                        "liquid_savings", "annual_income", "real_estate_value",
+                        "depreciating_assets", "debt_principal")}}
+        return {**base, "financial_basis": "canonical_cents",
+                "balances": {k: f.cents(k) for k in (
+                    "liquid_savings", "annual_income", "real_estate_value",
+                    "depreciating_assets", "debt_principal")},
+                "net_worth_cents": f.net_worth_cents}
+    if view == "life":
+        return base
+    actor = person.id
+    threads = []
+    # A bounded recent window is explicitly labeled. Open promises come
+    # from the full ledger, independent of the recent display window.
+    for index in range(len(world.event_log) - 1, max(-1, len(world.event_log) - 257), -1):
+        event = world.event_log[index]
+        if event.origin != living_relationships.ORIGIN or actor not in event.involved:
+            continue
+        kind = living_relationships._kind(event)
+        if kind not in {"promise", *living_relationships.RESOLVED, "apologize", "appreciate"}:
+            continue
+        threads.append({"event_index": index, "year": event.year,
+                        "title": event.title[:120], "kind": kind,
+                        "cause_id": event.cause_id})
+        if len(threads) == 6:
+            break
+    result = {**base, "open_commitments": _commitments(world),
+              "recent_relationship_events": threads, "recent_window": 256,
+              "shared_goal": None, "relationship_journey": None,
+              "npc_goals": []}
+    goal = world.shared_ambition
+    if goal is not None and goal.current_terms.protagonist_id == actor:
+        terms = goal.current_terms
+        last = goal.measurements[-1] if goal.measurements else None
+        result["shared_goal"] = {
+            "participant": world.characters[terms.participant_id].name[:120],
+            "status": goal.status, "review_year": terms.review_year,
+            "deadline_year": terms.deadline_year,
+            "target_cents": terms.combined_target_cents,
+            "last_measurement": None if last is None else {
+                "year": last.year, "event_index": last.event_index,
+                "ready_cents": last.protagonist_ready_cents + last.participant_ready_cents},
+            "consent_event_indices": [c.event_index for c in goal.terms_history[-1].consents],
+        }
+    journey = world.relationship_journey
+    if journey is not None and journey.protagonist_id == actor:
+        result["relationship_journey"] = {
+            "participant": world.characters[journey.participant_id].name[:120],
+            "status": journey.status, "event_index": journey.steps[-1].event_index}
+    agency = world.npc_agency
+    if agency is not None and agency.observer_id == actor:
+        for track in agency.tracks:
+            last = track.initiatives[-1] if track.initiatives else None
+            result["npc_goals"].append({
+                "name": world.characters[track.actor_id].name[:120],
+                "kind": track.skill_id or track.kind, "status": track.status,
+                "deadline_year": track.deadline_year,
+                "event_index": track.activation_event_index if last is None else last.event_index})
+    return result

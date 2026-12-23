@@ -6,14 +6,14 @@
   const {id,method,params}=body;
 - if(method==="server/discover")return json({jsonrpc:"2.0",id,result:{supportedVersions:["2026-07-28"],capabilities:{tools:{},resources:{}}}});
 - if(method==="tools/list")return json({jsonrpc:"2.0",id,result:{tools:strictMcp(env)?tools.filter(t=>MCP_READ_ALLOWLIST.has(t.name)):tools}});
-- if(method==="resources/list")return json({jsonrpc:"2.0",id,result:{resources:[{uri:uiURI,name:"AetherWeave life dashboard",mimeType:"text/html;profile=mcp-app"}]}});
+- if(method==="resources/list")return json({jsonrpc:"2.0",id,result:{resources:[{uri:uiURI,name:"AetherWeave life dashboard",mimeType:"text/html;profile=mcp-app"},{uri:chronicleURI,name:"AetherWeave Living Chronicle",mimeType:"text/html;profile=mcp-app"}]}});
 + if(method==="server/discover")return json({jsonrpc:"2.0",id,result:{resultType:"complete",ttlMs:0,cacheScope:"private",supportedVersions:["2026-07-28"],capabilities:{tools:{},resources:{},extensions:{"io.modelcontextprotocol/ui":{}}}}});
 + if(method==="tools/list")return json({jsonrpc:"2.0",id,result:{resultType:"complete",ttlMs:0,cacheScope:"private",tools:strictMcp(env)?tools.filter(t=>MCP_READ_ALLOWLIST.has(t.name)):tools}});
-+ if(method==="resources/list")return json({jsonrpc:"2.0",id,result:{resultType:"complete",ttlMs:0,cacheScope:"private",resources:[{uri:uiURI,name:"AetherWeave life dashboard",mimeType:"text/html;profile=mcp-app"}]}});
++ if(method==="resources/list")return json({jsonrpc:"2.0",id,result:{resultType:"complete",ttlMs:0,cacheScope:"private",resources:[{uri:uiURI,name:"AetherWeave life dashboard",mimeType:"text/html;profile=mcp-app"},{uri:chronicleURI,name:"AetherWeave Living Chronicle",mimeType:"text/html;profile=mcp-app"}]}});
   if(method==="resources/read"){
-   if(params?.uri!==uiURI)return json({jsonrpc:"2.0",id,error:{code:-32602,message:"Unknown resource"}});
--  return json({jsonrpc:"2.0",id,result:{contents:[{uri:uiURI,mimeType:"text/html;profile=mcp-app",text:dashboard,_meta:{ui:{csp:{connectDomains:[],resourceDomains:[]}}}}]}});
-+  return json({jsonrpc:"2.0",id,result:{resultType:"complete",ttlMs:0,cacheScope:"private",contents:[{uri:uiURI,mimeType:"text/html;profile=mcp-app",text:dashboard,_meta:{ui:{csp:{connectDomains:[],resourceDomains:[]}}}}]}});
+   if(params?.uri!==uiURI&&params?.uri!==chronicleURI)return json({jsonrpc:"2.0",id,error:{code:-32602,message:"Unknown resource"}});
+-  return json({jsonrpc:"2.0",id,result:{contents:[{uri:params.uri,mimeType:"text/html;profile=mcp-app",text:params.uri===uiURI?dashboard:chronicle,_meta:{ui:{csp:{connectDomains:[],resourceDomains:[]}}}}]}});
++  return json({jsonrpc:"2.0",id,result:{resultType:"complete",ttlMs:0,cacheScope:"private",contents:[{uri:params.uri,mimeType:"text/html;profile=mcp-app",text:params.uri===uiURI?dashboard:chronicle,_meta:{ui:{csp:{connectDomains:[],resourceDomains:[]}}}}]}});
   }
   if(method!=="tools/call")return json({jsonrpc:"2.0",id,error:{code:-32601,message:"Unknown method"}});
   const owner=request.headers.get("oai-authenticated-user-id");if(!validText(owner,256)||owner.startsWith("fixture:"))return json({jsonrpc:"2.0",id,error:{code:-32001,message:"Authentication required"}},401);

@@ -38,7 +38,7 @@ if sha(authority_wasm) != '094e136fa41328fcafe06d1c1f64a140ca6a5928afba12bc2d8fa
 (assets/'authority-m1.wasm').write_bytes(authority_wasm)
 registry=(src/'registry.mjs').read_text()
 for f in ('index.js','web.mjs','native-engine.mjs','registry.mjs','pilot-limits.mjs'):shutil.copyfile(src/f,worker/f)
-(worker/'dashboard.mjs').write_text('export const dashboard='+json.dumps((repo/'integrations/chatgpt/turn.html').read_text(),ensure_ascii=False)+';\n')
+(worker/'dashboard.mjs').write_text('export const dashboard='+json.dumps((repo/'integrations/chatgpt/turn.html').read_text(),ensure_ascii=False)+';\n'+'export const chronicle='+json.dumps((repo/'integrations/chatgpt/chronicle.html').read_text(),ensure_ascii=False)+';\n')
 modules={sha(raw['pyodide.asm.wasm']):raw['pyodide.asm.wasm']}
 for n in raw:
     if n.endswith('.whl'):

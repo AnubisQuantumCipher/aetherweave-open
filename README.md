@@ -1,10 +1,29 @@
 # AetherWeave: Sovereign Life Simulator
 
-> **v0.19.0 · Real-World Playtest Readiness.** Verified release-wheel installation, recoverable dashboard entry, honest contact eligibility and mobile/browser qualification. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.19.0) · [Player quickstart](docs/player-quickstart.md).
+> **v0.20.0 · The Living Chronicle.** Conversation first; optional grounded views of a fictional life, family, finances and story threads. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.20.0) · [Player quickstart](docs/player-quickstart.md).
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
+
+## v0.20.0 — The Living Chronicle
+
+- **Conversation is the game.** Ordinary life, contact and family reads do not
+  attach a widget. Ask for the same committed facts in text or voice.
+- **Optional visual Chronicle.** Explicit requests for a visual card display
+  the saved life, recorded parent–child links, individual fictional finances
+  or evidence-linked story threads. Read-only tabs never submit a decision.
+- **Stories grounded in records.** Open promises, recent resolved commitments,
+  shared ambitions, relationship journeys and independent NPC goals are drawn
+  from one committed snapshot. No forecast, inferred marriage or fabricated
+  biography. A recent-window display is not a complete history search.
+- **Existing full dashboard remains optional.** Open it explicitly. If a visual
+  fails, the text result and existing save are still available. No automatic
+  year advancement, storage rewrite or change to the SPARK authority boundary.
+
+[Player quickstart](docs/player-quickstart.md) · [Chronicle qualification scope](reports/living_chronicle_v0.20.0.md).
+Physical iPhone/ChatGPT voice and visual compatibility, external account
+installation and human retention require separate real-world evidence.
 
 ## v0.19.0 — Real-World Playtest Readiness
 
@@ -520,7 +539,7 @@ Drive the TUI from a browser tab instead of a terminal. AetherWeave exposes a pa
 
 ```bash
 uv sync --extra web                    # if you're using uv
-python -m pip install './aetherweave-0.19.0-py3-none-any.whl[web]'  # exact downloaded GitHub wheel
+python -m pip install './aetherweave-0.20.0-py3-none-any.whl[web]'  # exact downloaded GitHub wheel
 pip install textual-serve              # direct install
 ```
 
@@ -550,7 +569,7 @@ Install the optional MCP dependencies from the official source checkout or [veri
 
 ```bash
 uv sync --extra mcp
-# or install the exact GitHub wheel: python -m pip install './aetherweave-0.19.0-py3-none-any.whl[mcp]'
+# or install the exact GitHub wheel: python -m pip install './aetherweave-0.20.0-py3-none-any.whl[mcp]'
 ```
 
 Configure a local MCP-compatible client to launch `aetherweave-mcp` over stdio:

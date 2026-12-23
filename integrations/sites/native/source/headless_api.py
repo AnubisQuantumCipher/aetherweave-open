@@ -267,3 +267,7 @@ def npc_agency_enable(revision: Revision) -> dict[str,Any]:
         return execute(state,"npc_agency_enable",dict(revision=revision))
 
 
+
+def chronicle_summary(view: Literal["life", "family", "threads", "finances"] = "life") -> dict[str, Any]:
+    with _session() as state:
+        return journal.chronicle(state.world, state.revision, view)

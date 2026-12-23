@@ -91,3 +91,18 @@ Install the supported MCP 1.x transport using the declared extras or lockfile. T
 ## v0.19.0 — Real-World Playtest Readiness
 
 Use the [player quickstart](../../../docs/player-quickstart.md). The contact scene includes the exact invitation blocker and shared-goal participant prerequisite; the latter is not a full preview or consent. The UI requires explicit eligibility data, not assumptions. A standalone dashboard entry offers a read-only load; if a host cannot render it, ask the same connected plugin for plain text or open the same signed-in Site. A refused read never queues a decision. Actual browser and iframe emulation qualify the software only; independent real accounts and physical speech clients remain separate.
+
+## v0.20.0 — The Living Chronicle
+
+show_life_card, family_tree, relationship_contacts and
+relationship_scene are ordinary structured reads without UI attachment.
+chronicle_summary(view) supports **life**, **family**, **threads** and
+**finances** in text/voice; render_chronicle(view) returns identical committed
+facts with an optional read-only MCP Apps resource. open_dashboard explicitly
+opens the previous full dashboard. The Chronicle never calls a mutation tool,
+and the browser/stdio/hosted authority and recovery contracts are unchanged.
+Legacy money is labeled as rounded display values; current canonical money
+uses exact cents. Family edges are the existing bounded authoritative kinship
+projection, not inferred marriages. Threads record past and open obligations,
+not predicted outcomes. No new schedule or notification policy is introduced.
+Physical device rendering remains a separate qualification gate.
