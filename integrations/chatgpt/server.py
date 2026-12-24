@@ -92,7 +92,7 @@ def _conversation_card(card: dict[str, Any]) -> dict[str, Any]:
         "mode": "contextual", "shortlist_tool": "voice_plan",
         "all_plans_tool": "year_plan", "commit_tool": "play_planned_year",
         "instruction": "Do not offer the classic categories as the next-year menu. "
-        "Call voice_plan for contextual suggestions (optional focus or contact), "
+        "Call voice_plan for contextual suggestions (goal objective and constraint, or focus/contact), "
         "year_plan for all actual offers. Commit only the exact selected plan and revision.",
     }}
 
@@ -342,12 +342,15 @@ def _conversation_blocked(state: Session) -> bool:
     return state.revision >= 1000 or state.legacy is not None or (state.favor is not None and state.favor.offered)
 
 @app.tool(annotations=READ)
-def voice_plan(plan_id: Annotated[str, Field(max_length=80)] = "", target_id: Annotated[str, Field(max_length=200)] = "", focus: Literal["", "career", "finances", "health", "relationships", "education", "skills", "family"] = "") -> dict[str, Any]:
-    """Default next-year choice tool: read up to three eligible contextual plans, filter by focus/contact, or inspect an exact offered ID. Use year_plan for all choices. Never estimate a specific future outcome."""
+def voice_plan(plan_id: Annotated[str, Field(max_length=80)] = "", target_id: Annotated[str, Field(max_length=200)] = "", focus: Literal["", "career", "finances", "health", "relationships", "education", "skills", "family"] = "",
+               objective: Literal["", "home_savings", "career", "wellbeing", "education", "skills", "family", "relationship", "dating", "shared_home"] = "",
+               constraint: Literal["", "protect_stress", "protect_savings"] = "",
+               contact_name: Annotated[str, Field(max_length=160)] = "") -> dict[str, Any]:
+    """Read contextual plans or compare a player's natural-language goal by mapping to objective and constraint. For saving for a home without worsening stress use home_savings/protect_stress. Resolve named contacts explicitly, never guess. Discuss measured tradeoffs; no prediction or commit. Use year_plan for all offers; commit only an explicit exact plan and revision."""
     with _session() as state:
         if state.world is None:
             return {"stage":"start","revision":0,"choices":[]}
-        return conversation.voice_plan(state.world,state.revision,plan_id,target_id,blocked=_conversation_blocked(state),focus=focus)
+        return conversation.voice_plan(state.world,state.revision,plan_id,target_id,blocked=_conversation_blocked(state),focus=focus, objective=objective, constraint=constraint, contact_name=contact_name)
 
 
 @app.tool(annotations=READ)

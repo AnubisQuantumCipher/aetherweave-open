@@ -99,3 +99,16 @@ uses exact cents. Family edges are the existing bounded authoritative kinship
 projection, not inferred marriages. Threads record past and open obligations,
 not predicted outcomes. No new schedule or notification policy is introduced.
 Physical device rendering remains a separate qualification gate.
+
+### Intent & Consequence (v0.22.0)
+
+When the player expresses a compound objective, use the read-only
+`voice_plan` objective and constraint arguments (for example
+`objective="home_savings", constraint="protect_stress"`), compare the
+actual offers, and distinguish the prior measured result from a forecast.
+A named relationship objective may use `contact_name` or an exact
+`target_id`; do not guess when multiple names match. Dating or shared
+home-readiness uses the existing independent preview tools after
+eligibility. A discussion does not enroll, commit, purchase, or advance
+the world. Only an explicitly confirmed exact offered plan and current
+revision can commit the next fictional year.

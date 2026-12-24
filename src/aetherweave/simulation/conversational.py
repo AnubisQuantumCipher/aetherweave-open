@@ -10,7 +10,7 @@ import math
 
 from aetherweave.models import WorldState
 from aetherweave.models.family import FamilyTree
-from aetherweave.simulation import living_relationships, year_plan
+from aetherweave.simulation import living_relationships, year_plan, player_intent
 
 MAX_SPOKEN_CHOICES = 3
 MAX_ID = 200
@@ -53,7 +53,8 @@ def _attitudes(world: WorldState, target_id: str) -> dict[str, Any]:
 
 
 def voice_plan(world: WorldState, revision: int, plan_id: str = "",
-               target_id: str = "", blocked: bool = False, focus: str = "") -> dict[str, Any]:
+               target_id: str = "", blocked: bool = False, focus: str = "",
+               objective: str = "", constraint: str = "", contact_name: str = "") -> dict[str, Any]:
     """Offer at most three actual plans, or explain one exact offered ID.
 
     A contact supplied for context is never treated as a target of a plan
@@ -62,6 +63,10 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
     _validate(revision, blocked)
     _identifier(plan_id, optional=True, limit=80)
     _identifier(target_id, optional=True)
+    if objective or constraint or contact_name:
+        if plan_id or focus:
+            raise ValueError("Compare an objective or inspect a focus/plan separately.")
+        return player_intent.compare(world, revision, objective, constraint, target_id, contact_name, blocked)
     focuses = {"": (), "career": ("career_push", "education_study", "education_work", "practice:programming"),
                 "finances": ("financial_focus", "career_push", "education_work"),
                 "health": ("restore_balance", "health_focus", "practice:fitness"),
@@ -94,7 +99,8 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
         keys = list(dict.fromkeys(
             ([f"bond:{target_id}"] if target_id and focus in ("", "relationships", "family") else []) +
             [c["id"] for prefix in focuses[focus] for c in choices
-             if c["id"] == prefix or (prefix.endswith(":") and c["id"].startswith(prefix))]))
+             if (c["id"] == prefix or (prefix.endswith(":") and c["id"].startswith(prefix)))
+             and (not target_id or c["target_id"] == target_id)]))
         relevant = [by_id[key] for key in keys if key in by_id]
         # An empty focus is explicit rather than silently substituting unrelated options.
         recommended = relevant
@@ -111,7 +117,7 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
     elif spoken:
         # Short check-in first; each full rationale/tradeoff remains in the
         # exact offered choice and can be explained on request.
-        summary = guide["moment"]["headline"] + " " + " ".join(
+        summary = (guide["moment"]["headline"] + " " if not focus and not target_id else "") + " ".join(
             f"{i}. {c['label']}." for i, c in enumerate(spoken, start=1))
         summary += f" {len(choices)} plans are available; ask for all plans or a tradeoff, or choose one explicitly."
     else:
@@ -129,7 +135,7 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
             "choices": spoken, "total_choices": len(choices), "selected": selected,
             "focus": focus or None, "all_plans_tool": "year_plan",
             "focus_note": "Only currently eligible plans matching this focus or named contact; not a predicted outcome." if focus or target_id else None,
-            "contact_context": context, "moment": guide["moment"],
+            "contact_context": context, "moment": guide["moment"] if not focus and not target_id else None,
             "commit_instruction": "Do not commit from discussion alone. Only after the player "
                                   "explicitly chooses one plan, call play_planned_year with its "
                                   "exact ID and this revision. That advances exactly one fictional year.",

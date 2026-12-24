@@ -92,6 +92,15 @@ Install the supported MCP 1.x transport using the declared extras or lockfile. T
 
 Use the [player quickstart](../../../docs/player-quickstart.md). The contact scene includes the exact invitation blocker and shared-goal participant prerequisite; the latter is not a full preview or consent. The UI requires explicit eligibility data, not assumptions. A standalone dashboard entry offers a read-only load; if a host cannot render it, ask the same connected plugin for plain text or open the same signed-in Site. A refused read never queues a decision. Actual browser and iframe emulation qualify the software only; independent real accounts and physical speech clients remain separate.
 
+## v0.22.0 — Intent & Consequence
+
+Use voice_plan with objective and optional constraint to compare actual
+eligible plans across categories, retrieve prior measured annual results,
+and resolve named contacts without substituting a namesake.
+The browser offers the same comparison. For dating or shared-home terms
+use the existing exact preview and confirmation workflow. Discussions do
+not save new goals or change any world record.
+
 ## v0.21.0 — Living Choices
 
 Normal MCP status, recap and returned playing cards hide the old generic

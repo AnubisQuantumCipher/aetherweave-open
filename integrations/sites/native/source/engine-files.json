@@ -140,6 +140,7 @@
   "src/aetherweave/simulation/classifier_patterns/paranormal_mythic.py",
   "src/aetherweave/simulation/classifier_patterns/relationships_adult.py",
   "src/aetherweave/simulation/conversational.py",
+  "src/aetherweave/simulation/player_intent.py",
   "src/aetherweave/simulation/engine.py",
   "src/aetherweave/simulation/event_stream.py",
   "src/aetherweave/simulation/events.py",

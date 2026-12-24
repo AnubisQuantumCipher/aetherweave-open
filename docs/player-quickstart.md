@@ -1,4 +1,10 @@
-# Start your own life (v0.21.0 prerelease)
+# Start your own life (v0.22.0 prerelease)
+
+For a compound goal, say “Help me save for a home without making stress worse.”
+Ask for the actual comparison and then explicitly choose one offered plan if
+you accept its tradeoff. After a year, ask what actually changed. The game
+records observed savings/stress differences; no plan guarantees next year's
+result. If a name is ambiguous, select the recorded person before any preview.
 
 AetherWeave is a fictional, player-controlled life simulation. You can ask
 questions, recall memories and talk through choices without moving time.
@@ -46,16 +52,16 @@ Once the chosen prerelease is published, in an empty directory with Python
 3.11 or newer, download its exact versioned wheel and qualification manifest:
 
 ```sh
-base=https://github.com/AnubisQuantumCipher/aetherweave-open/releases/download/v0.21.0
-curl --fail --location --output aetherweave-0.21.0-py3-none-any.whl "$base/aetherweave-0.21.0-py3-none-any.whl"
+base=https://github.com/AnubisQuantumCipher/aetherweave-open/releases/download/v0.22.0
+curl --fail --location --output aetherweave-0.22.0-py3-none-any.whl "$base/aetherweave-0.22.0-py3-none-any.whl"
 curl --fail --location --output qualification-manifest.json "$base/qualification-manifest.json"
 python3 - <<'PY'
 import hashlib, json, pathlib
-wheel = pathlib.Path("aetherweave-0.21.0-py3-none-any.whl")
+wheel = pathlib.Path("aetherweave-0.22.0-py3-none-any.whl")
 manifest = json.loads(pathlib.Path("qualification-manifest.json").read_text())
 entry = manifest["artifacts"][wheel.name]
 if (manifest["repository"] != "AnubisQuantumCipher/aetherweave-open"
-        or manifest["tag"] != "v0.21.0"
+        or manifest["tag"] != "v0.22.0"
         or entry["bytes"] != wheel.stat().st_size
         or entry["digest"] != "sha256:" + hashlib.sha256(wheel.read_bytes()).hexdigest()):
     raise SystemExit("Wheel verification failed: do not install")
@@ -63,7 +69,7 @@ print("Verified release wheel bytes")
 PY
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install './aetherweave-0.21.0-py3-none-any.whl[mcp,web]'
+python -m pip install './aetherweave-0.22.0-py3-none-any.whl[mcp,web]'
 aetherweave --help
 ```
 

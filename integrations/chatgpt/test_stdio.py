@@ -53,6 +53,10 @@ async def smoke() -> None:
             assert voice["revision"] == state["revision"] and voice["read_only"]
             assert [c["id"] for c in voice["choices"]] == guided["guide"]["recommended_choice_ids"]
             assert (await call("voice_plan", plan_id=voice["choices"][0]["id"]))["selected"]["id"] == voice["choices"][0]["id"]
+            compound = await call("voice_plan", objective="home_savings", constraint="protect_stress")
+            assert compound["constraint_guaranteed"] is False
+            assert compound["blocker"] and any(c["id"] == "restore_balance" for c in compound["choices"])
+            assert await call("show_life_card") == state
             assert (await call("life_recap", opt_in=False))["status"] == "opt_in_required"
             assert (await call("life_recap", opt_in=True))["revision"] == state["revision"]
             assert (await call("life_journal", limit=1))["format"] == "aetherweave-life-journal-v1"
@@ -115,6 +119,9 @@ async def smoke() -> None:
             back = await call("year_plan")
             assert back["guide"]["phase"] == "returning"
             assert back["guide"]["recent_evidence"] == committed["plan_receipt"]["path_evidence"]
+            tracked = await call("voice_plan", objective="career", constraint="protect_stress")
+            assert tracked["last_outcome"] == committed["plan_receipt"]["path_evidence"]
+            assert (await call("show_life_card"))["revision"] == committed["revision"]
             print(f"PASS: 34 MCP tools, {years} years, handoff to {heir['name']}, "
                   "share decision and rejected duplicate; heir continued another year.")
 

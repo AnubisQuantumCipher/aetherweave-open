@@ -1,10 +1,32 @@
 # AetherWeave: Sovereign Life Simulator
 
-> **v0.21.0 · Living Choices.** Decision guidance that responds to the committed life, with recorded contact ages and clear eligibility. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.21.0) · [Player quickstart](docs/player-quickstart.md).
+> **v0.22.0 · Intent & Consequence.** Compare the goals and constraints you express against current plans, then recall their measured consequences. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.22.0) · [Player quickstart](docs/player-quickstart.md).
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
+
+## v0.22.0 — Intent & Consequence
+
+- Say “Help me save for a home without making stress worse.” Map the
+  request to `voice_plan(objective="home_savings", constraint="protect_stress")`.
+  It compares existing budget, recovery and career offers across categories.
+  No option guarantees both a future balance and a stress outcome.
+- Read measured current finances and stress, previous annual evidence and
+  any recorded aspirations or active shared home-readiness agreement. A
+  high-stress or previously missed constraint changes the suggested discussion.
+- For a named contact, require an exact recorded identity. Ambiguous names
+  ask for clarification; age and existing eligibility blockers are surfaced.
+  Dating and shared-home requests lead to the existing independent previews,
+  never an inferred commitment, substitution or property purchase.
+- The browser and conversational clients use the same read-only comparison.
+  Only an explicitly confirmed offered plan advances one fictional year.
+  No new goal is persisted merely by asking; current scope is a bounded
+  objective/constraint vocabulary, not arbitrary planning or free-text mutation.
+
+See [original roadmap reconciliation and scope](reports/intent_consequence_v0.22.0.md).
+Physical device, second-account installation and independent human engagement
+remain separate qualification gates.
 
 ## v0.21.0 — Living Choices
 

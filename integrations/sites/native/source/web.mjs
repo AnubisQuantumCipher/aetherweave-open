@@ -162,12 +162,28 @@ function renderPlan(x,showAll=false){
   button(c.label,()=>{if(busy)return;if(confirm('Use this plan and advance one fictional year?'))run('play_planned_year',{revision:x.revision,plan_id:c.id});},false,section);
  }
  if(guide&&!showAll&&list.length<choices.length)button('See all '+choices.length+' plans',()=>renderPlan(x,true),true);
+ if(choices.length){
+  button('Compare saving for a home and stress',()=>read('voice_plan',{objective:'home_savings',constraint:'protect_stress'},renderIntent),true);
+  button('Compare career and savings',()=>read('voice_plan',{objective:'career',constraint:'protect_savings'},renderIntent),true);
+ }
+
  if(guide?.memory_lead){
   const m=guide.memory_lead;
   button('Recall '+m.name+' · recorded '+m.year+' (evidence #'+m.event_index+')',()=>read('inspect_contact',{target_id:m.target_id,memory_year:m.year},x=>renderScene(x,m.target_id)),true);
  }
  if(guide?.moment?.contact){const c=guide.moment.contact;button('Talk to '+c.name,()=>openScene(c.target_id),true);}
  if(!choices.length&&!guide)$('story').textContent='No yearly plan is currently available.';
+}
+function renderIntent(x){
+ const last=x.last_outcome;
+ resetSection('Your goal and tradeoffs',String(x.spoken_summary??x.notice??x.error??'No current comparison.')+
+   (last?goalNL+goalNL+pathSummary({recent:[last]}):'')+goalNL+(x.uncertainty??''));
+ for(const c of x.choices??[]){
+  const section=document.createElement('article');section.className='plan-choice';$('choices').append(section);
+  const line=document.createElement('p');line.textContent=c.reason+' — '+c.tradeoff;section.append(line);
+  button(c.label,()=>{if(!busy&&confirm('Use this exact plan and advance one fictional year?'))run('play_planned_year',{revision:x.revision,plan_id:c.id});},false,section);
+ }
+ button('Back to yearly choices',()=>read('year_plan',{},renderPlan),true);
 }
 function openScene(id,topic=''){return read('relationship_scene',{target_id:id,topic},x=>renderScene(x,id));}
 function renderFamily(f){
