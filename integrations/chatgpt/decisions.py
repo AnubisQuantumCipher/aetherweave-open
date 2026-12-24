@@ -199,6 +199,58 @@ def _answer_family_offer(state, next_revision, revision: Revision, choice_id: st
     return _card(state)
 
 
+def _open_sibling_offer(state, target_id):
+    """Expose only a current modeled response with its matching callback and cause."""
+    world, favor = state.world, state.favor
+    if (not favor or not favor.offered or favor.sibling_id != target_id or state.legacy
+            or state.revision >= 1000 or not 0 <= favor.cause < len(world.event_log)):
+        return None
+    root = world.event_log[favor.cause]
+    if (root.tags != ["family", "inheritance"] or root.year + 3 != favor.ready_year
+            or not favor.ready_year <= world.current_year <= favor.ready_year + 4):
+        return None
+    index = None
+    for i in range(favor.cause + 1, len(world.event_log)):
+        event = world.event_log[i]
+        if event.origin != "rule:family_callback" or event.cause_id != favor.cause:
+            continue
+        if (index is not None or event.tags != ["family", "callback"]
+                or event.title != "A sibling remembers" or event.year != world.current_year
+                or event.involved != [target_id, world.protagonist_id]):
+            return None
+        index = i
+    if index is None:
+        return None
+    card = offer_card(world, favor)
+    return {"tool": "answer_family_offer", "event_index": index, "cause_index": favor.cause,
+            "cents": card["cents"], "choices": card["choices"], "revision": state.revision,
+            "note": "Recorded offer only. No money has moved. The player must explicitly accept or decline."}
+
+
+def contact_read(state, target_id, topic, *, brief=False, memory_year=None):
+    from aetherweave.simulation import conversational
+
+    blocked = state.revision >= 1000 or state.legacy is not None or bool(state.favor and state.favor.offered)
+    if brief:
+        result = conversational.contact_brief(state.world, state.revision, target_id, topic,
+                                              memory_year, blocked=blocked)
+    else:
+        result = relationships.scene(state.world, target_id, topic)
+        result.update(revision=state.revision, read_only=True)
+        if blocked:
+            conversational.block_contact_choices(result)
+    if not topic.strip() and memory_year is None:
+        offer = _open_sibling_offer(state, target_id)
+        if offer:
+            result["npc_offer"] = offer
+            note = (f"Open family offer #{offer['event_index']} for ${offer['cents']/100:,.2f} "
+                    f"from the inheritance decision #{offer['cause_index']}. {offer['note']}")
+            result["topic_note"] = note
+            if brief:
+                result["spoken_summary"] += " " + note
+    return result
+
+
 def _relationship_interact(state, next_revision, revision: Revision, target_id: str, action: str,
                             evidence: int | None = None) -> dict[str, Any]:
     """Only on explicit player choice, commit one offered relationship action. No year advances."""
@@ -505,6 +557,9 @@ def _life_action_decide(state,next_revision,revision,kind,parameters,offer_diges
     extra = {}
     if kind == "everyday":
         from aetherweave.simulation import personal_contracts, rental
+        if parameters["actions"][0]["kind"] == personal_contracts.COUNT:
+            extra[personal_contracts.COUNT] = personal_contracts.count_receipt(
+                state.world, staged, len(staged.event_log) - 2, settled=True)
         if parameters["actions"][0]["kind"] in rental.KINDS:
             ledger = personal_contracts.Ledger(staged, staged.protagonist_id)
             extra["room_v1"] = rental.receipt(state.world, staged, ledger, int(event.impacts["spent_cents"]))

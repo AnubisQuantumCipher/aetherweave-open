@@ -92,3 +92,73 @@ def test_matching_coach_survives_truncation_without_inventing_consent_or_cause(f
     assert view["reply"] == living_relationships.scene(world, target)["reply"]
     assert view["next_step"] is None and not view["choices"]
     assert world.model_dump_json() == before
+
+
+def test_questions_offer_distinct_read_only_invitations(family):
+    from aetherweave.simulation import living_moments
+
+    world, target, baby = family
+    before = world.model_dump_json()
+    questions = [("Mom, can we talk about the bullying at school?", "walk", "safer", 0),
+                 (f"How is {baby} doing?", "park", "born", 1)]
+    for question, activity, word, index in questions:
+        view = conversational.contact_brief(world, 9, target, question)
+        assert word in view["reply"] and view["reply_is_simulated"]
+        assert activity in view["spoken_summary"] and "No invitation" in view["spoken_summary"]
+        invitation = view["topic_preview"]
+        assert invitation["event_index"] == view["topic_context"]["event_index"] == index
+        assert invitation["args"] == dict(target_id=target, activities=[activity], mode="social", budget_cents=0)
+        prediction = living_moments.preview(world, **invitation["args"])
+        assert prediction["quoted_cents"] == 0 and prediction["response"] == "accept"
+        assert "topic_preview" not in conversational.contact_brief(world, 9, target, question, blocked=True)
+    assert world.model_dump_json() == before
+    world.graph.get(target, world.protagonist_id).trust = 5
+    guarded = conversational.contact_brief(world, 9, target, baby)
+    assert "topic_preview" not in guarded and guarded["next_step"] is None
+    assert living_moments.preview(world, **invitation["args"])["response"] == "decline"
+
+
+def test_unsupported_premises_do_not_authorize_followups(family):
+    world, target, _ = family
+    before = world.model_dump_json()
+    for question in ("Did you bully me?", "You saw the bullying?", "How is baby Nori doing?",
+                     "Did you have a baby?", "baby Mikael recovered", "Did you promise me?"):
+        view = conversational.contact_brief(world, 9, target, question)
+        assert view["topic_context"] is None and "confirm" in view["reply"]
+        assert view["next_step"] is None and "topic_preview" not in view and "npc_offer" not in view
+    assert world.model_dump_json() == before
+
+
+def test_player_promise_is_not_an_npc_offer(family):
+    world, target, _ = family
+    living_relationships.interact(world, target, "make_promise")
+    world.current_year += 1
+    view = conversational.contact_brief(world, 10, target, "my promise")
+    assert "You promised" in view["reply"] and "npc_offer" not in view
+    assert living_relationships.scene(world, target, "Did you promise me?")["topic_context"] is None
+    index = view["topic_context"]["event_index"]
+    assert view["next_step"]["action"] == "keep_promise" and view["next_step"]["evidence"] == index
+    before = world.model_dump_json()
+    with pytest.raises(ValueError):
+        living_relationships.interact(world, target, "keep_promise", index - 1)
+    assert before == world.model_dump_json()
+    living_relationships.interact(world, target, "keep_promise", index)
+    after = living_relationships.scene(world, target, "my promise")
+    assert after["topic_context"]["kind"] == "kept" and "made time" in after["reply"]
+    assert after["pending_promises"] == []
+
+
+def test_multiple_births_require_name_or_year(family):
+    world, target, baby = family
+    first = world.current_year
+    mother = world.characters[target]
+    world.current_year += 1
+    child = NpcBackgroundAgent()._maybe_npc_child(world, mother, world.current_year, Random(31))
+    assert child and child.name.split()[0] != baby.split()[1]
+    world.event_log.append(_npc_child_event(world, world.current_year, mother, child))
+    ambiguous = living_relationships.scene(world, target, "baby")
+    assert ambiguous["topic_context"] is None and "topic_preview" not in ambiguous
+    named = living_relationships.scene(world, target, baby)
+    dated = living_relationships.scene(world, target, "baby", memory_year=first)
+    assert named["topic_context"] == dated["topic_context"]
+    assert named["topic_context"]["year"] == first

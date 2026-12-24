@@ -153,3 +153,47 @@ run('renderRoom(current,rooms)');
 assert.match(get('story').textContent,/Occupied.*evidence #24/s);
 assert.match(labels(),/Preview Leave rented room/);
 console.log('PASS room affordability guard, preview only, occupancy and voluntary exit');
+
+context.paySummary=structuredClone(summary);
+context.paySummary.finances.payroll={budget_event_index:12,settlement_wage_cents:4340000,
+ employed:true,sick_pay_percent:100,intensive_study_attended:true,study_pay_percent:70,
+ wage_reduction_cents:1302000,separate_tuition_debit_cents:0,after_tax_cents:2430400};
+const payText=run('yearText(paySummary)');
+assert.match(payText,/Wage at settlement \$43400.00/);
+assert.match(payText,/Attended intensive study · 70% pay/);
+assert.match(payText,/Wage reduction \$13020.00 · Separate tuition debit \$0.00/);
+assert.match(payText,/After tax \$24304.00/);
+context.paySummary.finances.payroll.budget_event_index=11;
+assert.doesNotMatch(run('yearText(paySummary)'),/Wage at settlement/);
+console.log('PASS annual payroll reconciliation and mismatched evidence fallback');
+context.paySummary.finances.prior_vocational_fees={paid_cents:5000,step_indices:[3,4],note:'Already reflected in cash.'};
+assert.match(run('yearText(paySummary)'),/already paid \$50.00 · #3, #4/);
+
+context.topic={...scene,topic_context:{event_index:4},topic_preview:{event_index:4,tool:'preview_living_moment',
+ args:{activities:['walk'],mode:'social',target_id:'mother',budget_cents:0}}};
+run('renderScene({...topic,revision:current.revision,epoch:current.epoch},"mother")');
+get('choices').children.find(el=>el.textContent==='Preview a walk together').onclick();
+await new Promise(resolve=>setImmediate(resolve));
+assert.deepEqual(requested,{name:'preview_living_moment',args:context.topic.topic_preview.args});
+run('renderScene({...topic,topic_context:{event_index:7}},"mother")');
+assert.doesNotMatch(labels(),/Preview a walk/);
+run('renderScene({...topic,pending:true},"mother")');
+assert.equal(get('choices').children.length,0);
+console.log('PASS topic evidence, read-only invitation and pending controls');
+
+context.jobView={kind:'everyday',availability:{kind_blockers:{inventory_count_v1:null},
+ contracts:{pay_timing:'Separate inventory job'}}};
+run('renderLifeActionCatalog({...current,kinds:[jobView]})');
+get('choices').children.find(el=>el.textContent.startsWith('Preview inventory')).onclick();
+await new Promise(resolve=>setImmediate(resolve));
+assert.deepEqual(requested,{name:'preview_life_action',args:{kind:'everyday',parameters:{
+ budget_cents:0,actions:[{kind:'inventory_count_v1',subject:'inventory',minutes:120,amount_cents:0}]}}});
+context.jobView.availability.kind_blockers.inventory_count_v1='Already paid';
+run('renderLifeActionCatalog({...current,kinds:[jobView]})');
+assert.doesNotMatch(labels(),/Preview inventory/);
+run('renderLifeActionPreview({...current,kind:"everyday",quoted_cents:0,inventory_count_v1:{cash_before_cents:0,cash_after_cents:2560}})');
+assert.match(get('story').textContent,/Projected cash \$0.00 → \$25.60/);
+context.paySummary.finances.inventory_count_v1={step_index:10,task_net_cents:2560,withheld_cents:640,
+ combined_net_earnings_cents:2432960,note:'Previously settled.'};
+assert.match(run('yearText(paySummary)'),/Inventory job #10 · Already paid \$25.60.*Combined net earnings before expenses \$24329.60/s);
+console.log('PASS inventory preview only, cap and separate annual earnings');

@@ -88,12 +88,17 @@ def verify_lifecycle_transition(before: WorldState, after: WorldState, action: s
     budgets = [e for e in new_events if "household_budget_v2" in e.tags or rental.BUDGET in e.tags]
     if len(budgets) > 1:
         raise ValueError("Duplicate annual household budget")
+    from .budget_policy import wage_receipt
+    if not budgets and getattr(after, "_annual_wage_basis", None) is not None:
+        raise ValueError("Annual wage posting lacks its household receipt")
     for ev in budgets:
         if (ev.year != year or ev.actor_id != pid or ev.involved != [pid]
                 or ev.origin != "agent:finances" or year-prior[pid].birth_year < 18):
             raise ValueError("Misattributed household budget")
         rental.check_link(ev, rental.settlement(before, pid, year))
         verify_budget_receipt(ev)
+        if wage_receipt(after, ev) is None:
+            raise ValueError("New annual budget lacks its wage basis")
     deceased = {cid for cid, old in prior.items()
                 if old.death_year is None and after.characters[cid].death_year is not None}
     for cid in deceased:

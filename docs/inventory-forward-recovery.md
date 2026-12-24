@@ -1,0 +1,7 @@
+# Inventory action: forward-compatible recovery
+
+The event reader in v0.30 recognizes the new inventory activity. An earlier version may reject any save that contains it. The versioned release and a separately sealed pause-only runtime must be retained before enabling this feature in owner-only playtest. A version number alone is not sufficient: identify the exact build and runtime file digests.
+
+If new inventory work must be stopped, deploy the compatible pause-only runtime built from the same qualified source with only the two-line inventory blocker injected by the synthetic recovery builder. Do not deploy an older engine, erase a save, restore an old snapshot over newer progress, or silently cancel work. A prior confirmed payment remains recorded. A pending old offer is refused by the pause engine, or a reservation that cannot be resolved by retry may be explicitly cancelled through the existing revision-bound control. A concurrently completed job is preserved. No duplicate payment is allowed.
+
+Before an actual recovery deployment, read and verify the latest signed private save, the separate shared player's committed revision, pending state, access policy and exact recovery build identity. Recheck after deployment; preserve the latest legitimate state and do not widen access. The operator must qualify the pause runtime against the actual private and shared workers in isolated worlds before enabling paid inventory work. This is not an automatic rollback or evidence of physical-device or customer-ready qualification.

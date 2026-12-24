@@ -47,6 +47,7 @@ REQUIRED = {
         "Run node test-guided-restart.mjs", "Run node test-recovery.mjs",
         "Run node tests/shared-native.mjs", "Run node tests/shared-ui.mjs",
         "Studio purchase authority and portable restore",
+        "Payroll, grounded topics and compatible inventory recovery",
         "Shared Site and MCP with disposable SQLite and reference engine",
         "Run node test-epoch.mjs", "Run python3 test-wasm-profile.py",
         "Run node test-financial-hosted.mjs", "Run node test-capacity.mjs",

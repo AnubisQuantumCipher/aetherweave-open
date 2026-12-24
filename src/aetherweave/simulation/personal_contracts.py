@@ -7,8 +7,49 @@ from collections import Counter
 from aetherweave.models.money import MAX_CENTS
 from . import life_extensions as extensions, rental
 
+# Fixed-price inventory count, independent of the career wage and annual tax base.
+COUNT = "inventory_count_v1"
+COUNT_MINUTES = 120
+COUNT_GROSS = 3200
+COUNT_TAX = 640
+COUNT_NET = COUNT_GROSS - COUNT_TAX
+COUNT_EFFECTS = {"task_gross_cents": COUNT_GROSS, "withheld_cents": COUNT_TAX,
+                 "task_net_cents": COUNT_NET}
+COUNT_NOTE = ("Separate inventory job, once per adult per year. Two hours for $32.00 gross, "
+              "$6.40 withheld and $25.60 cash on confirmation. No annual salary advance.")
+
+
+def count_blocker(person, ledger):
+    if ledger.sessions[COUNT, "inventory"]:
+        return "Inventory count already paid this year."
+    if person.finances.cents("liquid_savings") > MAX_CENTS - COUNT_NET:
+        return "Inventory pay would exceed the cash limit."
+    return None
+
+
+def count_receipt(before, after, index, *, settled):
+    person = before.protagonist()
+    opening = person.finances.cents("liquid_savings")
+    closing = after.protagonist().finances.cents("liquid_savings")
+    if (person.id != after.protagonist_id or before.current_year != after.current_year
+            or closing != opening + COUNT_NET or index != len(before.event_log) + 1
+            or person.finances.cents("annual_income") != after.protagonist().finances.cents("annual_income")):
+        raise ValueError("Inventory payment does not reconcile.")
+    if settled:
+        event = after.event_log[index]
+        if (event.actor_id != person.id or event.year != before.current_year
+                or event.origin != "rule:everyday_agency" or json.loads(event.tags[4])["kind"] != COUNT
+                or any(event.impacts.get(k) != v for k, v in COUNT_EFFECTS.items())):
+            raise ValueError("Inventory receipt lacks a matching step.")
+    return {"job": COUNT, "actor_id": person.id, "year": before.current_year,
+            "step_index": index, "settled": settled, "minutes": COUNT_MINUTES,
+            **COUNT_EFFECTS, "cash_before_cents": opening, "cash_after_cents": closing,
+            "salary_advance_cents": 0, "annual_task_residual_cents": 0}
+
+
 # label, category, price (fictional cents), minimum session, exact effect keys
 RULES = {
+    COUNT: ("Count inventory", "career", 0, COUNT_MINUTES, set(COUNT_EFFECTS)),
     rental.RENT: ("Rent a local room", "decision", rental.PRICE, 30, set()),
     rental.EXIT: ("Leave rented room", "decision", 0, 15, set()),
     "buy_title": ("Buy a studio title", "decision", 3_000_000, 90, {"asset_value_delta_cents"}),
@@ -62,12 +103,16 @@ BOUNDS = {
 }
 
 BOUNDS.update(extensions.BOUNDS)
+BOUNDS.update({k: (v, v) for k, v in COUNT_EFFECTS.items()})
 
 def check(s):
     kind, name = s["kind"], s["subject"]
     if s["minutes"] < RULES[kind][3]:
         raise ValueError(f"Allow at least {RULES[kind][3]} minutes for {kind}.")
+    if kind == COUNT and s["minutes"] != COUNT_MINUTES:
+        raise ValueError("Inventory count takes exactly 120 minutes.")
     choices = {
+        COUNT: {"inventory"},
         "course": COURSES,
         "project": PROJECTS,
         "appointment": CLINICS,
@@ -389,6 +434,7 @@ class Ledger:
         room = rental.terms(world, self)
         local = [item for item in locations if item["id"] == room["location_id"]]
         subjects = {
+            COUNT: [{"id": "inventory", "label": "Inventory count"}],
             rental.RENT: local if adult and not room["paid_cents"] and not self.home else [],
             rental.EXIT: local if room["occupied"] else [],
             "marriage_talk": romantic_subjects,
@@ -443,7 +489,7 @@ class Ledger:
                 if adult else "No personal invoices before age 18. No household payer is recorded here."
             ),
             "housing_scope": "A studio title establishes ownership. Moving in is separate. A local room gives temporary occupancy only.",
-            "pay_timing": "Job offers and work shifts pay no immediate wages. Earnings are assessed during annual processing.",
+            "pay_timing": "Job offers and work shifts pay no immediate wages. Earnings are assessed during annual processing. " + COUNT_NOTE,
             "rules": {
                 k: {
                     "label": v[0],
@@ -473,6 +519,12 @@ def apply(world, ledger, s, effects, delta):
     hours = minutes / 60
     if k in extensions.RULES:
         extensions.apply(world,ledger,s,effects,delta)
+    elif k == COUNT:
+        blocker = count_blocker(p, ledger)
+        if blocker:
+            raise ValueError(blocker)
+        p.finances.post("liquid_savings", credit=COUNT_NET)
+        effects.update(COUNT_EFFECTS)
     elif k in rental.KINDS:
         if (name not in world.locations or world.locations[name].id != name
                 or p.location_id != name or ledger.housemate):
@@ -730,6 +782,11 @@ def validate(world):
             for j in journeys
         ):
             raise ValueError("Unilateral move would override a shared household.")
+        if k == COUNT:
+            attempts[actor, k, e.year] += 1
+            if (attempts[actor, k, e.year] != 1 or e.year - world.characters[actor].birth_year >= 73
+                    or any(e.impacts.get(key) != value for key, value in COUNT_EFFECTS.items())):
+                raise ValueError("Invalid or repeated inventory payment.")
         if k in {"care_visit", "appointment", "project"}:
             attempts[actor, name, k, e.year] += 1
             if (

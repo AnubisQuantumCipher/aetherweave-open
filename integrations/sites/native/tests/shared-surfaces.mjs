@@ -130,6 +130,13 @@ async function cancelPending(request,state,epoch){
  const blocked=(await request(true,'year_plan')).result;
  assert.equal(blocked.pending.job_id,queued.job_id);
  assert.deepEqual(blocked.choices,[]);
+ for(const site of [true,false]){
+  const pending=await request(site,'relationship_scene',{target_id:'mother_of_prot_1',topic:'bullying'});
+  const scene=site?pending.result:pending.structuredContent;
+  assert.equal(scene.pending.job_id,queued.job_id);
+  assert.deepEqual(scene.choices,[]);
+  assert.equal(scene.topic_preview,undefined);
+ }
  const cancelled=(await request(true,'cancel_pending',exact)).result;
  assert.equal(cancelled.status,'cancelled');
  const retry=await request(false,'retry_pending',{job_id:queued.job_id,epoch});
@@ -144,6 +151,15 @@ async function interleave(request,state,epoch){
  const original=state();
  const scene=(await request(true,'relationship_scene',{target_id})).result;
  assert.match(scene.proposal_blocker,/18/);
+ const question={target_id,topic:'How is baby Nori doing?'};
+ const unknown=(await request(true,'relationship_scene',question)).result;
+ const brief=(await request(false,'inspect_contact',question)).structuredContent;
+ assert.equal(unknown.reply,brief.reply);
+ assert.match(brief.reply,/can’t confirm/);
+ assert.equal(brief.topic_context,null);
+ assert.equal(brief.next_step,null);
+ assert.equal(unknown.topic_preview,undefined);
+ assert.deepEqual(state(),original);
  const bad=(await request(true,'preview_life_action',{kind:'proposal',parameters:{target_id}})).result;
  assert.equal(bad.error,scene.proposal_blocker);
  assert.deepEqual(state(),original);
@@ -158,6 +174,13 @@ async function interleave(request,state,epoch){
  assert.equal(walkDone.card.moment_receipt.impacts.spent_cents,0);
  assert.equal(walkDone.revision,3);
  const walked=state();
+ const evidence={target_id,topic:'walk'};
+ const seen=(await request(true,'inspect_contact',evidence)).result;
+ const recalled=(await request(false,'relationship_scene',evidence)).structuredContent;
+ assert.equal(seen.topic_context.scope,'shared_event');
+ assert.deepEqual(seen.topic_context,recalled.topic_context);
+ assert.equal(recalled.revision,3);
+ assert.deepEqual(state(),walked);
  const site=await request(true,'play_planned_year',{revision:plan.revision,plan_id,epoch});
  assert.equal(site.code,'REVISION_CONFLICT');
  assert.deepEqual([site.offered_revision,site.current_revision],[2,3]);

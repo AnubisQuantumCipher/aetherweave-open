@@ -84,7 +84,23 @@ function yearText(summary){
   summary.next_cursor?'More events are available in the life journal.':null,
   'Cash '+amountText(f.cash_open_cents)+' → '+amountText(f.cash_close_cents)+
   ' · Debt '+amountText(f.debt_open_cents)+' → '+amountText(f.debt_close_cents)];
+ const paid=f.inventory_count_v1;
+ if(paid)lines.push('Inventory job #'+paid.step_index+' · Already paid '+goalMoney(paid.task_net_cents)+
+  ' after withholding '+goalMoney(paid.withheld_cents)+' · '+paid.note,
+  Number.isSafeInteger(paid.combined_net_earnings_cents)?'Combined net earnings before expenses '+goalMoney(paid.combined_net_earnings_cents):'No annual wage posting recorded.');
+ const fees=f.prior_vocational_fees;
+ if(fees)lines.push('Vocational courses already paid '+goalMoney(fees.paid_cents)+
+  ' · '+fees.step_indices.map(i=>'#'+i).join(', ')+' · '+fees.note);
  if(b){
+  const pay=f.payroll;
+  if(pay&&pay.budget_event_index===b.event_index){
+   lines.push('Wage at settlement '+goalMoney(pay.settlement_wage_cents)+
+    (pay.employed?'':' · no paid occupation'),
+    pay.sick_pay_percent!==100?'Sick pay · '+pay.sick_pay_percent+'%':null,
+    pay.intensive_study_attended?(pay.employed?'Attended intensive study · '+pay.study_pay_percent+'% pay':'Attended intensive study · no wages to reduce'):null,
+    'Wage reduction '+goalMoney(pay.wage_reduction_cents)+' · Separate tuition debit '+goalMoney(pay.separate_tuition_debit_cents),
+    'After tax '+goalMoney(pay.after_tax_cents));
+  }
   if(b.prepaid_rent_cents)lines.push('Full essentials '+goalMoney(b.full_essential_cents)+
    ' − room already paid '+goalMoney(b.prepaid_rent_cents)+' (#'+b.rent_step_index+') = '+goalMoney(b.essential_cents)+' remaining');
   lines.push('Annual budget · evidence #'+b.event_index,
@@ -138,11 +154,26 @@ function renderContacts(data){
  if(!data.contacts?.length)$('story').textContent='No known contacts have been recorded yet.';
 }
 function renderScene(x,id){
+ if(x.pending){resetSection('Decision pending','Refresh your saved life before choosing another action.');return;}
  resetSection(x.name,'Simulated reply · '+x.reply+(x.topic_note?goalNL+x.topic_note:'')+'\\n\\n'+(x.memories??[]).map(m=>m.year+': '+m.description+' ['+m.scope+']').join('\\n'));
  if(x.trust_note){$('story').textContent+=goalNL+goalNL+x.trust_note;for(const t of x.trust_history??[])$('story').textContent+=goalNL+t.year+': '+(t.delta_trust>0?'+':'')+t.delta_trust+' trust ('+t.delta_kind.replaceAll('_',' ')+') '+(t.event_index==null?'':'evidence #'+t.event_index);if(x.next_step)$('story').textContent+=goalNL+'Available next step: '+x.next_step.label;}
  button('Inspect recorded trust',()=>read('inspect_contact',{target_id:id},v=>renderScene(v,id)),true);
  const input=document.createElement('input');input.maxLength=200;input.placeholder='Ask about a memory';input.setAttribute('aria-label','Memory topic');$('choices').append(input);
  button('Recall memory',()=>openScene(id,input.value),true);
+ const preview=x.topic_preview;
+ if(preview?.tool==='preview_living_moment'&&preview.event_index===x.topic_context?.event_index&&
+    preview.args?.target_id===id&&preview.args.mode==='social'&&preview.args.budget_cents===0&&
+    preview.args.activities?.length===1&&['walk','park'].includes(preview.args.activities[0])){
+  const activity=preview.args.activities[0];
+  button(activity==='walk'?'Preview a walk together':'Preview time together at the park',()=>{
+   try{goalFresh(x);read('preview_living_moment',{target_id:id,activities:[activity],mode:'social',budget_cents:0},renderMomentPreview);}
+   catch(e){$('status').textContent=e.message;}
+  },true);
+ }
+ const offer=x.npc_offer;
+ if(offer?.tool==='answer_family_offer'&&offer.revision===x.revision&&x.contact_id===id){
+  for(const c of offer.choices)action(c.label+' · '+goalMoney(offer.cents),'answer_family_offer',{revision:x.revision,choice_id:c.id});
+ }
  for(const c of x.choices??[])action(c.label,'relationship_interact',{revision:x.revision,target_id:id,action:c.id,evidence:c.evidence});
  if(x.alive===true&&typeof x.contact_id==='string'){
   if(x.shared_goal_participant_blocker===null)button('Check eligibility and preview shared goal',()=>renderGoalForm(x),true);
@@ -167,6 +198,14 @@ function renderLifeActionCatalog(x){
  button('Compose everyday actions',()=>renderEverydayPlan(x),true);
  button('Plan a journey or proposal with someone',()=>read('relationship_contacts',{},renderContacts),true);
  const everyday=x.kinds?.find(k=>k.kind==='everyday')?.availability;
+ if(everyday?.kind_blockers?.inventory_count_v1===null){
+  $('story').textContent+=goalNL+everyday.contracts.pay_timing;
+  button('Preview inventory job · 2 hours · earn $25.60 after tax',()=>{
+   try{goalFresh(x);read('preview_life_action',{kind:'everyday',parameters:{budget_cents:0,
+    actions:[{kind:'inventory_count_v1',subject:'inventory',minutes:120,amount_cents:0}]}},renderLifeActionPreview);}
+   catch(e){$('status').textContent=e.message;}
+  },true);
+ }
  if(everyday?.contracts?.room_v1)button('Local room and rental terms',()=>renderRoom(x,everyday),true);
  if(everyday?.studio_comparison)button('Compare studio costs',()=>renderStudio(x,everyday),true);
  const ownId=everyday?.actor_id;
@@ -251,7 +290,7 @@ function renderEverydayPlan(x){
  const ledger=available.contracts;
  if(ledger){const details=document.createElement('p');details.textContent=[ledger.invoice_scope,ledger.housing_scope,ledger.pay_timing,'Personal plan spending '+goalMoney(ledger.plan_spending_cents)+(ledger.plan_limit_cents===null?'':' of '+goalMoney(ledger.plan_limit_cents)),...Object.entries(ledger.invoice_remaining_cents).map(([n,v])=>n+' due '+goalMoney(v)),...Object.entries(ledger.course_minutes).map(([n,v])=>n+' '+v+'/480 min'),...Object.keys(ledger.titles_by_location_event).map(n=>'Studio title · '+n),ledger.spouse_id?'Spouse · '+ledger.spouse_id:'',ledger.housemate_id?'Shared home · '+ledger.housemate_id:''].filter(Boolean).join(' · ');$('choices').append(details);}
  const day=lifeInput('Activity day (after all prior plans and trips)','number',String((available.contracts?.day_used_through??0)+1),{min:1,max:365,step:1});
- const kinds=available.kinds?.filter(k=>!available.kind_blockers?.[k]&&(k!=='pay_bill'||ledger?.invoice_actor_id))??['exercise','rest','practice','hobby','study','buy_asset','repay_debt','apply_job','work','budget','gift_support','recreation'];
+ const kinds=available.kinds?.filter(k=>k!=='inventory_count_v1'&&!available.kind_blockers?.[k]&&(k!=='pay_bill'||ledger?.invoice_actor_id))??['exercise','rest','practice','hobby','study','buy_asset','repay_debt','apply_job','work','budget','gift_support','recreation'];
  const rows=[];for(let i=0;i<4;i++){
   const row={kind:lifeInput('Activity '+(i+1),'select',i===0&&kinds.includes('rest')?'rest':'none',{values:['none',...kinds]}),
    subject:lifeInput('Catalog subject '+(i+1),'select','',{values:['']}),
@@ -313,6 +352,10 @@ function renderLifeActionPreview(x){
   ...Object.entries(x.cost_breakdown??{}).map(metricText),
   leaveText('Your leave',x.leave?.player),leaveText('Companion leave',x.leave?.companion),
   x.alternative_days?.length?'Preview shorter trips of '+x.alternative_days.join(' or ')+' days.':null];
+ if(x.pay_timing)lines.push(x.pay_timing);
+ const task=x.inventory_count_v1;
+ if(task)lines.push('Projected cash '+goalMoney(task.cash_before_cents)+' → '+goalMoney(task.cash_after_cents),
+  'Once this year. Annual salary stays separate. No inventory pay until confirmed.');
  if(x.room_v1)lines.push('Room term ends at year change · '+x.room_v1.year,
   'Projected cash '+goalMoney(x.room_v1.cash_before_cents)+' → '+goalMoney(x.room_v1.cash_after_cents));
  for(const outcome of x.outcomes??[]){
@@ -344,7 +387,7 @@ function renderMomentStatus(x){
 function renderMomentPreview(x){
  if(x.pending){resetSection('A decision is pending','No outing can be offered.');return;}
  if(x.error){resetSection('Outing unavailable',x.error);return;}goalFresh(x);
- resetSection('Living moment · preview',[x.participant_name,(x.labels??[]).join(' → '),'Fictional total: $'+(x.quoted_cents/100).toFixed(2)+' · '+x.minutes+' min','Independent response: '+x.response+' · '+x.reason.replaceAll('_',' '),x.alternative_activities?.length?'Suggested different outing: '+x.alternative_activities.join(', '):'',x.note].filter(Boolean).join(goalNL));
+ resetSection('Living moment · preview',[x.participant_name,(x.labels??[]).join(' → '),'Fictional total: $'+(x.quoted_cents/100).toFixed(2)+' · '+x.minutes+' min','Predicted response until confirmed · '+x.response+' · '+x.reason.replaceAll('_',' '),x.alternative_activities?.length?'Suggested different outing: '+x.alternative_activities.join(', '):'',x.note].filter(Boolean).join(goalNL));
  if(x.offer_digest)button('Confirm exact outing and response',()=>{try{goalFresh(x);if(confirm('Record this exact fictional response and, if accepted, spend $'+(x.quoted_cents/100).toFixed(2)+'? No year advances.'))run('living_moment_decide',{revision:x.revision,target_id:x.target_id,activities:x.activities,mode:x.mode,budget_cents:x.budget_cents,offer_digest:x.offer_digest});}catch(e){$('status').textContent=e.message;}},false);
  button('Return to contact',()=>openScene(x.target_id),true);
 }
@@ -491,6 +534,9 @@ async function run(name,args={}){
   $('status').textContent=x.status==='completed'&&card.pending?'Decision committed. Another decision is pending.':x.status==='cancelled'?'Pending decision cancelled.':x.status==='refused'?'Decision refused. The saved world is unchanged.':x.status==='already_started'?'Existing world loaded.':x.status==='no_change'?'No new everyday moments yet.':card.pending||x.status==='pending'?'Not yet committed. Retry the existing decision.':name==='show_life_card'?'Saved world loaded.':'Decision committed. Your world is saved.';
   if(x.status==='completed'&&x.card?.life_action_receipt&&x.revision===current.revision&&x.epoch===current.epoch){
    const outcome=x.card.life_action_receipt;
+   const task=outcome.inventory_count_v1;
+   if(task?.settled)$('story').textContent+=goalNL+'Inventory job #'+task.step_index+' · Received '+goalMoney(task.task_net_cents)+
+    ' after withholding '+goalMoney(task.withheld_cents)+' · Cash '+goalMoney(task.cash_before_cents)+' → '+goalMoney(task.cash_after_cents);
    const room=outcome.room_v1;
    if(room)$('story').textContent+=goalNL+(room.occupied?'Room occupied':'Room exited')+' · '+room.year+
     ' · Cash '+goalMoney(room.cash_before_cents)+' → '+goalMoney(room.cash_after_cents)+' · Payment #'+room.step_index;

@@ -13,6 +13,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from continuity import SessionStore
+from decisions import contact_read
 
 
 @asynccontextmanager
@@ -108,7 +109,32 @@ async def main(path, *, stop_at_offer=False):
             h, s = disk.favor.heir_id, disk.favor.sibling_id
             amount = disk.favor.cents / 100
             before = [disk.world.characters[k].finances.liquid_savings for k in (h,s)]
+        scene = await d("relationship_scene", target_id=s)
+        brief = await d("inspect_contact", target_id=s)
+        assert scene["npc_offer"] == brief["npc_offer"]
+        offered = scene["npc_offer"]
+        assert offered["cause_index"] == state["favor"]["reason"]["event_index"]
+        assert offered["cents"] == state["favor"]["cents"]
+        assert offered["choices"] == state["favor"]["choices"]
+        assert offered["revision"] == state["revision"]
+        assert not scene["choices"] and not scene["outing_options"]["modes"]
+        assert not brief["next_step"] and scene["read_only"] and brief["read_only"]
+        assert "npc_offer" not in await d("inspect_contact", target_id=s, topic="invented deal")
+        assert await d("show_life_card") == state
+        with store.session() as disk:
+            event = disk.world.event_log[offered["event_index"]]
+            assert event.involved == [s, h] and event.origin == "rule:family_callback"
+            assert event.cause_id == offered["cause_index"]
+            assert "npc_offer" not in contact_read(disk, s, "", brief=True, memory_year=state["year"])
+            altered = disk.model_copy(deep=True)
+            altered.world.event_log[offered["event_index"]].cause_id = None
+            assert "npc_offer" not in contact_read(altered, s, "")
+            altered.world.event_log[offered["event_index"]] = event
+            altered.world.event_log.append(event)
+            assert "npc_offer" not in contact_read(altered, s, "")
+            assert before == [disk.world.characters[k].finances.liquid_savings for k in (h,s)]
         result = await d("answer_family_offer", revision=state["revision"], choice_id="accept")
+        assert "npc_offer" not in await d("relationship_scene", target_id=s)
         assert result["stage"] == "playing" and result["year"] == state["year"]
         await d("answer_family_offer", error=True, revision=state["revision"], choice_id="accept")
         with store.session() as disk:

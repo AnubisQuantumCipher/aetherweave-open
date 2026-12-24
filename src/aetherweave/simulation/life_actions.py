@@ -41,6 +41,7 @@ def catalog(world):
         ],
         "grounding": {
             "home": "buy_title with exact location, then move_home. A generic asset does not establish ownership.",
+            "work": "Ordinary work improves performance with no immediate wages. Preview inventory_count_v1 separately for immediate cash if eligible.",
             "study": "course for a vocational certificate, then apply_job if eligible. project requires employment.",
             "support": "care_visit for time with a willing adult, gift_support for money. Never replace one with the other.",
             "family_planning": "Use family_talk, then a separately confirmed pregnancy_self or pregnancy_partner attempt. Pregnancy uses an explicit fictional gestational role and independent partner response; only a later confirmed annual turn may record birth. No adoption mechanic yet.",
@@ -80,6 +81,8 @@ def preview(world, kind, parameters):
         result["note"] = "Solo estimate only. No booking, charge or calendar change on preview."
         if result["response"] != "accept":
             instruction = "Explain why this trip cannot proceed. Do not commit. Ask before previewing a different trip."
+    if kind == "everyday" and any(step["kind"] in {"work", "apply_job", "project"} for step in result["actions"]):
+        result["pay_timing"] = "No cash from salaried work now. Annual settlement uses the job and attendance then in force."
     return {**result, "kind": kind, "parameters": parameters, "read_only": True,
             "instruction": instruction}
 

@@ -199,6 +199,8 @@ def _steps(actions: list[dict]) -> list[dict]:
         if kind in {"buy_asset", "apply_job", "repay_debt", "budget"} and minutes < 30:
             raise ValueError("Allow at least 30 minutes for this activity.")
         result.append(dict(row))
+    if len(result) != 1 and any(s["kind"] == contracts.COUNT for s in result):
+        raise ValueError("Confirm inventory work separately before spending the proceeds.")
     if len(result) != 1 and any(s["kind"] in rental.KINDS for s in result):
         raise ValueError("Preview a rental decision separately.")
     if sum(s["kind"] in contracts.SEPARATE_CONSENT for s in result)>1:
@@ -247,6 +249,8 @@ def _label(s: dict) -> str:
 def _step_description(step, impacts):
     kind=step["kind"]
     note=_label(step)
+    if kind == contracts.COUNT:
+        return note + ". Separate two-hour job. Gross $32.00, withheld $6.40, net cash $25.60."
     if kind == rental.RENT:
         return note + ". " + rental.TERMS
     if kind == rental.EXIT:
@@ -494,7 +498,10 @@ def status(world: WorldState):
         blocked[rental.EXIT] = "No active rental."
     else:
         blocked["move_home"] = "Leave your room before moving."
-    for kind in rental.KINDS:
+    blocked[contracts.COUNT] = blocked[contracts.COUNT] or contracts.count_blocker(p, ledger)
+    if world.schema_version != 2 or len(world.event_log) + 3 > MAX_EVENTS:
+        blocked[contracts.COUNT] = "Requires current money rules and room for a complete receipt."
+    for kind in (*rental.KINDS, contracts.COUNT):
         if (used >= MAX_PLANS or contracts.calendar(world, p.id) >= 365
                 or MAX_YEAR_MINUTES - minutes < contracts.RULES[kind][3]):
             blocked[kind] = "No activity slot remains for this decision."
@@ -558,7 +565,7 @@ def _activity_blocker(world, kind):
         return "Canonical money balances are required."
     if kind in {"work","project"} and (p.career.current_occupation is None or age>=73 or ctx=="retired"):
         return "No current working occupation."
-    if kind=="apply_job" and (age>=73 or ctx=="retired"):
+    if kind in {"apply_job", contracts.COUNT} and (age>=73 or ctx=="retired"):
         return "The current career system does not employ retirees at this stage."
     return None
 
@@ -745,6 +752,8 @@ def _simulate(world: WorldState, actions: list[dict], budget_cents: int):
     # chapter flags. Model JSON is the persistence serialization boundary.
     # Implicit day is derived entirely from the bound world. Preserve old
     # action digests for replay when no new term was requested.
+    if actions[0]["kind"] == contracts.COUNT:
+        offer[contracts.COUNT] = contracts.count_receipt(world, staged, len(world.event_log) + 1, settled=False)
     if actions[0]["kind"] in rental.KINDS:
         offer["room_v1"] = rental.receipt(world, staged, ledger, total)
     offer["offer_digest"]=_digest([offer,json.loads(world.model_dump_json())])

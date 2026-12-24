@@ -327,8 +327,43 @@ def chronicle(world: WorldState | None, revision: int, view: str) -> dict[str, A
     return result
 
 
+def _prior_personal_payments(before: WorldState, budget) -> dict[str, Any]:
+    """One pass over actor-owned steps. Opening cash already reflects both postings."""
+    from .personal_contracts import COUNT, COUNT_EFFECTS, COUNT_NET, RULES, history
+
+    result = {}
+    indices = []
+    for index, event, step in history(before, before.protagonist_id):
+        if event.year != before.current_year:
+            continue
+        if step["kind"] == "course":
+            if event.impacts.get("spent_cents") != RULES["course"][2]:
+                raise ValueError("Course payment differs from the confirmed step")
+            indices.append(index)
+        elif step["kind"] == COUNT:
+            if COUNT in result or any(event.impacts.get(k) != v for k, v in COUNT_EFFECTS.items()):
+                raise ValueError("Ambiguous or incorrect inventory payment")
+            annual = None if budget is None else budget["gross_cents"] - budget["tax_cents"]
+            result[COUNT] = {
+                **COUNT_EFFECTS, "job": COUNT, "step_index": index,
+                "actor_id": event.actor_id, "year": event.year,
+                "annual_task_residual_cents": 0, "salary_advance_cents": 0,
+                "annual_wage_net_cents": annual,
+                "combined_net_earnings_cents": None if annual is None else COUNT_NET + annual,
+                "note": "Already paid before the annual turn. Opening cash reflects any later spending.",
+            }
+    if indices:
+        result["prior_vocational_fees"] = {
+            "paid_cents": len(indices) * RULES["course"][2],
+            "step_indices": indices,
+            "note": "Paid before this annual turn and reflected in opening cash. Do not subtract again.",
+        }
+    return result
+
+
 def _year_finances(before: WorldState, after: WorldState, start: int) -> dict[str, Any]:
     """Separate the annual allocation from changes made by other agents."""
+    from .budget_policy import wage_receipt
     from .lifecycle_contract import verify_budget_receipt
 
     person = before.protagonist()
@@ -354,11 +389,20 @@ def _year_finances(before: WorldState, after: WorldState, start: int) -> dict[st
             raise ValueError("Ambiguous or fractional annual budget evidence.")
         budget = {k: int(v) for k, v in e.impacts.items()}
         result["budget"] = {**budget, "event_index": i, "event_year": e.year}
+        payroll = wage_receipt(after, e)
+        if payroll is not None:
+            result["payroll"] = {**payroll, "budget_event_index": i}
+            result["timing"] = (
+                "The annual budget includes gross wages once. Work shifts and job offers pay no "
+                "immediate wages. Reduced earnings are not a tuition payment. No separate tuition "
+                "debit is modeled. Paid vocational courses are separate personal actions."
+            )
         for label in ("cash", "debt"):
             result[f"other_{label}_change_cents"] = (
                 result[f"{label}_close_cents"] - result[f"{label}_open_cents"]
                 - (budget[f"{label}_after_cents"] - budget[f"{label}_before_cents"])
             )
+    result.update(_prior_personal_payments(before, result["budget"]))
     if result["budget"] is not None:
         result["scope"] = ("Budget balances bracket only the allocation. Essential costs include "
                            "any dependent and health allowances. Other changes are net differences, "

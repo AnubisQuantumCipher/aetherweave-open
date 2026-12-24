@@ -167,6 +167,15 @@ jobs:
           PYTHONPATH=src:integrations/chatgpt:integrations/sites/native/source .venv/bin/python integrations/sites/native/tests/studio-fixtures.py > "$RUNNER_TEMP/studio.json"
           cd integrations/sites/native
           node tests/studio-hosted-check.mjs "$RUNNER_TEMP/studio.json"
+      - name: Payroll, grounded topics and compatible inventory recovery
+        run: |
+          cd ../../..
+          PYTHONPATH=src:integrations/chatgpt:integrations/sites/native/source .venv/bin/python integrations/sites/native/tests/topic-fixture.py > "$RUNNER_TEMP/topics.json"
+          cd integrations/sites/native
+          node tests/payroll-hosted-check.mjs
+          node tests/topics-hosted-check.mjs "$RUNNER_TEMP/topics.json"
+          python3 tests/build-inventory-pause.py "$RUNNER_TEMP/inventory-pause"
+          AETHERWEAVE_PAUSE_WORKER="$RUNNER_TEMP/inventory-pause/integrations/sites/native/build/worker" node tests/inventory-recovery-hosted-check.mjs
       - name: Shared Site and MCP with disposable SQLite and reference engine
         run: PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH" node tests/shared-surfaces.mjs
       - name: Marriage authority through actual hosted worker

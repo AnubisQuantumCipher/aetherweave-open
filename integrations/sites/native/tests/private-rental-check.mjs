@@ -60,7 +60,11 @@ try{
  assert.equal(current.occupied,true);assert.equal(current.cash_cents,room.cash_cents-120000);
  const after=await readState();assert.equal((await request('life_action_decide',commit,renter)).body.result.isError,true);assert.deepEqual(await readState(),after);
  const settled=ok(await request('play_one_year',{revision:result.card.revision,choice_id:'drift'},renter));
- const b=settled.card.year_summary.finances.budget;
+ const {budget:b,payroll}=settled.card.year_summary.finances;
+ assert.equal(payroll.budget_event_index,b.event_index);
+ assert.equal(payroll.settlement_wage_cents-payroll.wage_reduction_cents,b.gross_cents);
+ assert.equal(payroll.after_tax_cents,b.gross_cents-b.tax_cents);
+ assert.equal(payroll.separate_tuition_debit_cents,0);
  assert.equal(b.rent_step_index,offer.room_v1.step_index);assert.equal(b.essential_cents+120000,b.full_essential_cents);
  assert.deepEqual(await db.prepare('SELECT * FROM players WHERE owner=?').bind(owner).first(),checkpoint);
  console.log('PRIVATE RENTAL PASS: read-only preview, exact payment and occupancy, stale replay refusal, annual offset, separate owner unchanged');

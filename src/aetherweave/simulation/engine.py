@@ -518,6 +518,7 @@ class Director:
         # and measured decisions live in the canonical model/event history.
         ws._annual_focus = action.category.strip().lower() if action is not None else ""
         ws._adult_study_attended = False
+        ws._annual_wage_basis = None
 
         # rng_factory closes over (seed, year) so agents only pass category.
         def rng_factory(category: str) -> random.Random:

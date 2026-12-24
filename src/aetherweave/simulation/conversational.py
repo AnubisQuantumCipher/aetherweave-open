@@ -155,6 +155,15 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
     return result
 
 
+def block_contact_choices(view):
+    view["choices"] = []
+    view.pop("topic_preview", None)
+    view["invitation_blocker"] = view["shared_goal_participant_blocker"] = "No new decision is available at this saved revision."
+    view["outing_options"] = {"modes": [], "activities": []}
+    for field in ("proposal_blocker", "social_blocker", "date_blocker"):
+        view[field] = view["invitation_blocker"]
+
+
 def contact_brief(world: WorldState, revision: int, target_id: str, topic: str = "",
                   memory_year: int | None = None, blocked: bool = False) -> dict[str, Any]:
     """Recorded contact facts, beliefs and causal evidence without inferred history."""
@@ -165,11 +174,7 @@ def contact_brief(world: WorldState, revision: int, target_id: str, topic: str =
     view = living_relationships.scene(world, target_id, topic, memory_year=memory_year)
     attitudes = _attitudes(world, target_id)
     if blocked or revision >= 1000:
-        view["choices"] = []
-        view["invitation_blocker"] = view["shared_goal_participant_blocker"] = "No new decision is available at this saved revision."
-        view["outing_options"] = {"modes": [], "activities": []}
-        for field in ("proposal_blocker", "social_blocker", "date_blocker"):
-            view[field] = view["invitation_blocker"]
+        block_contact_choices(view)
     evidence = view["memories"]
     view["name"] = _clip(view["name"], 160)
     view["reply"] = _clip(view["reply"], 800)
@@ -231,6 +236,9 @@ def contact_brief(world: WorldState, revision: int, target_id: str, topic: str =
         trust_note += f" Last recorded interaction: {edge.last_interact_year}. The simulation includes idle relationship decay, but no complete per-year ledger proves why the current score changed."
     offered = [a for a in view["choices"] if a["id"] in {"keep_promise", "apologize", "appreciate", "make_promise"}]
     priority = {"keep_promise": 0, "apologize": 1, "appreciate": 2, "make_promise": 3}
+    if topic.strip() and (view["topic_context"] is None or inward is None
+                          or inward["trust"] < 30 or inward["affection"] < -15):
+        offered = []
     step = min(offered, key=lambda a: priority[a["id"]]) if offered else None
     next_step = {"action": step["id"], "label": step["label"], "evidence": step["evidence"],
                  "note": "Currently offered same-year action. No change until confirmed; future trust or consent is not guaranteed."} if step else None
@@ -243,13 +251,17 @@ def contact_brief(world: WorldState, revision: int, target_id: str, topic: str =
         goal_context={"shared_ambition":{"status":goal.status,"terms":term.terms.model_dump(),
             "consents":[c.model_dump() for c in term.consents],"closed_event_index":goal.closed_event_index,
             "note":"Recorded terms and consent only; current private funds are not asserted as NPC knowledge."}}
+    suggestion = f"One available next step: {next_step['label']}. " if next_step else ""
+    if "topic_preview" in view:
+        activity = view["topic_preview"]["args"]["activities"][0]
+        outing = {"walk": "a walk together", "park": "time together at the park"}[activity]
+        suggestion = f"You can preview {outing} for free. No invitation has been agreed to. "
     return {**view, **goal_context, "revision": revision, "read_only": True, "attitudes": attitudes,
             "memories": evidence, "requested_memory_year": memory_year,
             "memory_note": memory_note, "trust_history": changes, "trust_note": trust_note,
             "next_step": next_step,
             "spoken_summary": f"{view['name']}. {score} {view['reflection']['summary']} {memory_note} "
-                              + (f"One available next step: {next_step['label']}. " if next_step else "")
-                              + trust_note,
+                              + suggestion + trust_note,
             "certainty": "Memories show recorded participation, not private thoughts or unrecorded motives. "
                          "Beliefs are fictional recorded impressions, not verified historical facts. "
                          "Any reply is a simulated template, not new evidence.",

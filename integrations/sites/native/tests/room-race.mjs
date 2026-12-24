@@ -33,9 +33,36 @@ export async function roomRace(request,state,epoch,db,owner){
  assert.equal((await request(false,'life_action_decide',write)).isError,true);
  assert.deepEqual(await state(),after);
  const settled=(await request(false,'play_one_year',{epoch,revision:20,choice_id:'drift'})).structuredContent;
- const b=settled.card.year_summary.finances.budget;
+ const {budget:b,payroll}=settled.card.year_summary.finances;
+ assert.equal(payroll.budget_event_index,b.event_index);
+ assert.equal(payroll.settlement_wage_cents-payroll.wage_reduction_cents,b.gross_cents);
+ assert.equal(payroll.after_tax_cents,b.gross_cents-b.tax_cents);
+ assert.equal(payroll.separate_tuition_debit_cents,0);
  assert.equal(b.rent_step_index,offer.room_v1.step_index);
  assert.equal(b.essential_cents+120000,b.full_essential_cents);
  assert.equal((await state()).revision,21);
  console.log('PASS Site/MCP room race, repeated confirmation and annual credit');
+ await inventoryRace(request,state,epoch);
+}
+
+async function inventoryRace(request,state,epoch){
+ const before=await state();
+ const args={kind:'everyday',parameters:{budget_cents:0,actions:[
+  {kind:'inventory_count_v1',subject:'inventory',minutes:120,amount_cents:0}]}};
+ const q=(await request(true,'preview_life_action',args)).result;
+ assert.equal(q.inventory_count_v1.settled,false);
+ assert.deepEqual(await state(),before);
+ const write={...args,epoch,revision:before.revision,offer_digest:q.offer_digest};
+ const [web,chat]=await Promise.all([request(true,'life_action_decide',write),request(false,'life_action_decide',write)]);
+ const receipts=[web.result,chat.structuredContent].map(x=>x?.card?.life_action_receipt?.inventory_count_v1).filter(Boolean);
+ assert.ok(receipts.length>=1);
+ for(const r of receipts)assert.deepEqual(r,{...q.inventory_count_v1,settled:true});
+ const after=await state();
+ assert.equal(after.revision,before.revision+1);
+ assert.equal((await request(false,'life_action_decide',write)).isError,true);
+ const available=(await request(true,'life_action_catalog')).result.kinds[0].availability;
+ assert.equal(available.contracts.room_v1.cash_cents,q.inventory_count_v1.cash_before_cents+2560);
+ assert.match(available.kind_blockers.inventory_count_v1,/already paid/);
+ assert.deepEqual(after,await state());
+ console.log('PASS simultaneous inventory confirmation and replay pay once');
 }

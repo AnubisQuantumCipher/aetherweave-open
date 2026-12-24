@@ -100,7 +100,7 @@ tools.push({name:"living_moment_status",description:"Read fictional outing catal
 {name:"living_moment_decide",description:"Only after explicit confirmation commit the exact fictional outing and NPC response. Accepted outings have measured costs and consequences; decline or alternative costs nothing. No year advances. Never invent a date.",inputSchema:schema({revision:rev,...momentFields,offer_digest:job},["revision",...momentKeys,"offer_digest"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
 
 const agencyKinds=["everyday","journey","proposal"];
-const agencyStepKinds=["exercise","rest","practice","hobby","study","buy_asset","repay_debt","apply_job","work","budget","gift_support","recreation","buy_title","move_home","rent_room_v1","leave_room_v1","course","appointment","project","care_visit","marriage_talk","private_intimacy","wedding","share_home","set_limit","pay_bill","family_talk","pregnancy_self","pregnancy_partner","household_work","parent_time","child_learning","set_intention","clear_intention"];
+const agencyStepKinds=["exercise","rest","practice","hobby","study","buy_asset","repay_debt","apply_job","work","inventory_count_v1","budget","gift_support","recreation","buy_title","move_home","rent_room_v1","leave_room_v1","course","appointment","project","care_visit","marriage_talk","private_intimacy","wedding","share_home","set_limit","pay_bill","family_talk","pregnancy_self","pregnancy_partner","household_work","parent_time","child_learning","set_intention","clear_intention"];
 const scopes=["local","domestic","international"];
 const agencyFields={kind:{type:"string",enum:agencyKinds},parameters:{type:"object"}};
 const agencyKeys=Object.keys(agencyFields);
@@ -508,7 +508,10 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
  }
  if(name==="relationship_scene"){
   requireTrue(keys(a,["target_id","topic"],["target_id"])&&validText(a.target_id)&&(a.topic===undefined||(typeof a.topic==="string"&&a.topic.length<=200)),"Invalid relationship query");
-  const state=await getState(db,owner);return inspectNative(state?.checkpoint??null,a.target_id,a.topic??"");
+  const state=await getState(db,owner);
+  const job=await pending(db,owner);
+  if(job)return {stage:"pending",revision:state?.revision??0,choices:[],pending:publicJob(job)};
+  return inspectNative(state?.checkpoint??null,a.target_id,a.topic??"");
  }
  if(name==="relationship_interact"){
   const state=await getState(db,owner);const card=cardOf(state);validateAction(name,a,card);

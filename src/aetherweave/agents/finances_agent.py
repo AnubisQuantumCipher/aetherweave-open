@@ -13,7 +13,7 @@ from aetherweave.models import Event, WorldState
 from aetherweave.models import money
 from decimal import Decimal
 from aetherweave.simulation.rules.finance_growth import apply_passive_growth
-from aetherweave.simulation.budget_policy import allocate
+from aetherweave.simulation.budget_policy import WageBasis, allocate
 
 _ESSENTIAL_COST = 18_000.0
 _INCOME_TAX_RATE = 0.20
@@ -44,7 +44,8 @@ class FinancesAgent(AgentBase):
         employed = age >= 18 and occupation is not None
         # The occupation record already contains the simulated wage: do
         # not conjure a second wage from schooling, or pay an unemployed person.
-        income = Decimal(prot.career.wage_cents()) / 100 if employed else Decimal(0)
+        wage = prot.career.wage_cents() if employed else 0
+        income = Decimal(wage) / 100
         if employed and ctx is not None and ctx.status == "hospitalized":
             income *= Decimal("0.50")  # bounded sick-pay approximation
         # An intensive chosen study year trades paid hours for learning;
@@ -106,6 +107,11 @@ class FinancesAgent(AgentBase):
         prot.finances = fin
         events: list[Event] = []
         if world.schema_version >= 2:
+            basis = WageBasis(prot.id, year, wage, employed,
+                              employed and ctx is not None and ctx.status == "hospitalized",
+                              getattr(world, "_adult_study_attended", False))
+            basis.reconcile(fin.cents("annual_income"), allocation.tax_cents)
+            world._annual_wage_basis = basis
             # This is a transaction-stage receipt, not a net-worth promise:
             # ambient investments/other specialist changes are separate.
             if (fin.cents("liquid_savings") != cash_before + allocation.savings_credit_cents - allocation.savings_draw_cents

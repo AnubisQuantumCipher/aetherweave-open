@@ -16,7 +16,9 @@ Formal verification covers bounded authority operations only.
 See the release admission for the exact tested commit.
 [Marriage, household and succession checks](reports/word_is_bond_correction.md)
 
-> **v0.29.0 · A Place to Call Home (preview candidate).** Compare studio ownership costs, book a bounded local private room with explicit consent, and reconcile prepaid housing against annual essentials. [Housing milestone](RELEASE-v0.29.0.md).
+> **v0.30.0 · Earning a Living (preview).** Earn a bounded same-year payment, understand the annual wage and tuition receipt, and revisit distinct evidence-grounded memories. [Milestone and recovery constraints](RELEASE-v0.30.0.md).
+
+> **v0.29.0 · A Place to Call Home (preview).** Compare studio ownership costs, book a bounded local private room with explicit consent, and reconcile prepaid housing against annual essentials. [Housing milestone](RELEASE-v0.29.0.md).
 
 > **v0.28.0 · A World That Remembers.** Grounded annual receipts, topic-sensitive conversations, safer cross-surface decisions, and transparent annual finances. [Playtest remediation scope](RELEASE-v0.28.0.md).
 

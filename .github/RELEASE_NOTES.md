@@ -1,12 +1,9 @@
-# AetherWeave v0.29.0 — A Place to Call Home
+# AetherWeave v0.30.0 — Earning a Living
 
-Preview candidate: a cash-accessible housing path alongside transparent studio ownership.
+Preview milestone: ordinary fictional work can fund a small same-year activity, while annual salary retains its existing settlement rules.
 
-- Read-only studio quotes show the $30,000 title and $400 move, combined cost, personal cash and budget limits. Confirm the exact purchase and move separately or together.
-- Adults can preview and explicitly book a private local room for $1,200 for the rest of a game year; no deposit, borrowing, automatic renewal, or refund. A separate free exit consumes modeled activity time. The term expires at year change; no inheritance of rental rights.
-- The prepaid amount is deducted once from annual essentials, not from the discretionary spending basis. The new receipt links the actual payment event and remaining essential need. Non-rental histories retain prior behavior.
-- Cross-surface confirmation protects against duplicate debit and stale replay; studio and rental occupancy are mutually exclusive. No new save field or migration.
-- Local campaigns exercise natural succession, including valid no-heir conclusions. Existing 30 non-rental campaign traces match prior decisions and checkpoints; these are not 30 independent renter lives.
-- Pricing and late-year terms are fictional simplified game policy. No roommate agreement, new payroll or tuition reform, public customer distribution or whole-system proof is claimed.
-
-Qualification must pass the existing five isolated and five repeat GitHub gates, including native rental and studio cases, and independent private-wrapper checks before owner-only Sites deployment. Physical-device and external-player qualification remain separate.
+- The separate once-per-eligible-adult-year inventory count uses 120 minutes and pays $32 gross, $6.40 withheld and $25.60 immediately available net after explicit confirmation. No salary advance, debt or duplicate income.
+- Reconcile the exact wage in force at settlement, attendance and sick-pay reduction, gross, tax, after-tax cash and prior paid vocational courses. Previously paid rent and course costs are not charged twice.
+- Natural school and newborn conversations reference distinct recorded evidence. Unsupported participants, accusations and current wellbeing are not invented. Optional activities remain previews; genuinely recorded NPC family offers remain independently controlled and revision-bound.
+- Save compatibility is forward-only after the first new inventory event. Do not downgrade to an older reader or discard later player progress. A compatible pause-only build refuses new inventory jobs while continuing to read existing receipts and settle subsequent years. [Financial contract](docs/inventory-count-v1.md) and [recovery procedure](docs/inventory-forward-recovery.md).
+- Native public and private worker tests cover the original $0 cash / $25 course scenario, exactly-once earnings, pending/refused offers, preserving paid checkpoints, and exact subsequent annual checkpoint equality with the pause build. Production, physical-device and independent non-owner distribution remain unproven. This remains a preview.

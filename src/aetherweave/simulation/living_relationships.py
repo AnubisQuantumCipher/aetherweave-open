@@ -126,10 +126,56 @@ def _journal_scope(world: WorldState, event: Event, children: set[str]) -> str |
     return None
 
 
+def _topic_request(topic: str) -> tuple[str, str]:
+    """Recognize bounded questions. Never discard an alleged actor or outcome."""
+    words = " ".join(re.findall(r"[\w'-]+", topic.casefold()))
+    words = re.sub(r"^(?:mom|dad) ", "", words)
+    words = re.sub(r"^(?:can we talk about|tell me about|what about|do you remember|ask about) (?:the )?", "", words)
+    if words in {"bullying", "the bullying", "bullying at school", "the bullying at school",
+                 "bullied", "bullied at school", "being bullied", "i was bullied", "school bullying"}:
+        return "bullying", ""
+    if "bullying" in _tokens(topic):
+        return "unsupported", ""
+    if words.startswith("how is baby ") and words.endswith(" doing"):
+        words = words[7:-6]
+    elif words.startswith("how is baby "):
+        words = words[7:]
+    if words == "baby" or words.startswith("baby "):
+        return "birth", words[4:].strip()
+    if "baby" in words.split():
+        return "unsupported", ""
+    if words in {"promise", "my promise", "our promise", "the promise", "my commitment"}:
+        return "promise", ""
+    if {"promise", "promised", "commitment"}.intersection(words.split()):
+        return "unsupported", ""
+    return "general", ""
+
+
+def _topic_match(world, event, scope, request, wanted):
+    kind, name = request
+    if kind == "unsupported":
+        return False
+    if kind == "bullying":
+        return (scope == "journal_only" and event.title == "Bullied at school"
+                and event.tags == ["social", "childhood", "trauma"])
+    if kind == "birth":
+        if scope != "family_record":
+            return False
+        child = world.characters[event.involved[0]]
+        full = " ".join(child.name.casefold().split())
+        return bool(full) and name in {"", full, full.split()[0]}
+    if kind == "promise":
+        return (scope == "shared_event" and event.actor_id == world.protagonist_id
+                and _kind(event) in {"promise", *RESOLVED})
+    return bool(wanted) and wanted <= _tokens(event.title[:160] + " " + event.description[:500])
+
+
 def _memories(world: WorldState, target: str, topic: str,
               year: int | None) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
     actor = world.protagonist_id
     wanted = _tokens(topic)
+    request = _topic_request(topic)
+    matched_child = None
     tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
     parents = tree.parents.get(actor, set())
     children = tree.children.get(target, set())
@@ -144,12 +190,18 @@ def _memories(world: WorldState, target: str, topic: str,
         if scope is None:
             continue
         title, description = event.title[:160], event.description[:500]
-        matches = bool(wanted) and wanted <= _tokens(title + " " + description)
+        matches = _topic_match(world, event, scope, request, wanted)
         record = {"event_index": i, "year": event.year, "title": title, "description": description,
                   "scope": scope, "kind": _kind(event), "cause_id": event.cause_id,
                   "origin": event.origin[:120]}
         if scope in {"journal_only", "family_record"}:
             if matches:
+                if request[0] == "birth":
+                    child_id = event.involved[0]
+                    if matched_child is not None and matched_child != child_id:
+                        return [], None
+                    matched_child = child_id
+                    record["child_name"] = world.characters[child_id].name[:120]
                 context = record
             continue
         importance = 12 if _kind(event) in {"promise", *RESOLVED, "apologize"} else (
@@ -158,7 +210,7 @@ def _memories(world: WorldState, target: str, topic: str,
         recency = max(0, 12 - (world.current_year - event.year))
         # Prioritize matches before truncation. A unique log index prevents
         # tuple comparisons from ever reaching the event dictionary.
-        score = 0 if year is not None else importance + recency
+        score = 0 if year is not None or request[0] == "promise" else importance + recency
         ranked.append((matches, score, i, record))
         ranked.sort(reverse=True)
         if len(ranked) > MAX_MEMORIES:
@@ -214,15 +266,24 @@ def _reply(active: bool, trust: float, affection: float, extraversion: float, to
         reply = "I'm listening. Tell me what matters to you."
     if active and topic.strip() and trust >= 30 and affection >= -15:
         if context is None:
-            reply = "Which part of the story would you like to talk about?"
+            reply = "I can’t confirm that from the records we have. Can you give me a name, year or shorter topic?"
         elif context["origin"] == "agent:mentor" and context["scope"] != "journal_only":
             reply = "What part of that coaching session would you like to revisit?"
         elif context["scope"] == "journal_only" and "bullying" in _tokens(context["title"]):
-            reply = "Would you like to talk about the bullying, or about what matters to you now?"
+            reply = (f"The journal mentions bullying at school in {context['year']}. "
+                     "It doesn’t say who was there. What would help you feel safer on school mornings?")
         elif context["scope"] == "journal_only":
             reply = "What would you like me to understand about what happened that year?"
         elif context["scope"] == "family_record":
-            reply = f"What would you like to know about the baby born in {context['year']}?"
+            child = context.get("child_name", "The child")
+            reply = (f"{child} was born in {context['year']}. That entry doesn’t say how things are going now. "
+                     "What part of welcoming a new family member would you like to talk about?")
+        elif context["scope"] == "shared_event" and context["kind"] == "promise":
+            reply = "You promised time together. What would you like to do about it?"
+        elif context["scope"] == "shared_event" and context["kind"] == "kept":
+            reply = "You made time for me. What part of that time stands out to you?"
+        elif context["scope"] == "shared_event" and context["kind"] in {"broken", "missed"}:
+            reply = "That time together fell through. What would you like me to understand?"
         elif context["scope"] == "parent_generation_event":
             reply = f"What made you curious about your family in {context['year']}?"
         else:
@@ -285,12 +346,23 @@ def scene(world: WorldState, target: str, topic: str = "", *, memory_year: int |
     from .shared_journeys import eligibility
     invitation_blocker = journey.invitation_blocker(world, target)
     goal_blocker = ambition.participant_blocker(world, target)
+    outings = outing_options(world, target)
+    followup = {}
+    if context and active and rel and trust >= 30 and affection >= -10 and rel.conflict < 55:
+        activity = {"bullying": "walk", "birth": "park"}.get(_topic_request(topic)[0])
+        if activity in outings["activities"] and "social" in outings["modes"]:
+            followup["topic_preview"] = {
+                "tool": "preview_living_moment", "event_index": context["event_index"],
+                "args": {"target_id": target, "activities": [activity], "mode": "social", "budget_cents": 0},
+                "note": "Optional player invitation. Preview the independent response before confirmation. Nothing agreed.",
+            }
     return {
+        **followup,
         **({"union":union} if union and union["actor_id"]==world.protagonist_id and union["partner_id"]==target else {}),
         "contact_id": target, "name": npc.name, "year": world.current_year, "alive": active,
         "age": (npc.death_year if npc.death_year is not None else world.current_year) - npc.birth_year,
         **eligibility(world, target),
-        "outing_options": outing_options(world, target),
+        "outing_options": outings,
         "invitation_blocker": invitation_blocker,
         "shared_goal_participant_blocker": goal_blocker,
         "reply": reply, "reply_is_simulated": True, "trust": round(trust, 2),

@@ -19,7 +19,7 @@ from aetherweave.simulation import conversational as conversation
 from aetherweave.simulation import life_journal as journal
 
 from continuity import MAX_PAUSED, Life, Session, SessionStore, advance_favor, offer_card, resolve_favor, schedule_favor
-from decisions import execute as _execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for, npc_agency_status_for, living_moment_status_for, living_moment_preview_for, life_action_catalog_for, life_action_preview_for, travel_preferences_for
+from decisions import contact_read, execute as _execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for, npc_agency_status_for, living_moment_status_for, living_moment_preview_for, life_action_catalog_for, life_action_preview_for, travel_preferences_for
 from aetherweave.simulation.living_moments import Activity, Mode
 from aetherweave.simulation.life_actions import Kind
 
@@ -283,12 +283,7 @@ def relationship_scene(target_id: str, topic: str = "") -> dict[str, Any]:
     with _session() as state:
         if state.world is None:
             raise ValueError("Start a fictional life first.")
-        result = relationships.scene(state.world, target_id, topic)
-        result["revision"] = state.revision
-        if state.revision >= 1000 or state.legacy is not None or (state.favor is not None and state.favor.offered):
-            result["choices"] = []
-            result["invitation_blocker"] = result["shared_goal_participant_blocker"] = "No new decision is available at this saved revision."
-        return result
+        return contact_read(state, target_id, topic)
 
 
 @app.tool(annotations=COMMIT_WRITE)
@@ -369,7 +364,7 @@ def inspect_contact(target_id: Annotated[str, Field(min_length=1,max_length=200)
     with _session() as state:
         if state.world is None:
             raise ValueError("Start a fictional life first.")
-        return conversation.contact_brief(state.world,state.revision,target_id,topic,memory_year,blocked=_conversation_blocked(state))
+        return contact_read(state, target_id, topic, brief=True, memory_year=memory_year)
 
 
 @app.tool(annotations=READ)

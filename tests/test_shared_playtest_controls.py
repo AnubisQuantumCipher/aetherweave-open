@@ -106,13 +106,27 @@ def test_ordinary_sales_education_trip_and_bill():
     assert balances()["annual_income"] == balances()["liquid_savings"] == 0
     plan = api.year_plan()
     assert "education_study" in {p["id"] for p in plan["choices"]}
+    journal_start = len(api.current.get().world.protagonist().finances._money_journal)
     card = api.play_planned_year(plan["revision"], "education_study")
+    postings = api.current.get().world.protagonist().finances._money_journal[journal_start:]
+    assert [r for r in postings if r[1] in {"annual_income", "liquid_savings"}] == [
+        ("post", "annual_income", 0, 3_038_000, 0, 3_038_000),
+        ("post", "liquid_savings", 0, 189_120, 0, 189_120),
+    ]
     assert (card["age"], card["year"], card["revision"]) == (19, 2014, 17)
     assert balances()["annual_income"] == salary * 7 // 10 == 3_038_000
     assert balances()["liquid_savings"] == 189_120 and balances()["debt_principal"] == 0
     finances = card["year_summary"]["finances"]
     budget = finances["budget"]
     assert finances["cash_close_cents"] == budget["savings_cents"] == 189_120
+    pay = finances["payroll"]
+    assert pay["settlement_wage_cents"] == salary == finances["opening_annual_wage_cents"]
+    assert pay["wage_reduction_cents"] == 1_302_000
+    assert pay["after_tax_cents"] == 2_430_400
+    assert pay["separate_tuition_debit_cents"] == 0
+    assert pay["after_tax_cents"] == (
+        budget["essential_cents"] + budget["discretionary_cents"] + budget["savings_cents"]
+    )
     assert budget["gross_cents"] == 3_038_000
     assert budget["tax_cents"] == 607_600
     assert budget["essential_cents"] == 1_800_000
@@ -475,3 +489,226 @@ def test_room_and_studio_occupancy_exclude_each_other():
     assert studio_available()["contracts"]["occupied_studio"] == "ashford"
     with pytest.raises(DecisionRefused, match="occupied studio"):
         api.preview_life_action("everyday", rental_params(location="ashford"))
+
+
+def test_prepaid_course_is_distinct_from_study_reduction_and_room_offset():
+    renter(240_000)
+    step = {"kind": "course", "subject": "kitchen", "minutes": 60, "amount_cents": 0}
+    confirm_once("everyday", {"actions": [step, step], "budget_cents": 5_000}, 5_000)
+    confirm_once("everyday", rental_params(), 120_000)
+    before = snapshot()
+    assert balances()["liquid_savings"] == 115_000
+    f = api.play_planned_year(16, "education_study")["year_summary"]["finances"]
+    assert f["cash_open_cents"] == 115_000
+    assert f["payroll"]["separate_tuition_debit_cents"] == 0
+    assert f["payroll"]["study_pay_percent"] == 70
+    fees = f["prior_vocational_fees"]
+    assert fees["paid_cents"] == 5_000 and len(set(fees["step_indices"])) == 2
+    entries = json.loads(json.loads(before)["active"])["world"]["event_log"]
+    for i in fees["step_indices"]:
+        assert entries[i]["impacts"]["spent_cents"] == 2_500
+        assert json.loads(entries[i]["tags"][4])["kind"] == "course"
+    b = f["budget"]
+    assert b["prepaid_rent_cents"] == 120_000
+    assert f["cash_close_cents"] == (
+        f["cash_open_cents"] + b["savings_cents"] - b["draw_cents"] + f["other_cash_change_cents"]
+    )
+    committed = snapshot()
+    with pytest.raises(DecisionRefused, match="REVISION_CONFLICT"):
+        api.play_planned_year(16, "education_study")
+    assert snapshot() == committed
+    assert "prior_vocational_fees" not in api.play_one_year(17, "drift")["year_summary"]["finances"]
+
+
+COUNT = "inventory_count_v1"
+
+
+def count_args():
+    return {"actions": [{"kind": COUNT, "subject": "inventory", "minutes": 120, "amount_cents": 0}],
+            "budget_cents": 0}
+
+
+def count_once():
+    before = snapshot()
+    rev = api.current.get().revision
+    cash = balances()
+    q = api.preview_life_action("everyday", count_args())
+    assert not q[COUNT]["settled"] and q["quoted_cents"] == 0 and before == snapshot()
+    args = (rev, "everyday", count_args(), q["offer_digest"])
+    card = api.life_action_decide(*args)
+    paid = card["life_action_receipt"][COUNT]
+    assert paid == dict(q[COUNT], settled=True)
+    assert paid["step_index"] == card["life_action_receipt"]["event_index"] - 1
+    assert paid["actor_id"] == api.current.get().world.protagonist_id
+    assert paid["year"] == card["year"] == q["year"] and paid["minutes"] == 120
+    assert paid["task_gross_cents"] == 3200 and paid["withheld_cents"] == 640
+    assert paid["task_net_cents"] == paid["cash_after_cents"] - paid["cash_before_cents"] == 2560
+    assert paid["annual_task_residual_cents"] == paid["salary_advance_cents"] == 0
+    assert balances() == dict(cash, liquid_savings=cash["liquid_savings"] + 2560)
+    after = snapshot()
+    with pytest.raises(DecisionRefused, match="REVISION_CONFLICT"):
+        api.life_action_decide(*args)
+    with pytest.raises(DecisionRefused, match="already paid"):
+        api.preview_life_action("everyday", count_args())
+    assert after == snapshot()
+    return paid
+
+
+def test_eight_hours_then_inventory_course_and_annual_salary():
+    api.start_life(1)
+    for revision in range(1, 10):
+        api.play_one_year(revision, "drift")
+    api.play_planned_year(10, "learn:negotiation")
+    for revision in range(11, 14):
+        api.play_planned_year(revision, "practice:negotiation")
+    assert everyday("apply_job", "salesperson")["salary_quote_cents"] == 4_340_000
+    work = {"kind": "work", "subject": "", "minutes": 480, "amount_cents": 0}
+    q = confirm_once("everyday", {"actions": [work], "budget_cents": 0}, 0)
+    assert "No cash" in q["pay_timing"] and balances()["liquid_savings"] == 0
+    course = {"actions": [dict(work, kind="course", subject="kitchen", minutes=60)], "budget_cents": 2500}
+    before = snapshot()
+    with pytest.raises(DecisionRefused):
+        api.preview_life_action("everyday", course)
+    assert snapshot() == before
+    paid = count_once()
+    assert engine_case.validate_portable(snapshot(), 17) == api.show_life_card()
+    api.current.set(Session.model_validate_json(json.loads(snapshot())["active"]))
+    assert studio_available()["kind_blockers"][COUNT]
+    confirm_once("everyday", course, 2500)
+    assert balances()["liquid_savings"] == 60
+    f = api.play_planned_year(18, "education_study")["year_summary"]["finances"]
+    assert f["cash_open_cents"] == 60 and f["cash_close_cents"] == 189_180
+    assert f["prior_vocational_fees"]["paid_cents"] == 2500
+    assert f[COUNT]["step_index"] == paid["step_index"]
+    assert f["budget"]["gross_cents"] == 3_038_000 and f["budget"]["tax_cents"] == 607_600
+    assert f[COUNT]["combined_net_earnings_cents"] == 2_430_400 + 2560
+    assert f[COUNT]["annual_wage_net_cents"] == f["payroll"]["after_tax_cents"]
+    assert not studio_available()["kind_blockers"][COUNT]
+    assert COUNT not in api.play_one_year(19, "drift")["year_summary"]["finances"]
+
+
+def test_inventory_refusals_caps_and_bad_evidence():
+    from aetherweave.models.money import MAX_CENTS
+
+    api.start_life(1)
+    with pytest.raises(DecisionRefused):
+        api.preview_life_action("everyday", count_args())
+    renter(MAX_CENTS - 2559)
+    with pytest.raises(DecisionRefused, match="cash limit"):
+        api.preview_life_action("everyday", count_args())
+    api.current.get().world.protagonist().finances.set_cents("liquid_savings", MAX_CENTS - 2560)
+    before = snapshot()
+    step = count_args()["actions"][0]
+    for actions in ([step, step], [dict(step, minutes=119)], [dict(step, amount_cents=1)],
+                    [dict(step, subject="other")], [dict(step, minutes=True)]):
+        with pytest.raises(DecisionRefused):
+            api.preview_life_action("everyday", {"actions": actions, "budget_cents": 0})
+    with pytest.raises(DecisionRefused):
+        api.life_action_decide(14, "everyday", count_args(), "0" * 64)
+    assert before == snapshot()
+    paid = count_once()
+    assert balances()["liquid_savings"] == MAX_CENTS
+    for key in ("task_gross_cents", "withheld_cents", "task_net_cents"):
+        envelope = json.loads(snapshot())
+        active = json.loads(envelope["active"])
+        active["world"]["event_log"][paid["step_index"]]["impacts"][key] += 1
+        envelope["active"] = json.dumps(active)
+        with pytest.raises(ValueError):
+            engine_case.validate_portable(json.dumps(envelope), 15)
+
+
+def test_inventory_fault_aborts_and_stale_offer_cannot_pay(monkeypatch):
+    from aetherweave import authority
+
+    renter(0)
+    q = api.preview_life_action("everyday", count_args())
+    before = snapshot()
+    original = authority.money_post
+
+    def faulty(old, credit, debit):
+        return original(old, credit, debit) + int(credit == 2560)
+
+    with monkeypatch.context() as m:
+        m.setattr(authority, "money_post", faulty)
+        with pytest.raises(DecisionRefused, match="posting|reconcile"):
+            api.life_action_decide(14, "everyday", count_args(), q["offer_digest"])
+    assert before == snapshot()
+    everyday("rest")
+    after = snapshot()
+    with pytest.raises(DecisionRefused):
+        api.life_action_decide(15, "everyday", count_args(), q["offer_digest"])
+    assert after == snapshot()
+
+
+def test_inventory_after_rent_and_course():
+    renter(122_500)
+    confirm_once("everyday", rental_params(), 120_000)
+    course = {"kind": "course", "subject": "kitchen", "minutes": 60, "amount_cents": 0}
+    confirm_once("everyday", {"actions": [course], "budget_cents": 2500}, 2500)
+    assert count_once()["cash_before_cents"] == 0
+    f = api.play_planned_year(17, "education_study")["year_summary"]["finances"]
+    assert f["cash_open_cents"] == 2560 and f["prior_vocational_fees"]["paid_cents"] == 2500
+    assert f["budget"]["prepaid_rent_cents"] == 120_000
+    assert f[COUNT]["combined_net_earnings_cents"] == f["payroll"]["after_tax_cents"] + 2560
+
+
+@pytest.mark.parametrize("wage,sick,attended,gross", [
+    (0, False, False, 0), (2_700_000, False, False, 2_700_000),
+    (2_700_000, True, True, 945_000), (2_700_000, True, False, 1_350_000),
+])
+def test_inventory_settlement_uses_current_job_only(wage, sick, attended, gross):
+    from random import Random
+
+    from aetherweave.agents.finances_agent import FinancesAgent
+    from aetherweave.models import Condition, Occupation
+    from aetherweave.simulation.life_journal import _year_finances
+
+    renter(0)
+    actor = api.current.get().world.protagonist()
+    actor.career.current_occupation = Occupation(title="Salesperson", sector="service", income=43400,
+                                                 income_unit="usd", income_cents=4_340_000)
+    count_once()
+    before = api.current.get().world
+    after = before.model_copy(deep=True)
+    p = after.protagonist()
+    p.career.current_occupation = (Occupation(title="Clerk", sector="service", income=wage / 100,
+                                              income_unit="usd", income_cents=wage) if wage else None)
+    if sick:
+        p.health.chronic_conditions.append(Condition(name="cancer", severity=1.0, onset_year=before.current_year))
+    after._adult_study_attended = attended
+    after.event_log.extend(FinancesAgent().tick(after, before.current_year, lambda _: Random(1)))
+    after.current_year += 1
+    f = _year_finances(before, after, len(before.event_log))
+    assert f["budget"]["gross_cents"] == gross
+    assert f["budget"]["tax_cents"] == gross // 5
+    assert f[COUNT]["combined_net_earnings_cents"] == gross - gross // 5 + 2560
+    assert f["budget"]["cash_before_cents"] == 2560
+
+
+def test_inventory_death_no_second_payment_or_inherited_job():
+    from aetherweave.models.location import Location
+    from aetherweave.simulation.life_journal import _year_finances
+
+    world, children = legacy_fixtures.LegacyTest().fixture()
+    for person in world.characters.values():
+        person.finances.canonicalize()
+        person.career.canonicalize_wage()
+    world.protagonist().death_year = None
+    world.locations["hometown"] = Location(id="hometown", name="Hometown")
+    world.schema_version = 2
+    api.current.set(Session(world=world, revision=1))
+    paid = count_once()
+    current = api.current.get().world
+    before = current.model_copy(deep=True)
+    current.protagonist().death_year = current.current_year
+    f = _year_finances(before, current, len(before.event_log))
+    assert f["budget"] is None and f[COUNT]["annual_wage_net_cents"] is None
+    assert f["cash_close_cents"] == paid["cash_after_cents"]
+    with pytest.raises(DecisionRefused):
+        api.preview_life_action("everyday", count_args())
+    api.continue_as_heir(2, children[0].id)
+    api.choose_legacy(3, "keep")
+    assert not studio_available()["kind_blockers"][COUNT]
+    heir = count_once()
+    assert heir["actor_id"] != paid["actor_id"] and heir["step_index"] > paid["step_index"]
+    assert engine_case.validate_portable(snapshot(), 5) == api.show_life_card()
