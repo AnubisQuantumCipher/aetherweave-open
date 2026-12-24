@@ -299,7 +299,7 @@ def _shared_ambition_propose(state, next_revision, revision: Revision, target_id
                                     protagonist_reserve_cents=protagonist_reserve_cents,
                                     participant_reserve_cents=participant_reserve_cents,
                                     review_year=review_year, deadline_year=deadline_year, guardrail=guardrail)
-        goal = ambition.propose(staged, terms, offer_digest)
+        ambition.propose(staged, terms, offer_digest)
     except ValueError as exc:
         raise DecisionRefused(str(exc)) from exc
     state.world, state.revision = staged, next_revision
@@ -419,11 +419,59 @@ def _living_moment_decide(state,next_revision,revision,target_id,activities,mode
                 "response":event.tags[5],"phase":event.tags[1],"impacts":event.impacts,"description":event.description}}
 
 
+def _studio_comparison(state: Session, available: dict) -> dict | None:
+    """Three advisory estimates. No choices, digests, reservations or payments."""
+    from aetherweave.models.money import checked
+
+    world = state.world
+    if (world.schema_version != 2 or state.revision >= 1000 or
+            _card(state)["stage"] != "playing" or
+            available["kind_blockers"]["buy_title"] or available["kind_blockers"]["move_home"]):
+        return None
+    ledger = available["contracts"]
+    rules = ledger["rules"]
+    limit = ledger["plan_limit_cents"]
+    remaining = None if limit is None else checked(limit - ledger["plan_spending_cents"])
+    cash = checked(world.protagonist().finances.cents("liquid_savings"))
+    rows = []
+    for kinds in (("buy_title",), ("buy_title", "move_home"), ("move_home",)):
+        cost = checked(sum(checked(rules[k]["fixed_cents"]) for k in kinds))
+        minutes = sum(rules[k]["minimum_minutes"] for k in kinds)
+        blocker = None
+        if "move_home" in kinds and ledger["housemate_id"] is not None:
+            blocker = "A shared move requires a separate agreement."
+        elif ledger["day_used_through"] >= 365 or not available["remaining_plans"]:
+            blocker = "No activity day or plan remains this year."
+        elif minutes > min(available["remaining_activity_minutes"], available["maximum_plan_minutes"]):
+            blocker = "Insufficient activity minutes."
+        rows.append({
+            "steps": list(kinds), "cost_cents": cost, "minutes": minutes,
+            "cash_gap_cents": max(0, cost - cash),
+            "limit_gap_cents": None if remaining is None else max(0, cost - remaining),
+            "blocker": blocker,
+        })
+    return {
+        "cash_cents": cash, "limit_remaining_cents": remaining, "estimates": rows,
+        "note": ("Estimates only. Buy at an untitled location. Move to an owned, unoccupied "
+                 "studio or buy and move at the same location. Use only personal cash. "
+                 "Room rental is separate. No roommate contracts. Preview the exact steps before confirmation."),
+    }
+
+
 def life_action_catalog_for(state):
     from aetherweave.simulation import life_actions
     if state.world is None:
         return {"stage":"start","revision":0,"kinds":[]}
-    return {**life_actions.catalog(state.world),"revision":state.revision}
+    catalog = life_actions.catalog(state.world)
+    everyday = next(k["availability"] for k in catalog["kinds"] if k["kind"] == "everyday")
+    if state.world.schema_version != 2 or state.revision >= 1000 or _card(state)["stage"] != "playing":
+        from aetherweave.simulation.rental import KINDS
+        for key in KINDS:
+            everyday["kind_blockers"][key] = "A current playable life with decision capacity is required."
+    comparison = _studio_comparison(state, everyday)
+    if comparison is not None:
+        everyday["studio_comparison"] = comparison
+    return {**catalog, "revision": state.revision}
 
 
 def travel_preferences_for(state,target_id,scope):
@@ -454,8 +502,14 @@ def _life_action_decide(state,next_revision,revision,kind,parameters,offer_diges
         event=life_actions.decide(staged,kind,parameters,offer_digest)
     except ValueError as exc:
         raise DecisionRefused(str(exc)) from exc
+    extra = {}
+    if kind == "everyday":
+        from aetherweave.simulation import personal_contracts, rental
+        if parameters["actions"][0]["kind"] in rental.KINDS:
+            ledger = personal_contracts.Ledger(staged, staged.protagonist_id)
+            extra["room_v1"] = rental.receipt(state.world, staged, ledger, int(event.impacts["spent_cents"]))
     state.world,state.revision,state.story=staged,next_revision,event.description
-    return {**_card(state),"life_action_receipt":{"kind":kind,"event_index":len(staged.event_log)-1,
+    return {**_card(state),"life_action_receipt":{**extra,"kind":kind,"event_index":len(staged.event_log)-1,
                 "title":event.title,"tags":event.tags,"impacts":event.impacts,"description":event.description}}
 
 

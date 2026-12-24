@@ -29,7 +29,8 @@ raise SystemExit(pytest.main(["-q", "tests/test_shared_ambition_integration.py",
                               "tests/test_relationship_journey_integration.py", "tests/test_relationship_annual_isolation.py",
                               "tests/test_npc_agency_core.py", "tests/test_npc_agency_integration.py",
                               "tests/test_lifecycle_contract.py", "tests/test_recorded_event_evidence.py",
-                              "tests/test_enduring.py"]))
+                              "tests/test_enduring.py",
+                              "tests/test_shared_playtest_controls.py"]))
 '
 )
 python kernel/tests/test_local_stdio.py "$PWD" python-v1

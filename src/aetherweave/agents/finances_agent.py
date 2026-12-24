@@ -82,9 +82,12 @@ class FinancesAgent(AgentBase):
                 essential += HEALTH_CENTS
         cash_before = fin.cents("liquid_savings")
         debt_before = fin.cents("debt_principal")
+        from aetherweave.simulation import rental
+        step = rental.settlement(world, prot.id, year) if world.schema_version == 2 else None
+        prepaid = rental.PRICE if step is not None else 0
         allocation = allocate(
             income_cents, cash_before, debt_before,
-            essential_cents=essential,
+            essential_cents=essential, prepaid_cents=prepaid,
             discretionary_rate=0.30 if budgeting else _DISCRETIONARY_RATE,
             tax_rate=_INCOME_TAX_RATE,
         )
@@ -110,9 +113,10 @@ class FinancesAgent(AgentBase):
                 raise ValueError("Household budget postings disagree with allocation")
             events.append(Event(
                 year=year, category="world", title="Household budget recorded",
-                description="Modeled annual wages, taxes, essential costs, discretionary costs and consumer credit were allocated using household budget v2.",
+                description=("Modeled annual wages, taxes, essential costs, discretionary costs and consumer credit were allocated using household budget v2."
+                             if step is None else f"Budget v3 counted $1,200 already paid for a room at event #{step} toward annual essentials."),
                 involved=[prot.id], actor_id=prot.id, origin="agent:finances",
-                tags=["finance", "household_budget_v2"],
+                tags=["finance", "household_budget_v2" if step is None else rental.BUDGET],
                 impacts={
                     "cash_before_cents": float(cash_before),
                     "cash_after_cents": float(fin.cents("liquid_savings")),
@@ -120,7 +124,9 @@ class FinancesAgent(AgentBase):
                     "debt_after_cents": float(fin.cents("debt_principal")),
                     "gross_cents": float(income_cents),
                     "tax_cents": float(allocation.tax_cents),
-                    "essential_cents": float(essential),
+                    "essential_cents": float(allocation.essential_cents),
+                    **({"prepaid_rent_cents": float(prepaid), "rent_step_index": float(step),
+                        "full_essential_cents": float(essential)} if step is not None else {}),
                     "discretionary_cents": float(allocation.discretionary_cents),
                     "dependent_count": float(len(dependents)),
                     "health_cost_cents": float(300000 if ctx is not None and ctx.status == "hospitalized" else 0),

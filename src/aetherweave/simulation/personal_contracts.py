@@ -5,10 +5,12 @@ from __future__ import annotations
 import json
 from collections import Counter
 from aetherweave.models.money import MAX_CENTS
-from . import life_extensions as extensions
+from . import life_extensions as extensions, rental
 
 # label, category, price (fictional cents), minimum session, exact effect keys
 RULES = {
+    rental.RENT: ("Rent a local room", "decision", rental.PRICE, 30, set()),
+    rental.EXIT: ("Leave rented room", "decision", 0, 15, set()),
     "buy_title": ("Buy a studio title", "decision", 3_000_000, 90, {"asset_value_delta_cents"}),
     "move_home": ("Relocate to owned studio", "decision", 40_000, 120, {"stress_delta"}),
     "course": ("Attend vocational training", "decision", 2500, 60, {"capital_delta", "certified"}),
@@ -275,6 +277,7 @@ def household(world, actor):
     return {
         "location_id": world.characters[actor].location_id,
         "occupied_studio": ledger.home,
+        **({"room_v1": rental.terms(world, ledger)} if rental.current(ledger, world.current_year) else {}),
         "housemate_id": ledger.housemate,
         "spouse_id": spouse_id(world, actor),
         "titles_by_location_event": ledger.titles,
@@ -290,6 +293,7 @@ class Ledger:
         self.year = world.current_year if world else year
         self.actor = actor
         self.titles = {}
+        self.reservation = None
         self.home = None
         self.training = Counter()
         self.limit = None
@@ -319,11 +323,16 @@ class Ledger:
 
     def record(self, i, year, s, effects):
         k, name = s["kind"], s["subject"]
-        if k == "buy_title":
+        if k in rental.KINDS:
+            self.reservation = rental.transition(self.reservation, k, name, year, i, self.home)
+        elif k == "buy_title":
             if name in self.titles or effects["asset_value_delta_cents"] != 2_850_000:
                 raise ValueError("Duplicate title or invalid appraisal.")
             self.titles[name] = i
         elif k == "move_home":
+            paid = rental.current(self, year)
+            if paid and paid.occupied:
+                raise ValueError("Leave your rented room before moving into a studio.")
             if name not in self.titles:
                 raise ValueError("Relocation requires an owned studio.")
             self.home = name
@@ -377,7 +386,11 @@ class Ledger:
         )
         romantic = partner_id(world, self.actor)
         romantic_subjects = [{"id": romantic, "label": world.characters[romantic].name}] if romantic else []
+        room = rental.terms(world, self)
+        local = [item for item in locations if item["id"] == room["location_id"]]
         subjects = {
+            rental.RENT: local if adult and not room["paid_cents"] and not self.home else [],
+            rental.EXIT: local if room["occupied"] else [],
             "marriage_talk": romantic_subjects,
             "private_intimacy": romantic_subjects,
             **{k: romantic_subjects for k in extensions.INVITATIONS},
@@ -400,6 +413,8 @@ class Ledger:
             "day_used_through": calendar(world, self.actor),
             "titles_by_location_event": self.titles,
             "occupied_studio": self.home,
+            **({"room_v1": {**room, "cash_cents": world.characters[self.actor].finances.cents("liquid_savings")}}
+               if adult and world.characters[self.actor].finances.money_cents is not None else {}),
             "spouse_id": self.spouse,
             "family_planning": extensions.status(world, self.actor),
             "unions": [
@@ -427,7 +442,7 @@ class Ledger:
                 "essentials and do not establish studio ownership, tenancy or residence."
                 if adult else "No personal invoices before age 18. No household payer is recorded here."
             ),
-            "housing_scope": "Only a recorded studio title establishes ownership. Occupancy requires a separate move.",
+            "housing_scope": "A studio title establishes ownership. Moving in is separate. A local room gives temporary occupancy only.",
             "pay_timing": "Job offers and work shifts pay no immediate wages. Earnings are assessed during annual processing.",
             "rules": {
                 k: {
@@ -458,6 +473,10 @@ def apply(world, ledger, s, effects, delta):
     hours = minutes / 60
     if k in extensions.RULES:
         extensions.apply(world,ledger,s,effects,delta)
+    elif k in rental.KINDS:
+        if (name not in world.locations or world.locations[name].id != name
+                or p.location_id != name or ledger.housemate):
+            raise ValueError("A single room requires your current location and no shared home.")
     elif k in {"buy_title", "move_home"}:
         if name not in world.locations or world.locations[name].id != name:
             raise ValueError("Choose a registered location.")
@@ -637,6 +656,8 @@ def validate(world):
             ledger.paid.clear()
             ledger.spent = 0
             ledger.limit = None
+        if k in rental.KINDS and (name not in world.locations or world.locations[name].id != name):
+            raise ValueError("Missing rental location.")
         if k in {"buy_title", "move_home"} and name not in world.locations:
             raise ValueError("Missing title location.")
         if k in PEOPLE and e.impacts["accepted"] not in (0.0, 1.0):
@@ -718,6 +739,10 @@ def validate(world):
                 raise ValueError("Repeated session exceeds yearly allowance.")
         ledger.record(i, e.year, s, e.impacts)
 
+    for actor, ledger in ledgers.items():
+        row = rental.current(ledger, world.current_year)
+        if row and row.occupied and world.characters[actor].location_id != row.location:
+            raise ValueError("Active rental location changed without exit.")
     for j in journeys:
         if not j:
             continue

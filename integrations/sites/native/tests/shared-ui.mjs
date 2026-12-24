@@ -99,3 +99,57 @@ assert.match(get('story').textContent,/Cash \$0.00 → \$1891.20/);
 assert.match(get('story').textContent,/tax \$6076.00/);
 assert.match(get('status').textContent,/Revision 3 → 4/);
 console.log('PASS checked commit avoids extra fetch and shows revision, events and allocation');
+
+const buy={label:'Buy a studio title',minimum_minutes:90};
+const move={label:'Move home',minimum_minutes:120,subjects:[{id:'ashford',label:'Ashford'}]};
+const combined={steps:['buy_title','move_home'],cost_cents:3040000,minutes:210,
+ cash_gap_cents:1,limit_gap_cents:0,blocker:null};
+const moveOnly={steps:['move_home'],cost_cents:40000,minutes:120,cash_gap_cents:0,limit_gap_cents:0};
+context.housing={contracts:{rules:{buy_title:buy,move_home:move},titles_by_location_event:{}},
+ studio_comparison:{cash_cents:3039999,limit_remaining_cents:3040000,estimates:[combined,moveOnly]}};
+const panel=()=>{
+ run('renderStudio(current,housing)');
+ return get('choices').children.find(el=>el.tag==='section').children;
+};
+assert.match(panel()[0].textContent,/Cash short by \$0.01/);
+assert.equal(panel().length,1);
+context.housing.studio_comparison.cash_cents=3040000;
+combined.cash_gap_cents=0;
+let requested;
+context.fetch=async(path,options)=>{
+ requested=JSON.parse(options.body);
+ return Response.json({ok:true,result:{epoch,error:'Preview stopped by fixture'}});
+};
+panel()[1].onclick();
+await new Promise(resolve=>setImmediate(resolve));
+assert.deepEqual(requested,{name:'preview_life_action',args:{kind:'everyday',parameters:{
+ budget_cents:3040000,actions:[{kind:'buy_title',subject:'ashford',minutes:90,amount_cents:0},
+ {kind:'move_home',subject:'ashford',minutes:120,amount_cents:0}]}}});
+context.housing.contracts.titles_by_location_event.ashford=14;
+assert.match(panel()[0].textContent,/evidence #14/);
+assert.match(panel()[2].textContent,/Preview Move home/);
+moveOnly.blocker='A shared move requires a separate agreement.';
+assert.equal(panel().length,2);
+context.housing.contracts.occupied_studio='ashford';
+assert.equal(panel().length,1);
+console.log('PASS studio gaps, ordered preview only, ownership and shared move restrictions');
+
+const place={id:'hometown',label:'Hometown'};
+context.rooms={kind_blockers:{},contracts:{plan_limit_cents:null,plan_spending_cents:0,
+ room_v1:{year:2013,location_id:place.id,occupied:false,terms:'No automatic renewal.',cash_cents:119999},
+ rules:{rent_room_v1:{label:'Rent a local room',fixed_cents:120000,minimum_minutes:30,subjects:[place]},
+ leave_room_v1:{label:'Leave rented room',fixed_cents:0,minimum_minutes:15,subjects:[place]}}}};
+run('renderRoom(current,rooms)');
+assert.match(get('story').textContent,/Cash short by \$0.01/);
+assert.equal(get('choices').children.length,0);
+context.rooms.contracts.room_v1.cash_cents=120000;
+run('renderRoom(current,rooms)');
+get('choices').children[0].onclick();
+await new Promise(resolve=>setImmediate(resolve));
+assert.deepEqual(requested,{name:'preview_life_action',args:{kind:'everyday',parameters:{
+ budget_cents:120000,actions:[{kind:'rent_room_v1',subject:'hometown',minutes:30,amount_cents:0}]}}});
+Object.assign(context.rooms.contracts.room_v1,{occupied:true,cash_cents:0,paid_cents:120000,step_index:24});
+run('renderRoom(current,rooms)');
+assert.match(get('story').textContent,/Occupied.*evidence #24/s);
+assert.match(labels(),/Preview Leave rented room/);
+console.log('PASS room affordability guard, preview only, occupancy and voluntary exit');

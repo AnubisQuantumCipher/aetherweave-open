@@ -7,6 +7,7 @@ untouched; the checks bind newly created annual and succession transitions.
 from __future__ import annotations
 
 from aetherweave.models import WorldState, Event, money
+from . import rental
 from aetherweave.simulation.living_relationships import _pending
 from aetherweave.models.shared_ambition import TERMINAL as GOAL_TERMINAL
 
@@ -20,12 +21,20 @@ _BUDGET_FIELDS = (
 
 def verify_budget_receipt(event: Event) -> None:
     values = {}
-    for field in _BUDGET_FIELDS:
+    fields = ("full_essential_cents", "prepaid_rent_cents", "rent_step_index")
+    adjusted = event.tags == ["finance", rental.BUDGET]
+    if not adjusted and any(k in event.impacts for k in fields):
+        raise ValueError("Unversioned housing adjustment")
+    for field in _BUDGET_FIELDS + (fields if adjusted else ()):
         v = event.impacts.get(field)
         if type(v) not in (int, float) or not float(v).is_integer():
             raise ValueError("Invalid budget receipt amount")
         values[field] = money.checked(int(v))
     x = values
+    prepaid = x.get("prepaid_rent_cents", 0)
+    if adjusted and (prepaid != rental.PRICE
+            or x["full_essential_cents"] != x["essential_cents"] + prepaid):
+        raise ValueError("Invalid housing component")
     if (x["cash_before_cents"] + x["savings_cents"] - x["draw_cents"] != x["cash_after_cents"]
             or x["debt_before_cents"] - x["debt_service_cents"] + x["borrowing_cents"] != x["debt_after_cents"]
             or x["gross_cents"] - x["tax_cents"] + x["draw_cents"] + x["borrowing_cents"] + x["unmet_cents"]
@@ -35,7 +44,7 @@ def verify_budget_receipt(event: Event) -> None:
             or (x["borrowing_cents"] and x["debt_after_cents"] > 3_000_000)
             or x["dependent_count"] > 16
             or x["health_cost_cents"] not in (0, 300_000)
-            or x["essential_cents"] != 1_800_000 + 400_000*x["dependent_count"] + x["health_cost_cents"]):
+            or x["essential_cents"] + prepaid != 1_800_000 + 400_000*x["dependent_count"] + x["health_cost_cents"]):
         raise ValueError("Household budget receipt does not reconcile")
 
 
@@ -76,13 +85,14 @@ def verify_lifecycle_transition(before: WorldState, after: WorldState, action: s
             raise ValueError("Succession retained a deceased person's open promise")
         return
     new_events = after.event_log[len(before.event_log):]
-    budgets = [e for e in new_events if "household_budget_v2" in e.tags]
+    budgets = [e for e in new_events if "household_budget_v2" in e.tags or rental.BUDGET in e.tags]
     if len(budgets) > 1:
         raise ValueError("Duplicate annual household budget")
     for ev in budgets:
         if (ev.year != year or ev.actor_id != pid or ev.involved != [pid]
                 or ev.origin != "agent:finances" or year-prior[pid].birth_year < 18):
             raise ValueError("Misattributed household budget")
+        rental.check_link(ev, rental.settlement(before, pid, year))
         verify_budget_receipt(ev)
     deceased = {cid for cid, old in prior.items()
                 if old.death_year is None and after.characters[cid].death_year is not None}

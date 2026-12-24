@@ -6,7 +6,7 @@ public typed catalog by the client; narration cannot create facts.
 """
 from __future__ import annotations
 
-from . import personal_contracts as contracts
+from . import personal_contracts as contracts, rental
 from . import life_extensions as extensions
 import hashlib
 import json
@@ -199,6 +199,8 @@ def _steps(actions: list[dict]) -> list[dict]:
         if kind in {"buy_asset", "apply_job", "repay_debt", "budget"} and minutes < 30:
             raise ValueError("Allow at least 30 minutes for this activity.")
         result.append(dict(row))
+    if len(result) != 1 and any(s["kind"] in rental.KINDS for s in result):
+        raise ValueError("Preview a rental decision separately.")
     if sum(s["kind"] in contracts.SEPARATE_CONSENT for s in result)>1:
         raise ValueError("Only one separate romantic invitation per plan; each needs fresh consent.")
     if len({s["subject"] for s in result if s["kind"] in extensions.INTENTIONS}) != sum(s["kind"] in extensions.INTENTIONS for s in result):
@@ -245,6 +247,10 @@ def _label(s: dict) -> str:
 def _step_description(step, impacts):
     kind=step["kind"]
     note=_label(step)
+    if kind == rental.RENT:
+        return note + ". " + rental.TERMS
+    if kind == rental.EXIT:
+        return note + ". Occupancy ends now. No refund. The original essentials offset remains."
     if kind in contracts.PEOPLE:
         note += ". Accepted." if impacts["accepted"] else ". Declined. No change to the other person."
     if kind in extensions.PREGNANCY:
@@ -327,6 +333,7 @@ def validate_committed_world(world: WorldState):
         raise ValueError("Activity evidence exceeds limit")
     rows = _rows(world)
     if not rows:
+        rental.validate_links(world, rows)
         extensions.validate(world)
         return
     by_index = dict(rows)
@@ -416,6 +423,7 @@ def validate_committed_world(world: WorldState):
     if seen != set(by_index):
         raise ValueError("Orphan activity plan evidence")
     contracts.validate(world)
+    rental.validate_links(world, rows)
     extensions.validate(world)
 
 
@@ -474,6 +482,22 @@ def status(world: WorldState):
     used, minutes = _totals(world,p.id,world.current_year)
     applied = _prior_jobs(world,world.current_year,p.id)
     blocked = {kind:_activity_blocker(world,kind) for kind in sorted(KINDS)}
+    room = rental.terms(world, ledger)
+    if room["paid_cents"] or ledger.home or p.location_id not in world.locations:
+        blocked[rental.RENT] = "One local booking per year, with no occupied studio."
+    if not blocked[rental.RENT]:
+        if p.finances.cents("liquid_savings") < rental.PRICE:
+            blocked[rental.RENT] = "Insufficient personal cash for the full reservation."
+        elif ledger.limit is not None and ledger.limit - ledger.spent < rental.PRICE:
+            blocked[rental.RENT] = "The reservation exceeds the remaining plan limit."
+    if not room["occupied"]:
+        blocked[rental.EXIT] = "No active rental."
+    else:
+        blocked["move_home"] = "Leave your room before moving."
+    for kind in rental.KINDS:
+        if (used >= MAX_PLANS or contracts.calendar(world, p.id) >= 365
+                or MAX_YEAR_MINUTES - minutes < contracts.RULES[kind][3]):
+            blocked[kind] = "No activity slot remains for this decision."
     career = []
     for role, e in sorted(_jobs().items()):
         reason = blocked["apply_job"] or _job_blocker(p, role)
@@ -667,7 +691,7 @@ def _apply(world, step, seen_jobs, ledger):
         result["cost_cents"]=cost
     if k=="project":
         result["occupation"]=career.current_occupation.title
-    if k in {"buy_title","move_home"}:
+    if k in {"buy_title","move_home"} or k in rental.KINDS:
         result["location_name"]=world.locations[subject].name
     if k=="share_home":
         result["location_id"]=ledger.home
@@ -721,6 +745,8 @@ def _simulate(world: WorldState, actions: list[dict], budget_cents: int):
     # chapter flags. Model JSON is the persistence serialization boundary.
     # Implicit day is derived entirely from the bound world. Preserve old
     # action digests for replay when no new term was requested.
+    if actions[0]["kind"] in rental.KINDS:
+        offer["room_v1"] = rental.receipt(world, staged, ledger, total)
     offer["offer_digest"]=_digest([offer,json.loads(world.model_dump_json())])
     offer["activity_day"]=day
     verify_money(world,staged)
@@ -744,7 +770,7 @@ def decide(world: WorldState, actions:list[dict], budget_cents:int, offer_digest
         description="Confirmed ordered personal activity plan.",actor_id=p.id,involved=[p.id],
         tags=_header_tags("plan",payload,offer_digest),origin=ORIGIN,ripple_horizon=0,
         impacts={"quoted_cents":float(offer["quoted_cents"]),"minutes":float(offer["minutes"])}))
-    for j,(s,o) in enumerate(zip(offer["actions"],offer["outcomes"]),start=1):
+    for j,(s,o) in enumerate(zip(offer["actions"],offer["outcomes"],strict=True),start=1):
         participants=[p.id,s["subject"]] if s["kind"]=="gift_support" or s["kind"] in contracts.PEOPLE else [p.id]
         staged.event_log.append(Event(year=staged.current_year,category=CATEGORY[s["kind"]],title=o["label"],
             description=o["description"],actor_id=p.id,involved=participants,cause_id=idx+j-1,

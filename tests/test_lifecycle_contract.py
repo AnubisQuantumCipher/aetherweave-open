@@ -5,7 +5,7 @@ import random
 import pytest
 
 from aetherweave.agents.finances_agent import FinancesAgent
-from aetherweave.models import Character, Event, Relationship, WorldState, money, FamilyTree
+from aetherweave.models import Character, Relationship, WorldState, money, FamilyTree
 from aetherweave.models.career import Occupation
 from aetherweave.models.health import Condition
 from aetherweave.simulation.engine import default_director, continue_as_child, TurnAbortedError
@@ -13,7 +13,6 @@ from aetherweave.simulation import living_relationships as living
 from aetherweave.simulation import relationship_journey as journey
 from aetherweave.simulation import shared_ambitions as goals
 from aetherweave.simulation.lifecycle_contract import verify_budget_receipt, verify_lifecycle_transition
-from aetherweave.simulation.participant_budget import quote
 
 
 def create(*, age=35, income=60000, cash=10000):
@@ -134,3 +133,28 @@ def test_receipt_one_cent_attack_rejected():
     event.impacts["cash_after_cents"]+=1
     with pytest.raises(ValueError,match="reconcile"):
         verify_budget_receipt(event)
+
+
+def test_room_prepayment_preserves_discretionary_basis_and_net_resources():
+    from aetherweave.simulation.budget_policy import allocate
+    from aetherweave.simulation.rental import PRICE
+
+    for income in (0, 1, 2_100_000, 2_249_999, 2_250_000, 2_250_001, 4_340_000):
+        for needs in (1_800_000, 2_100_000, 2_200_000, 2_500_000):
+            for liquid in (PRICE, PRICE + 1, 2_000_000):
+                for debt in (0, 1, 300_000):
+                    for rate in (0.30, 0.70):
+                        args = {"essential_cents": needs, "discretionary_rate": rate}
+                        base = allocate(income, liquid, debt, **args)
+                        paid = allocate(income, liquid - PRICE, debt, prepaid_cents=PRICE, **args)
+                        assert paid.tax_cents == base.tax_cents
+                        assert paid.discretionary_cents == base.discretionary_cents
+                        assert paid.unmet_cents == base.unmet_cents
+                        assert paid.essential_cents + PRICE == base.essential_cents
+                        assert (paid.savings_credit_cents - paid.savings_draw_cents
+                                + paid.debt_payment_cents - PRICE
+                                == base.savings_credit_cents - base.savings_draw_cents
+                                + base.debt_payment_cents)
+    for invalid in (-1, 1.0, True, 1_800_001):
+        with pytest.raises(ValueError):
+            allocate(0, 0, 0, essential_cents=1_800_000, discretionary_rate=0.3, prepaid_cents=invalid)

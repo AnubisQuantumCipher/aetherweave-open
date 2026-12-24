@@ -158,6 +158,7 @@
   "src/aetherweave/simulation/npc_agency.py",
   "src/aetherweave/simulation/participant_budget.py",
   "src/aetherweave/simulation/personal_contracts.py",
+  "src/aetherweave/simulation/rental.py",
   "src/aetherweave/simulation/player_intent.py",
   "src/aetherweave/simulation/prehistory.py",
   "src/aetherweave/simulation/relationship_annual.py",

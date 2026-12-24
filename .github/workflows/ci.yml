@@ -161,6 +161,12 @@ jobs:
           PYTHONPATH=src:integrations/chatgpt:integrations/sites/native/source .venv/bin/python integrations/sites/native/tests/lineage.py > "$RUNNER_TEMP/lineage.json"
           cd integrations/sites/native
           node test-enduring.mjs "$RUNNER_TEMP/lineage.json"
+      - name: Studio purchase authority and portable restore
+        run: |
+          cd ../../..
+          PYTHONPATH=src:integrations/chatgpt:integrations/sites/native/source .venv/bin/python integrations/sites/native/tests/studio-fixtures.py > "$RUNNER_TEMP/studio.json"
+          cd integrations/sites/native
+          node tests/studio-hosted-check.mjs "$RUNNER_TEMP/studio.json"
       - name: Shared Site and MCP with disposable SQLite and reference engine
         run: PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH" node tests/shared-surfaces.mjs
       - name: Marriage authority through actual hosted worker

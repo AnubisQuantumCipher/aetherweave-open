@@ -1,3 +1,4 @@
+import {roomRace} from './room-race.mjs';
 // Node 22.15+ and the local Python reference engine. No network or persistent saves.
 // Exercise the Worker handlers and SQL. D1/Pyodide qualification remains separate.
 import assert from 'node:assert/strict';
@@ -114,6 +115,7 @@ async function exercise(){
  await race(request,state,epoch);
  await roundTrip(worker,owner,epoch,5);
  await cancelPending(request,state,epoch);
+ await roomRace(request,state,epoch,DB,owner);
 }
 
 async function cancelPending(request,state,epoch){

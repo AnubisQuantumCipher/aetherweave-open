@@ -1,12 +1,12 @@
-# AetherWeave v0.28.0 — A World That Remembers
+# AetherWeave v0.29.0 — A Place to Call Home
 
-Preview release based on the independent Shared playtest.
+Preview candidate: a cash-accessible housing path alongside transparent studio ownership.
 
-- Relationship controls reflect engine eligibility; children may undertake appropriate free social activities, not romantic or paid outings.
-- Stale revision conflicts are explicit and recoverable; refresh is read-only, never an automatic resubmission.
-- Annual receipts include bounded evidence-linked family, achievement and other world events separately from the selected plan, and exact budget allocations when recorded.
-- Contact conversations prioritize matching recorded memories, distinguish relationship and journal-only evidence, and label simulated speech without attributing invented experiences.
-- Age-appropriate invoices, clearer housing context, precise cost and leave presentation for solo travel, elapsed progress feedback, and measured Worker timings.
-- Read-only build identity binds engine, browser assets and wrapper source, without exposing player records. It is build provenance, not a signature of deployment or a whole-system proof.
-- Preserve the existing confirmation, authority, recoverability and independent-agency boundaries. Pay still posts annually; there is no new rental market, tuition schedule, or guarantee of natural-language action availability.
-- Existing local/browser and hosted-engine tests are supplemented with real native D1/Pyodide/WASM cross-surface conflict, historical checkpoint and build-identity checks. Remote release admission, physical-client rendering and true hosted end-to-end latency require separate evidence.
+- Read-only studio quotes show the $30,000 title and $400 move, combined cost, personal cash and budget limits. Confirm the exact purchase and move separately or together.
+- Adults can preview and explicitly book a private local room for $1,200 for the rest of a game year; no deposit, borrowing, automatic renewal, or refund. A separate free exit consumes modeled activity time. The term expires at year change; no inheritance of rental rights.
+- The prepaid amount is deducted once from annual essentials, not from the discretionary spending basis. The new receipt links the actual payment event and remaining essential need. Non-rental histories retain prior behavior.
+- Cross-surface confirmation protects against duplicate debit and stale replay; studio and rental occupancy are mutually exclusive. No new save field or migration.
+- Local campaigns exercise natural succession, including valid no-heir conclusions. Existing 30 non-rental campaign traces match prior decisions and checkpoints; these are not 30 independent renter lives.
+- Pricing and late-year terms are fictional simplified game policy. No roommate agreement, new payroll or tuition reform, public customer distribution or whole-system proof is claimed.
+
+Qualification must pass the existing five isolated and five repeat GitHub gates, including native rental and studio cases, and independent private-wrapper checks before owner-only Sites deployment. Physical-device and external-player qualification remain separate.

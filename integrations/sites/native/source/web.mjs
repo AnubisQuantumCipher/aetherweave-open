@@ -85,6 +85,8 @@ function yearText(summary){
   'Cash '+amountText(f.cash_open_cents)+' → '+amountText(f.cash_close_cents)+
   ' · Debt '+amountText(f.debt_open_cents)+' → '+amountText(f.debt_close_cents)];
  if(b){
+  if(b.prepaid_rent_cents)lines.push('Full essentials '+goalMoney(b.full_essential_cents)+
+   ' − room already paid '+goalMoney(b.prepaid_rent_cents)+' (#'+b.rent_step_index+') = '+goalMoney(b.essential_cents)+' remaining');
   lines.push('Annual budget · evidence #'+b.event_index,
    'Opening annual wage '+goalMoney(f.opening_annual_wage_cents),
    ...['gross','tax','essential','discretionary','debt_service','borrowing','savings','draw','unmet'].map(k=>metricText([k+'_cents',b[k+'_cents']])),
@@ -164,10 +166,84 @@ function renderLifeActionCatalog(x){
  goalFresh(x);resetSection('What would you like to do?', 'Plan specific activities, trips or proposals. Only a confirmed action changes your fictional world. No year advances.');
  button('Compose everyday actions',()=>renderEverydayPlan(x),true);
  button('Plan a journey or proposal with someone',()=>read('relationship_contacts',{},renderContacts),true);
- const ownId=x.kinds?.find(k=>k.kind==='everyday')?.availability?.actor_id;
+ const everyday=x.kinds?.find(k=>k.kind==='everyday')?.availability;
+ if(everyday?.contracts?.room_v1)button('Local room and rental terms',()=>renderRoom(x,everyday),true);
+ if(everyday?.studio_comparison)button('Compare studio costs',()=>renderStudio(x,everyday),true);
+ const ownId=everyday?.actor_id;
  const blocker=x.kinds?.find(k=>k.kind==='journey')?.availability?.solo_blocker;
  if(blocker)$('story').textContent+=goalNL+'Solo travel unavailable · '+blocker;
  if(ownId&&blocker===null)button('Plan a solo journey',()=>renderJourneyForm({revision:x.revision,epoch:x.epoch,contact_id:ownId,name:'yourself'},true),true);
+}
+function renderRoom(x,available){
+ goalFresh(x);
+ const ledger=available.contracts,room=ledger.room_v1;
+ const kind=room.occupied?'leave_room_v1':'rent_room_v1';
+ const rule=ledger.rules[kind],block=available.kind_blockers[kind];
+ const place=rule.subjects.find(p=>p.id===room.location_id);
+ const cost=rule.fixed_cents;
+ const remaining=ledger.plan_limit_cents===null?null:ledger.plan_limit_cents-ledger.plan_spending_cents;
+ resetSection('Local room · '+room.year,[
+  room.occupied?'Occupied · '+room.location_id:room.paid_cents?'Booking ended':'No active room',
+  room.terms,room.paid_cents?'Paid '+goalMoney(room.paid_cents)+' · evidence #'+room.step_index:null,
+  'Cash '+goalMoney(room.cash_cents),remaining===null?null:'Remaining limit '+goalMoney(remaining),
+  room.cash_cents<cost?'Cash short by '+goalMoney(cost-room.cash_cents):null,block
+ ].filter(Boolean).join(goalNL));
+ if(block||!place||room.cash_cents<cost||(remaining!==null&&remaining<cost))return;
+ button('Preview '+rule.label+' · '+place.label+' · '+goalMoney(cost),()=>{
+  goalFresh(x);
+  const actions=[{kind,subject:place.id,minutes:rule.minimum_minutes,amount_cents:0}];
+  read('preview_life_action',{kind:'everyday',parameters:{actions,budget_cents:cost}},renderLifeActionPreview);
+ },true);
+}
+function renderStudio(x,available){
+ goalFresh(x);
+ const view=available.studio_comparison,ledger=available.contracts,rules=ledger.rules;
+ const limit=view.limit_remaining_cents;
+ resetSection('Can I afford a studio?',[
+  'Personal cash '+goalMoney(view.cash_cents),
+  limit===null?'No annual activity spending limit set.':'Remaining activity limit '+goalMoney(limit),
+  ledger.occupied_studio?'Currently occupied · '+ledger.occupied_studio:'No occupied studio recorded.',
+  view.note
+ ].join(goalNL));
+ const places=rules.move_home.subjects;
+ if(!places.length)$('story').textContent+=goalNL+'No registered locations are available.';
+ else{
+  const select=lifeInput('Location','select',places[0].id,{values:places.map(p=>p.id)});
+  for(const [i,place] of places.entries())select.children[i].textContent=place.label;
+  const panel=document.createElement('section');$('choices').append(panel);
+  select.onchange=()=>renderStudioOptions(x,available,select.value,panel);
+  select.onchange();
+ }
+ button('Back to activities',()=>renderLifeActionCatalog(x),true);
+}
+function renderStudioOptions(x,available,id,panel){
+ panel.replaceChildren();
+ const ledger=available.contracts,rules=ledger.rules,view=available.studio_comparison;
+ const place=rules.move_home.subjects.find(p=>p.id===id);
+ if(!place)return;
+ const owns=Object.hasOwn(ledger.titles_by_location_event,id);
+ if(owns){
+  const label=document.createElement('p');
+  label.textContent='Your title · evidence #'+ledger.titles_by_location_event[id];
+  panel.append(label);
+  if(ledger.occupied_studio===id)return;
+ }
+ for(const row of view.estimates){
+  if(owns===row.steps.includes('buy_title'))continue;
+  const cost=row.cost_cents;
+  const text=document.createElement('p');
+  const label=row.steps.map(k=>rules[k].label).join(' + ');
+  const gaps=[row.blocker,row.cash_gap_cents?'Cash short by '+goalMoney(row.cash_gap_cents):null,
+   row.limit_gap_cents?'Above remaining limit by '+goalMoney(row.limit_gap_cents):null].filter(Boolean);
+  text.textContent=[label,goalMoney(cost),row.minutes+' min',...gaps].join(' · ');
+  panel.append(text);
+  if(gaps.length)continue;
+  button('Preview '+label+' · '+place.label,()=>{
+   goalFresh(x);
+   const actions=row.steps.map(kind=>({kind,subject:id,minutes:rules[kind].minimum_minutes,amount_cents:0}));
+   read('preview_life_action',{kind:'everyday',parameters:{actions,budget_cents:cost}},renderLifeActionPreview);
+  },true,panel);
+ }
 }
 function renderEverydayPlan(x){
  goalFresh(x);let available=x.kinds?.find(k=>k.kind==='everyday')?.availability??{};
@@ -237,8 +313,10 @@ function renderLifeActionPreview(x){
   ...Object.entries(x.cost_breakdown??{}).map(metricText),
   leaveText('Your leave',x.leave?.player),leaveText('Companion leave',x.leave?.companion),
   x.alternative_days?.length?'Preview shorter trips of '+x.alternative_days.join(' or ')+' days.':null];
+ if(x.room_v1)lines.push('Room term ends at year change · '+x.room_v1.year,
+  'Projected cash '+goalMoney(x.room_v1.cash_before_cents)+' → '+goalMoney(x.room_v1.cash_after_cents));
  for(const outcome of x.outcomes??[]){
-  lines.push(outcome.description,Object.entries(outcome.impacts??{}).map(metricText).join(' · '));
+  lines.push(outcome.location_name,outcome.description,Object.entries(outcome.impacts??{}).map(metricText).join(' · '));
  }
  lines.push(solo?'Only a confirmed trip uses your fictional budget and calendar.':x.note);
  resetSection('Exact action preview',lines.filter(Boolean).join(goalNL));
@@ -413,6 +491,9 @@ async function run(name,args={}){
   $('status').textContent=x.status==='completed'&&card.pending?'Decision committed. Another decision is pending.':x.status==='cancelled'?'Pending decision cancelled.':x.status==='refused'?'Decision refused. The saved world is unchanged.':x.status==='already_started'?'Existing world loaded.':x.status==='no_change'?'No new everyday moments yet.':card.pending||x.status==='pending'?'Not yet committed. Retry the existing decision.':name==='show_life_card'?'Saved world loaded.':'Decision committed. Your world is saved.';
   if(x.status==='completed'&&x.card?.life_action_receipt&&x.revision===current.revision&&x.epoch===current.epoch){
    const outcome=x.card.life_action_receipt;
+   const room=outcome.room_v1;
+   if(room)$('story').textContent+=goalNL+(room.occupied?'Room occupied':'Room exited')+' · '+room.year+
+    ' · Cash '+goalMoney(room.cash_before_cents)+' → '+goalMoney(room.cash_after_cents)+' · Payment #'+room.step_index;
    $('story').textContent+=goalNL+'Recorded #'+outcome.event_index+' · '+outcome.title+goalNL+
     Object.entries(outcome.impacts??{}).map(metricText).join(' · ');
   }

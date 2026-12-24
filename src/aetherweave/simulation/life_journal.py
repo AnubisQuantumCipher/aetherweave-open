@@ -347,7 +347,7 @@ def _year_finances(before: WorldState, after: WorldState, start: int) -> dict[st
     for i in range(start, len(after.event_log)):
         e = after.event_log[i]
         if (e.actor_id != person.id or e.origin != "agent:finances"
-                or e.tags != ["finance", "household_budget_v2"]):
+                or e.tags not in (["finance", "household_budget_v2"], ["finance", "household_budget_v3"])):
             continue
         verify_budget_receipt(e)
         if result["budget"] is not None or any(not float(v).is_integer() for v in e.impacts.values()):

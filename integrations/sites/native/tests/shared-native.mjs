@@ -1,3 +1,4 @@
+import {roomRace} from './room-race.mjs';
 // Full native Worker, pinned Pyodide and mandatory Wasm authority, isolated D1.
 import {Miniflare} from 'miniflare';
 import fs from 'node:fs';
@@ -67,6 +68,7 @@ async function exercise(){
  await interleave(request,state,epoch);
  await race(request,state,epoch);
  await roundTrip(owner,epoch,5);
+ await roomRace(request,state,epoch,database,owner);
 }
 
 async function interleave(request,state,epoch){

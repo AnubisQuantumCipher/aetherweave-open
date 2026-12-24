@@ -268,7 +268,13 @@ async def test_stdio_new_partner_and_home(tmp_path):
             card = await call(
                 "play_planned_year", revision=card["revision"], plan_id="financial_focus"
             )
-            catalog = (await call("life_action_catalog"))["kinds"][0]["availability"]["contracts"]
+            available = (await call("life_action_catalog"))["kinds"][0]["availability"]
+            catalog = available["contracts"]
+            comparison = available["studio_comparison"]
+            combined = comparison["estimates"][1]
+            assert combined["steps"] == ["buy_title", "move_home"]
+            assert combined["cost_cents"] == 3_040_000
+            assert combined["cash_gap_cents"] == max(0, 3_040_000 - comparison["cash_cents"])
             town = catalog["rules"]["buy_title"]["subjects"][0]["id"]
             args = dict(
                 kind="everyday",
@@ -278,6 +284,7 @@ async def test_stdio_new_partner_and_home(tmp_path):
                 ),
             )
             q = await client.call_tool("preview_life_action", args)
+            assert q.isError == (combined["cash_gap_cents"] > 0)
             if q.isError:
                 assert "available savings" in str(q.content)
                 print("blocked", str(q.content)[:240])

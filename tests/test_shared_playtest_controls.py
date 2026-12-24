@@ -230,3 +230,248 @@ def test_mother_is_never_offered_as_a_partner(year, reason):
     with pytest.raises(DecisionRefused):
         api.life_action_decide(1, "proposal", {"target_id": target}, "0" * 64)
     assert snapshot() == before
+
+
+def studio_step(kind):
+    return {"kind": kind, "subject": "ashford", "amount_cents": 0,
+            "minutes": 90 if kind == "buy_title" else 120}
+
+
+def studio_available():
+    before = snapshot()
+    view = api.life_action_catalog()
+    assert snapshot() == before and view["revision"] == api.current.get().revision
+    return next(row["availability"] for row in view["kinds"] if row["kind"] == "everyday")
+
+
+@pytest.mark.parametrize("cash,limit", [(3_039_999, 3_040_001), (3_040_001, 3_039_999),
+                                        (3_040_000, 3_040_000), (3_040_001, 3_040_001)])
+def test_studio_comparison_boundaries(cash, limit):
+    api.start_life(1)
+    assert "studio_comparison" not in studio_available()
+    for revision in range(1, 14):
+        api.play_one_year(revision, "drift")
+    # Only this synthetic fixture receives initial cash. All subsequent changes are player actions.
+    api.current.get().world.protagonist().finances.set_cents("liquid_savings", cash)
+    limit_step = {"kind": "set_limit", "subject": "", "minutes": 15, "amount_cents": limit}
+    confirm_once("everyday", {"actions": [limit_step], "budget_cents": 0}, 0)
+    comparison = studio_available()["studio_comparison"]
+    assert comparison["limit_remaining_cents"] == limit
+    buy, both, move = comparison["estimates"]
+    assert buy["cost_cents"] == 3_000_000 and move["cost_cents"] == 40_000
+    assert both["cost_cents"] == 3_040_000 and both["minutes"] == 210
+    assert both["cash_gap_cents"] == max(0, 3_040_000 - cash)
+    assert both["limit_gap_cents"] == max(0, 3_040_000 - limit)
+    args = {"actions": [studio_step(k) for k in both["steps"]], "budget_cents": both["cost_cents"]}
+    before = snapshot()
+    if min(cash, limit) < 3_040_000:
+        with pytest.raises(DecisionRefused, match="savings|annual limit"):
+            api.preview_life_action("everyday", args)
+        assert snapshot() == before
+        return
+    offer = api.preview_life_action("everyday", args)
+    assert snapshot() == before and offer["quoted_cents"] == both["cost_cents"]
+    with pytest.raises(DecisionRefused):
+        api.life_action_decide(15, "everyday", dict(args, budget_cents=3_040_001), offer["offer_digest"])
+    assert snapshot() == before
+    confirm_once("everyday", args, both["cost_cents"])
+    current = studio_available()
+    assert current["contracts"]["occupied_studio"] == "ashford"
+    assert "ashford" in current["contracts"]["titles_by_location_event"]
+    assert current["studio_comparison"]["limit_remaining_cents"] == limit - 3_040_000
+    assert current["studio_comparison"]["cash_cents"] == cash - 3_040_000
+    assert engine_case.validate_portable(snapshot(), 16) == api.show_life_card()
+
+
+def rental_params(kind="rent_room_v1", location="hometown"):
+    rent = kind == "rent_room_v1"
+    return {"actions": [{"kind": kind, "subject": location, "minutes": 30 if rent else 15,
+                         "amount_cents": 0}], "budget_cents": 120_000 if rent else 0}
+
+
+def renter(cash):
+    api.start_life(1)
+    for rev in range(1, 14):
+        api.play_one_year(rev, "drift")
+    api.current.get().world.protagonist().finances.set_cents("liquid_savings", cash)
+
+
+def test_rental_refusals_and_exact_cash():
+    api.start_life(1)
+    assert "room_v1" not in studio_available()["contracts"]
+    args = rental_params()
+    with pytest.raises(DecisionRefused):
+        api.preview_life_action("everyday", args)
+    renter(119_999)
+    before = snapshot()
+    with pytest.raises(DecisionRefused):
+        api.preview_life_action("everyday", args)
+    assert snapshot() == before
+    api.current.get().world.protagonist().finances.set_cents("liquid_savings", 120_000)
+    before = snapshot()
+    for bad in [rental_params(location="ashford"), dict(args, budget_cents=119_999),
+                dict(args, actions=args["actions"] * 2), rental_params("leave_room_v1")]:
+        with pytest.raises(DecisionRefused):
+            api.preview_life_action("everyday", bad)
+    offer = api.preview_life_action("everyday", args)
+    for bad, token in [(args, "0" * 64), (dict(args, budget_cents=120_001), offer["offer_digest"])]:
+        with pytest.raises(DecisionRefused):
+            api.life_action_decide(14, "everyday", bad, token)
+    assert snapshot() == before
+    card = api.life_action_decide(14, "everyday", args, offer["offer_digest"])
+    receipt = card["life_action_receipt"]["room_v1"]
+    assert receipt == offer["room_v1"] and receipt["occupied"] and receipt["year"] == 2013
+    assert receipt["cash_before_cents"] == 120_000 and receipt["cash_after_cents"] == 0
+    assert balances()["liquid_savings"] == balances()["debt_principal"] == 0
+    assert engine_case.validate_portable(snapshot(), 15) == api.show_life_card()
+    after = snapshot()
+    with pytest.raises(DecisionRefused):
+        api.life_action_decide(14, "everyday", args, offer["offer_digest"])
+    with pytest.raises(DecisionRefused):
+        api.preview_life_action("everyday", args)
+    assert snapshot() == after
+
+
+@pytest.mark.parametrize("exit_early", [False, True])
+def test_rent_settlement_once_and_expiry(exit_early):
+    renter(360_000)
+    initial = api.current.get().model_copy(deep=True)
+    control = api.play_one_year(14, "drift")["year_summary"]["finances"]
+    api.current.set(initial)
+    offer = confirm_once("everyday", rental_params(), 120_000)
+    if exit_early:
+        confirm_once("everyday", rental_params("leave_room_v1"), 0)
+        assert not studio_available()["contracts"]["room_v1"]["occupied"]
+        with pytest.raises(DecisionRefused):
+            api.preview_life_action("everyday", rental_params())
+    card = api.play_one_year(api.current.get().revision, "drift")
+    actual = card["year_summary"]["finances"]
+    b = actual["budget"]
+    assert b["prepaid_rent_cents"] == 120_000 and b["essential_cents"] == 1_680_000
+    assert b["full_essential_cents"] == b["essential_cents"] + b["prepaid_rent_cents"]
+    assert b["rent_step_index"] == offer["room_v1"]["step_index"]
+    assert b["discretionary_cents"] == control["budget"]["discretionary_cents"]
+    assert actual["cash_close_cents"] == control["cash_close_cents"]
+    assert not studio_available()["contracts"]["room_v1"]["occupied"]
+    assert engine_case.validate_portable(snapshot(), card["revision"]) == api.show_life_card()
+    renewal = confirm_once("everyday", rental_params(), 120_000)
+    assert renewal["room_v1"]["year"] == 2014
+    assert renewal["room_v1"]["step_index"] > b["event_index"]
+
+
+def test_room_final_day_cap_and_corrupt_checkpoint():
+    renter(300_000)
+    params = rental_params()
+    params["actions"][0]["day"] = 365
+    initial = api.current.get().model_copy(deep=True)
+    limit = {"kind": "set_limit", "subject": "", "amount_cents": 119_999, "minutes": 15}
+    confirm_once("everyday", {"actions": [limit], "budget_cents": 0}, 0)
+    with pytest.raises(DecisionRefused):
+        api.preview_life_action("everyday", params)
+    api.current.set(initial)
+    confirm_once("everyday", params, 120_000)
+    with pytest.raises(DecisionRefused):
+        api.preview_life_action("everyday", rental_params("leave_room_v1"))
+    b = api.play_planned_year(15, "health_focus")["year_summary"]["finances"]["budget"]
+    assert b["prepaid_rent_cents"] == 120_000
+    good = snapshot()
+    for field in ("rent_step_index", "prepaid_rent_cents", "full_essential_cents", "essential_cents"):
+        envelope = json.loads(good)
+        active = json.loads(envelope["active"])
+        active["world"]["event_log"][b["event_index"]]["impacts"][field] += 1
+        envelope["active"] = json.dumps(active)
+        with pytest.raises(ValueError):
+            engine_case.validate_portable(json.dumps(envelope), 16)
+    assert snapshot() == good
+    following = api.play_one_year(16, "drift")["year_summary"]["finances"]["budget"]
+    assert "prepaid_rent_cents" not in following
+
+
+def test_room_does_not_transfer_at_death():
+    from aetherweave.models.location import Location
+    world, children = legacy_fixtures.LegacyTest().fixture()
+    for person in world.characters.values():
+        person.finances.canonicalize()
+        person.career.canonicalize_wage()
+    world.protagonist().death_year = None
+    world.locations["hometown"] = Location(id="hometown", name="Hometown")
+    world.schema_version = 2
+    api.current.set(Session(world=world, revision=1))
+    confirm_once("everyday", rental_params(location=world.protagonist().location_id), 120_000)
+    api.current.get().world.protagonist().death_year = world.current_year
+    assert not studio_available()["contracts"]["room_v1"]["occupied"]
+    api.continue_as_heir(2, children[0].id)
+    api.choose_legacy(3, "keep")
+    room = studio_available()["contracts"]["room_v1"]
+    assert not room["occupied"] and room["step_index"] is None
+    assert engine_case.validate_portable(snapshot(), 4) == api.show_life_card()
+
+
+@pytest.mark.asyncio
+async def test_room_two_stdio_clients_one_booking(tmp_path):
+    import asyncio
+
+    from integrations.chatgpt.test_continuity import client
+
+    path = tmp_path / "rental.sqlite"
+    async with client(path) as a, client(path) as b:
+        await a("start_life", seed=1)
+        for rev in range(1, 16):
+            await a("play_one_year", revision=rev, choice_id="drift")
+        args = {"kind": "everyday", "parameters": rental_params()}
+        offer = await a("preview_life_action", **args)
+        assert offer == await b("preview_life_action", **args)
+        write = {**args, "revision": 16, "offer_digest": offer["offer_digest"]}
+        results = await asyncio.gather(a("life_action_decide", **write),
+                                       b("life_action_decide", **write), return_exceptions=True)
+        assert sum(isinstance(r, AssertionError) for r in results) == 1
+        result, = [r for r in results if isinstance(r, dict)]
+        assert result["revision"] == 17 and result["life_action_receipt"]["room_v1"] == offer["room_v1"]
+    async with client(path) as reopened:
+        await reopened("life_action_decide", error=True, **write)
+        view = await reopened("life_action_catalog")
+        room = view["kinds"][0]["availability"]["contracts"]["room_v1"]
+        assert view["revision"] == 17 and room["occupied"]
+        assert room["cash_cents"] == offer["room_v1"]["cash_before_cents"] - 120_000
+
+
+@pytest.mark.parametrize("trap", [True, False])
+def test_room_posting_fault_does_not_commit(monkeypatch, trap):
+    from aetherweave import authority
+
+    renter(120_000)
+    args = rental_params()
+    quote = api.preview_life_action("everyday", args)
+    before = snapshot()
+    original = authority.money_post
+
+    def faulty_post(old, credit, debit):
+        result = original(old, credit, debit)
+        if debit == 120_000:
+            if trap:
+                raise RuntimeError("Synthetic posting failure")
+            return result + 1
+        return result
+
+    monkeypatch.setattr(authority, "money_post", faulty_post)
+    with pytest.raises((DecisionRefused, RuntimeError), match="posting|Synthetic"):
+        api.life_action_decide(14, "everyday", args, quote["offer_digest"])
+    assert snapshot() == before
+
+
+def test_room_and_studio_occupancy_exclude_each_other():
+    renter(4_000_000)
+    confirm_once("everyday", rental_params(), 120_000)
+    title = {"actions": [studio_step("buy_title")], "budget_cents": 3_000_000}
+    confirm_once("everyday", title, 3_000_000)
+    move = {"actions": [studio_step("move_home")], "budget_cents": 40_000}
+    before = snapshot()
+    with pytest.raises(DecisionRefused, match="Leave"):
+        api.preview_life_action("everyday", move)
+    assert snapshot() == before
+    confirm_once("everyday", rental_params("leave_room_v1"), 0)
+    confirm_once("everyday", move, 40_000)
+    api.play_one_year(18, "drift")
+    assert studio_available()["contracts"]["occupied_studio"] == "ashford"
+    with pytest.raises(DecisionRefused, match="occupied studio"):
+        api.preview_life_action("everyday", rental_params(location="ashford"))

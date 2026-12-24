@@ -28,6 +28,7 @@ class Allocation:
 def allocate(
     income_cents: int, liquid_cents: int, debt_cents: int, *,
     essential_cents: int, discretionary_rate: Decimal | float,
+    prepaid_cents: int = 0,
     tax_rate: Decimal | float = Decimal("0.20"),
 ) -> Allocation:
     """Pay necessary costs then modeled discretionary, then service debt.
@@ -44,6 +45,11 @@ def allocate(
     tax_cents = money.ratio(income_cents, tax)
     after_tax = income_cents - tax_cents
     discretionary = money.ratio(max(0, after_tax-essential_cents), disc)
+    # Reserve discretionary spending against full need, including already paid housing.
+    money.checked(prepaid_cents)
+    if prepaid_cents > essential_cents:
+        raise ValueError("Prepayment exceeds essential costs")
+    essential_cents -= prepaid_cents
     surplus = after_tax - essential_cents - discretionary
     if surplus >= 0:
         payment = min(debt_cents, surplus)
