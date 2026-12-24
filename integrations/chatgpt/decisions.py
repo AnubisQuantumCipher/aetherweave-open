@@ -9,6 +9,7 @@ from aetherweave.simulation.actions import CUSTOM_SENTINEL, derive_options
 from aetherweave.simulation.engine import create_initial_world, default_director
 from aetherweave.simulation import living_relationships as relationships
 from aetherweave.simulation import year_plan as planning
+from aetherweave.simulation.life_journal import year_summary
 from aetherweave.simulation import ambient_life as ambient
 from continuity import MAX_PAUSED, Life, Session, advance_favor, offer_card, resolve_favor, schedule_favor
 from legacy import eligible_heirs, open_legacy, resolve_legacy
@@ -94,8 +95,14 @@ def _card(state: Session) -> dict[str, Any]:
 
 
 def _current(state: Session, revision: int) -> WorldState:
-    if state.world is None or revision != state.revision:
-        raise DecisionRefused("The card is out of date. Read the current life before playing.")
+    if state.world is None:
+        raise DecisionRefused("Start a life first.")
+    if revision != state.revision:
+        raise DecisionRefused(
+            f"REVISION_CONFLICT: the card is out of date. Offered revision {revision}, "
+            f"saved revision {state.revision}. Read fresh choices and confirm again. "
+            "Never retry automatically."
+        )
     if state.revision >= 1000:
         raise DecisionRefused("This playtest has reached its turn limit.")
     return state.world
@@ -159,7 +166,7 @@ def _play_one_year(state, next_revision, revision: Revision, choice_id: str) -> 
     state.world, state.revision, state.story = staged, next_revision, result.narrative
     if state.favor is not None and state.favor.offered:
         state.story += " A sibling remembers your help and has made an offer."
-    return _card(state)
+    return {**_card(state), "year_summary": year_summary(world, staged, next_revision)}
 
 
 def _continue_as_heir(state, next_revision, revision: Revision, heir_id: str) -> dict[str, Any]:
@@ -218,7 +225,8 @@ def _play_planned_year(state, next_revision, revision: Revision, plan_id: Annota
     state.world, state.revision, state.story = staged, next_revision, result.narrative
     if state.favor is not None and state.favor.offered:
         state.story += " A sibling remembers your help and has made an offer."
-    return {**_card(state), "plan_receipt": receipt}
+    return {**_card(state), "plan_receipt": receipt,
+            "year_summary": year_summary(world, staged, next_revision)}
 
 
 def shared_ambition_status_for(state: Session) -> dict[str, Any]:

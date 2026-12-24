@@ -137,12 +137,11 @@ def status(world: WorldState):
         "recent":recent[-8:],"note":"One bounded outing, not a new calendar clock. Read-only; preview exact sequence before confirming."}
 
 
-def preview(world: WorldState,target_id: str,activities: list[Activity],mode: Mode,budget_cents: int):
-    specs=_agenda(activities);validate_committed_world(world)
+def _participants(world: WorldState, target_id: str, mode: Mode):
     p=world.protagonist_id
     if (world.schema_version!=2 or type(target_id) is not str or not 1<=len(target_id)<=128 or
         p==target_id or target_id not in world.characters or mode not in ("social","date") or
-        type(budget_cents) is not int or not 0<=budget_cents<=100_000 or len(world.event_log)+3>MAX_EVENTS):
+        len(world.event_log)+3>MAX_EVENTS):
         raise ValueError("Invalid or unavailable outing proposal.")
     player,npc=world.protagonist(),world.characters[target_id]
     a,b=world.graph.get(p,target_id),world.graph.get(target_id,p)
@@ -157,15 +156,39 @@ def preview(world: WorldState,target_id: str,activities: list[Activity],mode: Mo
             excludes_romance(world.graph,FamilyTree.from_graph(world.graph,character_ids=world.characters),p,target_id) or
             j is None or j.status not in ("dating","committed") or (j.protagonist_id,j.participant_id)!=(p,target_id)):
             raise ValueError("A date requires an active recorded journey between distinct living non-kin adults.")
+    requests=[e for _,e in _records(world) if e.year==world.current_year and e.actor_id==p and e.tags[1]=="request"]
+    if len(requests)>=MAX_PER_YEAR or sum(e.involved==[p,target_id] for e in requests)>=MAX_PER_CONTACT:
+        raise ValueError("Yearly outing limit reached. Make other choices or advance explicitly.")
+    return player, npc, a, b, age, len(requests)
+
+
+def outing_options(world: WorldState, target: str) -> dict:
+    """Offer modes and age-appropriate activities. Preview still checks aggregate cost."""
+    modes = []
+    activities = []
+    for mode in ("social", "date"):
+        try:
+            player, _, _, _, age, _ = _participants(world, target, mode)
+        except ValueError:
+            continue
+        modes.append(mode)
+        paid = age >= 18 and player.finances.money_cents is not None
+        activities = [key for key, spec in CATALOG.items() if paid or spec[1] == 0]
+    return {"modes": modes, "activities": activities}
+
+
+def preview(world: WorldState,target_id: str,activities: list[Activity],mode: Mode,budget_cents: int):
+    specs=_agenda(activities);validate_committed_world(world)
+    if type(budget_cents) is not int or not 0 <= budget_cents <= 100_000:
+        raise ValueError("Invalid or unavailable outing proposal.")
+    player, npc, a, b, age, count = _participants(world, target_id, mode)
+    p = world.protagonist_id
     cost=sum(s[1] for s in specs);minutes=sum(s[2] for s in specs)
     if cost and (age<18 or player.finances.money_cents is None):
         raise ValueError("Paid outings require an adult player with canonical fictional balances.")
     cash=player.finances.cents("liquid_savings")
     if cost>budget_cents or cost>cash:
         raise ValueError("The agenda exceeds the player-approved fictional budget or available savings.")
-    requests=[e for _,e in _records(world) if e.year==world.current_year and e.actor_id==p and e.tags[1]=="request"]
-    if len(requests)>=MAX_PER_YEAR or sum(e.involved==[p,target_id] for e in requests)>=MAX_PER_CONTACT:
-        raise ValueError("Yearly outing limit reached. Make other choices or advance explicitly.")
     openness,_,extraversion,_,_=npc.traits.to_ocean_unit()
     pref=(openness+extraversion)/2
     if b.trust<25 or b.affection<-10 or b.conflict>=55:
@@ -181,7 +204,7 @@ def preview(world: WorldState,target_id: str,activities: list[Activity],mode: Mo
            "budget_cents":budget_cents,"quoted_cents":cost,"minutes":minutes,
            "payer":"player for both","response":response,"reason":reason,
            "alternative_activities":["walk"] if response=="alternative" else [],
-           "remaining_proposals":MAX_PER_YEAR-len(requests)}
+           "remaining_proposals":MAX_PER_YEAR-count}
     offer["offer_digest"]=_digest([offer,world.seed,len(world.event_log),cash,
         b.trust,b.affection,b.conflict,a.trust,npc.traits.model_dump(),
         player.health.model_dump(),npc.health.model_dump(),world.relationship_journey.digest() if world.relationship_journey else None])

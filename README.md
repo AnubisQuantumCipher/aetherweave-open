@@ -16,7 +16,9 @@ Formal verification covers bounded authority operations only.
 See the release admission for the exact tested commit.
 [Marriage, household and succession checks](reports/word_is_bond_correction.md)
 
-> **v0.27.0 · A Life Without Dead Ends (preview candidate).** Compose real actions, record family decisions, and revisit personal intentions. [Scope and player guide](docs/life-without-dead-ends.md).
+> **v0.28.0 · A World That Remembers (preview candidate).** Grounded annual receipts, topic-sensitive conversations, safer cross-surface decisions, and transparent annual finances. [Playtest remediation scope](RELEASE-v0.28.0.md).
+
+> **v0.27.0 · A Life Without Dead Ends.** Compose real actions, record family decisions, and revisit personal intentions. [Scope and player guide](docs/life-without-dead-ends.md).
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
@@ -752,3 +754,10 @@ AetherWeave uses structured tool calls, not pixel control. The local stdio serve
 ---
 
 Welcome to the Weave. What will you make of your one life?
+
+### Verifying Shared playtest changes locally
+
+Use a disposable test home with the existing development environment.
+Run `python -m pytest tests/test_shared_playtest_controls.py tests/test_shared_contact_topics.py tests/test_shared_year_summary.py tests/test_life_action_transport_v024.py` with `PYTHONPATH=src`.
+The [Site and MCP checks](integrations/sites/native/README.md#shared-playtest-checks-without-a-hosted-account)
+exercise stale plans, consent, cancellations, receipts and a restore into a separate synthetic player.

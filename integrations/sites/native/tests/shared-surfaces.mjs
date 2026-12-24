@@ -1,0 +1,204 @@
+// Node 22.15+ and the local Python reference engine. No network or persistent saves.
+// Exercise the Worker handlers and SQL. D1/Pyodide qualification remains separate.
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {registerHooks} from 'node:module';
+
+const source=new URL('../source/',import.meta.url);
+const read=name=>readFileSync(new URL(name,source),'utf8');
+const database=new DatabaseSync(':memory:');
+for(const file of ['0000_players','0001_pilot_limits','0002_owner_incarnations']){
+ database.exec(read(file+'.sql'));
+}
+const DB={
+ prepare(sql){
+  const query=database.prepare(sql);
+  return {bind(...args){return {
+   first:()=>query.get(...args)??null,run:()=>({meta:query.run(...args)})
+  };}};
+ },
+ batch(queries){
+  database.exec('BEGIN');
+  try{const results=queries.map(q=>q.run());database.exec('COMMIT');return results;}
+  catch(error){database.exec('ROLLBACK');throw error;}
+ }
+};
+const bridge=`
+import json, sys, engine_case as engine
+mode, args=json.load(sys.stdin)
+if mode=='apply':
+    result=engine.apply(args, report_refusal=True)
+    result.update(job_id=args['job_id'],base_revision=args['base_revision'])
+elif mode=='inspect':
+    result=engine.inspect(*args)
+elif mode=='portable':
+    result=engine.validate_portable(*args)
+else:
+    raise ValueError('unsupported test operation')
+print(json.dumps(result,allow_nan=False))
+`;
+const path=['../../../../src/','../../../chatgpt/','./'].map(x=>fileURLToPath(new URL(x,source))).join(':');
+function invoke(mode,args){
+ const output=execFileSync('python',['-c',bridge],{input:JSON.stringify([mode,args]),
+  env:{...process.env,PYTHONPATH:path},timeout:3600000,maxBuffer:1500000});
+ return JSON.parse(output);
+}
+// Only replace generated bindings. This test never loads a remote or built Worker.
+let interruptNext=false;
+export function executeNative(job){
+ if(interruptNext){interruptNext=false;throw Error('Synthetic interruption before simulation');}
+ return invoke('apply',job);
+}
+export function inspectNative(...args){return invoke('inspect',args);}
+export function validatePortable(...args){return invoke('portable',args);}
+export function archiveBytes(raw){assert.ok(!raw.includes('"archive":"aw-pages-1"'));return raw;}
+export const dashboard='',chronicle='';
+const hooks=registerHooks({
+ resolve(spec,ctx,next){
+  if(ctx.parentURL===source.href+'index.js'&&['./native-engine.mjs','./dashboard.mjs'].includes(spec)){
+   return {url:import.meta.url,shortCircuit:true};
+  }
+  return next(spec,ctx);
+ },
+ load(url,ctx,next){
+  if(url===source.href+'index.js')return {format:'module',source:read('index.js'),shortCircuit:true};
+  return next(url,ctx);
+ }
+});
+async function roundTrip(worker,owner,epoch,revision){
+ const fresh='synthetic-restore';
+ async function transfer(action,player,generation,body){
+  const r=await worker.fetch(new Request('https://example.invalid/save/'+action,{
+   method:'POST',headers:{origin:'https://example.invalid','content-type':'application/json',
+    'oai-authenticated-user-id':player,'x-aetherweave-epoch':generation},
+   body:JSON.stringify(body)}),{DB});
+  return r.json();
+ }
+ const save=(await transfer('export',owner,epoch,{revision})).result;
+ assert.equal(save.revision,revision);
+ const corrupt={...save,checkpoint_sha256:'0'.repeat(64)};
+ assert.equal((await transfer('import',fresh,'initial',corrupt)).ok,false);
+ assert.equal((await transfer('import',owner,epoch,save)).ok,false);
+ const restored=await transfer('import',fresh,'initial',save);
+ assert.equal(restored.ok,true,restored.error);
+ assert.notEqual(restored.result.epoch,epoch);
+ assert.equal((await transfer('export',fresh,epoch,{revision})).ok,false);
+ const again=await transfer('export',fresh,restored.result.epoch,{revision});
+ assert.deepEqual(again.result,save);
+ console.log('PASS portable transfer, different owner and epoch, corruption and overwrite rejection');
+}
+async function exercise(){
+ const {default:worker}=await import('../source/index.js');
+ hooks.deregister();
+ const owner='synthetic-shared';
+ const state=()=>database.prepare('SELECT revision,checkpoint_sha256 FROM players WHERE owner=?').get(owner);
+ async function request(site,name,args={}){
+  const start=performance.now();
+  const body=site?{name,args}:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}};
+  const r=await worker.fetch(new Request('https://example.invalid/'+(site?'play':'mcp'),{
+   method:'POST',headers:{origin:'https://example.invalid','oai-authenticated-user-id':owner,'content-type':'application/json'},
+   body:JSON.stringify(body)}),{DB});
+  const value=await r.json();
+  console.log(site?'Site':'MCP',name,r.status,Math.round(performance.now()-start)+'ms',state()?.revision);
+  return site?value:value.result;
+ }
+ const initial=(await request(true,'start_life',{epoch:'initial',seed:1})).result;
+ assert.equal(initial.revision,1);
+ assert.ok(initial.capacity);
+ assert.equal(initial.pending,null);
+ const {epoch}=initial;
+ await interleave(request,state,epoch);
+ await race(request,state,epoch);
+ await roundTrip(worker,owner,epoch,5);
+ await cancelPending(request,state,epoch);
+}
+
+async function cancelPending(request,state,epoch){
+ const before=state();
+ interruptNext=true;
+ const args={epoch,revision:5,choice_id:'drift'};
+ const queued=(await request(false,'play_one_year',args)).structuredContent;
+ assert.equal(queued.status,'pending');
+ const exact={job_id:queued.job_id,base_revision:5,epoch,confirmed:true};
+ const wrong=await request(true,'cancel_pending',{...exact,base_revision:4});
+ assert.equal(wrong.ok,false);
+ const blocked=(await request(true,'year_plan')).result;
+ assert.equal(blocked.pending.job_id,queued.job_id);
+ assert.deepEqual(blocked.choices,[]);
+ const cancelled=(await request(true,'cancel_pending',exact)).result;
+ assert.equal(cancelled.status,'cancelled');
+ const retry=await request(false,'retry_pending',{job_id:queued.job_id,epoch});
+ assert.equal(retry.isError,true);
+ assert.equal((await request(true,'show_life_card')).result.pending,null);
+ assert.deepEqual(before,state());
+ console.log('PASS interrupted job, wrong-base rejection, cancellation and late retry');
+}
+
+async function interleave(request,state,epoch){
+ const target_id='mother_of_prot_1';
+ const original=state();
+ const scene=(await request(true,'relationship_scene',{target_id})).result;
+ assert.match(scene.proposal_blocker,/18/);
+ const bad=(await request(true,'preview_life_action',{kind:'proposal',parameters:{target_id}})).result;
+ assert.equal(bad.error,scene.proposal_blocker);
+ assert.deepEqual(state(),original);
+ const enabled=(await request(true,'configure_ambient',{epoch,revision:1,mode:'enable'})).result;
+ assert.equal(enabled.revision,2);
+ const plan=(await request(true,'year_plan')).result;
+ const plan_id=plan.choices.find(c=>c.id==='health_focus').id;
+ const walk={target_id,activities:['walk'],mode:'social',budget_cents:0};
+ const q=(await request(false,'preview_living_moment',walk)).structuredContent;
+ assert.equal(q.quoted_cents,0);
+ const walkDone=(await request(false,'living_moment_decide',{...walk,epoch,revision:2,offer_digest:q.offer_digest})).structuredContent;
+ assert.equal(walkDone.card.moment_receipt.impacts.spent_cents,0);
+ assert.equal(walkDone.revision,3);
+ const walked=state();
+ const site=await request(true,'play_planned_year',{revision:plan.revision,plan_id,epoch});
+ assert.equal(site.code,'REVISION_CONFLICT');
+ assert.deepEqual([site.offered_revision,site.current_revision],[2,3]);
+ assert.deepEqual(state(),walked);
+ const old=(await request(false,'year_plan')).structuredContent;
+ const rest={kind:'everyday',parameters:{actions:[{kind:'rest',subject:'',minutes:60,amount_cents:0}],budget_cents:0}};
+ const preview=(await request(true,'preview_life_action',rest)).result;
+ assert.equal(preview.revision,3);
+ const write={...rest,epoch,revision:3,offer_digest:preview.offer_digest};
+ const done=(await request(true,'life_action_decide',write)).result;
+ assert.deepEqual([done.before_revision,done.after_revision],[3,4]);
+ assert.ok(done.worker_elapsed_ms>=0);
+ const before=state();
+ const chat=await request(false,'play_planned_year',{revision:old.revision,plan_id,epoch});
+ assert.equal(chat.isError,true);
+ assert.match(chat.content[0].text,/REVISION_CONFLICT/);
+ assert.equal(chat.structuredContent.current_revision,4);
+ assert.equal(chat.structuredContent.offered_revision,3);
+ assert.equal((await request(true,'life_action_decide',write)).ok,false);
+ const invalid=await request(true,'play_planned_year',{revision:4,epoch,plan_id:'nonexistent'});
+ assert.equal(invalid.ok,false);
+ assert.equal(invalid.code,undefined);
+ assert.deepEqual(state(),before);
+}
+
+async function race(request,state,epoch){
+ const plan_id='health_focus';
+ const fresh=(await request(false,'year_plan')).structuredContent;
+ assert.ok(fresh.choices.some(c=>c.id===plan_id));
+ const args={epoch,revision:fresh.revision,plan_id};
+ const races=await Promise.all([request(true,'play_planned_year',args),request(false,'play_planned_year',args)]);
+ const winner=[races[0].result,races[1].structuredContent].find(r=>r?.card?.year_summary);
+ assert.equal(winner.after_revision,5);
+ assert.equal(winner.before_revision,4);
+ assert.ok(winner.engine_ms>=0&&winner.plan_check_ms>=0);
+ console.log('Annual local adapter timing (ms)',winner.plan_check_ms,winner.engine_ms,winner.worker_elapsed_ms);
+ assert.equal(state().revision,5);
+ assert.equal(database.prepare("SELECT COUNT(*) n FROM jobs WHERE status='completed'").get().n,5);
+ const card=(await request(true,'show_life_card')).result.card;
+ assert.equal(card.year,2001);
+ assert.equal(card.year_summary.revision,5);
+ assert.ok(card.year_summary.events.some(e=>e.title.startsWith('Achievement:')));
+ assert.equal((await request(false,'play_planned_year',args)).isError,true);
+ assert.equal(state().revision,5);
+}
+setImmediate(()=>exercise().finally(()=>database.close()));

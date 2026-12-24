@@ -325,3 +325,75 @@ def chronicle(world: WorldState | None, revision: int, view: str) -> dict[str, A
                 "deadline_year": track.deadline_year,
                 "event_index": track.activation_event_index if last is None else last.event_index})
     return result
+
+
+def _year_finances(before: WorldState, after: WorldState, start: int) -> dict[str, Any]:
+    """Separate the annual allocation from changes made by other agents."""
+    from .lifecycle_contract import verify_budget_receipt
+
+    person = before.protagonist()
+    opening, closing = person.finances, after.protagonist().finances
+    result = {
+        "cash_open_cents": opening.cents("liquid_savings"),
+        "cash_close_cents": closing.cents("liquid_savings"),
+        "debt_open_cents": opening.cents("debt_principal"),
+        "debt_close_cents": closing.cents("debt_principal"),
+        "opening_annual_wage_cents": person.career.wage_cents(),
+        "budget": None,
+        "timing": ("A job quote or work shift pays no immediate wages. Annual processing "
+                   "uses the occupation then in effect. Intensive study with attendance "
+                   "multiplies wages by 70%. No separate tuition charge is modeled."),
+    }
+    for i in range(start, len(after.event_log)):
+        e = after.event_log[i]
+        if (e.actor_id != person.id or e.origin != "agent:finances"
+                or e.tags != ["finance", "household_budget_v2"]):
+            continue
+        verify_budget_receipt(e)
+        if result["budget"] is not None or any(not float(v).is_integer() for v in e.impacts.values()):
+            raise ValueError("Ambiguous or fractional annual budget evidence.")
+        budget = {k: int(v) for k, v in e.impacts.items()}
+        result["budget"] = {**budget, "event_index": i, "event_year": e.year}
+        for label in ("cash", "debt"):
+            result[f"other_{label}_change_cents"] = (
+                result[f"{label}_close_cents"] - result[f"{label}_open_cents"]
+                - (budget[f"{label}_after_cents"] - budget[f"{label}_before_cents"])
+            )
+    if result["budget"] is not None:
+        result["scope"] = ("Budget balances bracket only the allocation. Essential costs include "
+                           "any dependent and health allowances. Other changes are net differences, "
+                           "with no inferred cause.")
+    elif after.current_year - person.birth_year < 18:
+        result["scope"] = "No personal annual budget was posted for this child. No household payer is recorded."
+    else:
+        result["scope"] = "No itemized annual budget recorded. Do not infer a payment."
+    return result
+
+
+def year_summary(before: WorldState, after: WorldState, revision: int) -> dict[str, Any]:
+    """Report only events appended by this turn, including world history."""
+    _validate(after, revision)
+    start, end = len(before.event_log), len(after.event_log)
+    if (before.protagonist_id != after.protagonist_id or end < start
+            or after.current_year != before.current_year + 1):
+        raise ValueError("Inconsistent annual summary boundary.")
+    stop = min(end, start + 12)
+    events = []
+    for i in range(start, stop):
+        e = after.event_log[i]
+        events.append({
+            "event_index": i, "event_year": e.year, "title": e.title[:120],
+            "origin": e.origin[:120], "description": e.description[:240],
+            "description_truncated": len(e.description) > 240,
+        })
+    return {
+        "revision": revision, "protagonist_id": after.protagonist_id,
+        "from_year": before.current_year, "to_year": after.current_year,
+        "event_count": end - start, "events": events,
+        "next_cursor": _cursor(after, revision, "journal", stop - 1) if stop < end else None,
+        "finances": _year_finances(before, after, start),
+        "instruction": ("Report recorded milestones including family and achievements. "
+                        "Occurrence during this year alone establishes neither plan causation "
+                        "nor player involvement. Read life_journal with next_cursor for more. "
+                        "Check individual entries with recorded_event_evidence at this revision."),
+    }

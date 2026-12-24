@@ -93,6 +93,9 @@ def relationship_scene(target_id: str, topic: str = "") -> dict[str, Any]:
         if state.revision >= 1000 or state.legacy is not None or (state.favor is not None and state.favor.offered):
             result["choices"] = []
             result["invitation_blocker"] = result["shared_goal_participant_blocker"] = "No new decision is available at this saved revision."
+            result["outing_options"] = {"modes": [], "activities": []}
+            for field in ("proposal_blocker", "social_blocker", "date_blocker"):
+                result[field] = result["invitation_blocker"]
         return result
 
 

@@ -95,7 +95,7 @@ def _participants(world, target_id, mode):
     if mode not in ("solo","social","date") or type(target_id) is not str or not 1<=len(target_id)<=128:
         raise ValueError("Invalid participant or journey mode.")
     if not _adult(world,p) or not _adult(world,target_id):
-        raise ValueError("Shared journeys require living adult participants.")
+        raise ValueError("Travel and proposals require living adults (18+).")
     person,npc=world.protagonist(),world.characters[target_id]
     if derive_life_context(world).status in ("deceased","hospitalized","incarcerated") or not _free(world,npc):
         raise ValueError("Travel or proposals are unavailable in the participants' present circumstances.")
@@ -105,10 +105,12 @@ def _participants(world, target_id, mode):
         raise ValueError("Select a known reciprocal contact.")
     if mode=="date":
         validate_relationship(world)
-        j=world.relationship_journey
-        if (j is None or j.status not in ("dating","committed") or
-            (j.protagonist_id,j.participant_id)!=(p,target_id) or
-            excludes_romance(world.graph,FamilyTree.from_graph(world.graph,character_ids=world.characters),p,target_id)):
+        family = FamilyTree.from_graph(world.graph, character_ids=world.characters)
+        if excludes_romance(world.graph, family, p, target_id):
+            raise ValueError("Family members cannot date or propose marriage to each other.")
+        j = world.relationship_journey
+        if (j is None or j.status not in ("dating", "committed") or
+                (j.protagonist_id, j.participant_id) != (p, target_id)):
             raise ValueError("Romantic travel or proposal requires an active consensual adult non-kin relationship.")
     return person,npc
 
@@ -297,6 +299,23 @@ def validate_committed_world(world: WorldState):
     if seen!=set(by_index):raise ValueError("Unpaired shared journey evidence.")
 
 
+def _travel_participants(world, target_id, mode):
+    participants = _participants(world, target_id, mode)
+    if len(world.event_log) + 3 > MAX_EVENTS:
+        raise ValueError("Insufficient history space for a trip.")
+    if _request_counts(world, world.protagonist_id, "travel") >= MAX_PROPOSALS:
+        raise ValueError("Yearly travel proposal capacity reached.")
+    return participants
+
+
+def _solo_blocker(world):
+    try:
+        _travel_participants(world, world.protagonist_id, "solo")
+    except ValueError as error:
+        return str(error)
+    return None
+
+
 def status(world: WorldState):
     validate_committed_world(world)
     p=world.protagonist_id; days,leave=_used(world,p)
@@ -310,7 +329,7 @@ def status(world: WorldState):
     from .personal_contracts import married
     if j is None or j.status not in ("dating","committed") or married(world,j):engagement=None
     return {**({"spouse_id":j.participant_id} if married(world,j) else {}),
-            "year":world.current_year,"protagonist_id":p,"days_used":days,"days_remaining":MAX_DAYS-days,
+            "year":world.current_year,"protagonist_id":p,"solo_blocker":_solo_blocker(world),"days_used":days,"days_remaining":MAX_DAYS-days,
             "workdays_used":leave,"leave":_leave(world,world.protagonist(),1),
             "remaining_travel_proposals":max(0,MAX_PROPOSALS-_request_counts(world,p,"travel")),
             "remaining_marriage_proposals":0 if engagement or married(world,j) else max(0,1-_request_counts(world,p,"proposal")),
@@ -322,11 +341,10 @@ def status(world: WorldState):
 def preview(world: WorldState,target_id: str,days: int,scope: Scope,mode: Mode,budget_cents: int):
     validate_committed_world(world)
     if (type(days) is not int or not 1<=days<=30 or scope not in ("local","domestic","international") or
-        type(budget_cents) is not int or not 0<=budget_cents<=MAX_BUDGET_CENTS or len(world.event_log)+3>MAX_EVENTS):
+        type(budget_cents) is not int or not 0<=budget_cents<=MAX_BUDGET_CENTS):
         raise ValueError("Choose 1–30 days, a valid scope and bounded fictional budget.")
-    person,npc=_participants(world,target_id,mode);p=person.id
-    if _request_counts(world,p,"travel")>=MAX_PROPOSALS:
-        raise ValueError("Yearly travel proposal capacity reached.")
+    person, npc = _travel_participants(world, target_id, mode)
+    p = person.id
     pref=preferences(world,target_id,scope); destination=pref["destination"]
     participants=[p] if mode=="solo" else [p,target_id]
     costs=_quote(destination,days,len(participants)); total=sum(costs.values())
@@ -429,13 +447,39 @@ def decide(world: WorldState,target_id: str,days: int,scope: Scope,mode: Mode,bu
     return world.event_log[idx]
 
 
-def preview_proposal(world: WorldState,target_id: str):
+def _proposal_participants(world, target_id):
     validate_committed_world(world); person,npc=_participants(world,target_id,"date")
     p=person.id;j=world.relationship_journey
-    if len(world.event_log)+2>MAX_EVENTS or _request_counts(world,p,"proposal")>=1:
+    if len(world.event_log) + 2 > MAX_EVENTS:
+        raise ValueError("Insufficient history space for a proposal.")
+    if _request_counts(world,p,"proposal")>=1:
         raise ValueError("One marriage proposal per fictional year.")
     if any(e.tags[:3]==["shared_journey","proposal","response"] and e.tags[4]==j.journey_id and e.tags[7]=="accept" for _,e in _rows(world)):
         raise ValueError("Already engaged; a proposal is not a wedding.")
+    return person, npc
+
+
+def eligibility(world: WorldState, target: str) -> dict[str, str | None]:
+    """Advisory controls only. Each preview and commit rechecks eligibility."""
+    blockers: dict[str, str | None] = {}
+    for mode in ("social", "date", "proposal"):
+        key = mode + "_blocker"
+        try:
+            if mode == "proposal":
+                _proposal_participants(world, target)
+            else:
+                _travel_participants(world, target, mode)
+        except ValueError as error:
+            blockers[key] = str(error)
+        else:
+            blockers[key] = None
+    return blockers
+
+
+def preview_proposal(world: WorldState,target_id: str):
+    person, npc = _proposal_participants(world, target_id)
+    p = person.id
+    j = world.relationship_journey
     positive=[(i,e) for i,e in _rows(world) if e.tags[:3]==["shared_journey","travel","completed"] and
               e.tags[3]=="date" and e.involved==[p,target_id] and e.impacts["enjoyment"]>0.25 and
               0<=world.current_year-e.year<=3 and _mem_link(world,target_id,e,i)]

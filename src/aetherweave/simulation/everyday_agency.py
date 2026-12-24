@@ -687,6 +687,10 @@ def _simulate(world: WorldState, actions: list[dict], budget_cents: int):
     if type(budget_cents) is not int or not 0<=budget_cents<=MAX_BUDGET:
         raise ValueError("Invalid integer-cent fictional spending ceiling.")
     p=world.protagonist()
+    if any(s["kind"] == "pay_bill" for s in actions):
+        blocker = _activity_blocker(world, "pay_bill")
+        if blocker:
+            raise ValueError(blocker)
     total=sum(_step_cost(s) for s in actions)
     minutes=sum(s["minutes"] for s in actions)
     count,used_minutes=_totals(world,p.id,world.current_year)

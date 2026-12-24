@@ -74,4 +74,18 @@ loader='import {StaticWebAssembly as WebAssembly,assetFetch as fetch,main} from 
 (worker/'pyodide.mjs').write_text(loader)
 (output/'drizzle').mkdir()
 for path in sorted(src.glob('[0-9][0-9][0-9][0-9]_*.sql')):shutil.copyfile(path,output/'drizzle'/path.name)
+# Build identity covers the exact source wrapper and the generated runtime
+# files. Do not hash the final wrapper into itself or include any player data.
+import tomllib
+version=tomllib.loads((repo/'pyproject.toml').read_text())['project']['version']
+wrapper=worker/'index.js'
+info={'format':'aetherweave-build-v1','version':version,
+      'wrapper_source_sha256':sha(wrapper.read_bytes()),
+      'runtime_files':{p.relative_to(worker).as_posix():sha(p.read_bytes())
+                       for p in sorted(worker.rglob('*')) if p.is_file() and p!=wrapper}}
+info['build_id']=sha(json.dumps(info,sort_keys=True,separators=(',',':')).encode())
+marker='const publicBuildInfo=null; // Replaced only by the pinned Worker build.'
+wrapper_text=wrapper.read_text()
+if wrapper_text.count(marker)!=1:raise SystemExit('Expected one build identity marker')
+wrapper.write_text(wrapper_text.replace(marker,'const publicBuildInfo='+json.dumps(info,sort_keys=True,separators=(',',':'))+';'))
 print('Built standalone native Worker:',worker)

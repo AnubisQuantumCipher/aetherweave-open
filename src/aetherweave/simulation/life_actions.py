@@ -75,8 +75,13 @@ def preview(world, kind, parameters):
         result = shared_journeys.preview(world, **parameters)
     else:
         result = shared_journeys.preview_proposal(world, **parameters)
+    instruction = "Ask for explicit confirmation of this exact outcome, budget, participant and digest. No fictional year advances."
+    if kind == "journey" and parameters["mode"] == "solo":
+        result["note"] = "Solo estimate only. No booking, charge or calendar change on preview."
+        if result["response"] != "accept":
+            instruction = "Explain why this trip cannot proceed. Do not commit. Ask before previewing a different trip."
     return {**result, "kind": kind, "parameters": parameters, "read_only": True,
-            "instruction":"Ask for explicit confirmation of this exact outcome, budget, participant and digest. No fictional year advances."}
+            "instruction": instruction}
 
 
 def decide(world, kind, parameters, offer_digest):

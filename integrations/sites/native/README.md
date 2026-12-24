@@ -179,3 +179,41 @@ commitment; never assume a preview is a completed event. A new or alternative
 plan requires a fresh preview. For other requests, use existing offered
 annual plans, relationship interactions, outings and shared-goal tools.
 Do not silently substitute a different action or invent unsupported facts.
+
+### Shared playtest checks without a hosted account
+
+From this directory, with Node 22.15+ or Node 24 and an existing project
+Python environment on PATH, run the following from a clean test home.
+
+```sh
+node test-onboarding.mjs
+node tests/shared-ui.mjs
+node tests/shared-surfaces.mjs
+python tests/ui-correction/run.py
+```
+
+The UI checks run the Site script against a synthetic DOM. The surface check
+runs the Worker routes and migrations against in-memory SQLite and invokes
+the checkout's Python reference engine in local subprocesses. The deliberate
+interruption before simulation emits a warning. The test requires a pending
+job, refusal of the wrong cancellation, successful exact cancellation and an
+unchanged save after a late retry. It never targets an external account.
+Keep the separate Miniflare, Pyodide, WASM, D1 and browser checks above.
+
+A confirmed revision mismatch produces HTTP 409 on the Site and an MCP tool
+error with `REVISION_CONFLICT`, `offered_revision` and `current_revision`.
+Refresh and review the current offers. Never replay a write on refresh.
+Other refusals and uncertain outcomes still require independent handling.
+Successful revision-bound decisions can include `before_revision` and
+`after_revision`. Timing fields are diagnostic, outside the checkpoint.
+`worker_elapsed_ms` measures the inner tool handler. `plan_check_ms` and
+`engine_ms` measure the plan validation and execution calls within that
+handler when available. Clock resolution depends on the runtime. These
+measurements exclude chat generation, network transit and browser rendering.
+
+Annual cards include `year_summary`. Use its event indices and year labels
+for recorded facts. A turn may contain unrelated events. Use the same
+revision and world generation to check `recorded_event_evidence` or fetch
+`life_journal` with the continuation cursor after the first 12 events.
+Display simulated contact replies separately from journal, family and shared
+records. Only an explicit confirmation of an offered decision can commit.

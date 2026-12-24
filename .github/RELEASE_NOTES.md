@@ -1,9 +1,12 @@
-# AetherWeave v0.27.0 — A Life Without Dead Ends
+# AetherWeave v0.28.0 — A World That Remembers
 
-- Use the same typed, ordered action preview and explicit confirmation to discuss family plans and decide independent fictional pregnancy attempts.
-- A pregnancy is an abstract fictional state with an explicitly selected gestational role, not a clinical prediction. A confirmed later annual turn may record a distinct child and reciprocal parent links; acceptance is not a guarantee.
-- Parenting time and learning, shared-household responsibilities, and actor-owned personal life intentions in five domains produce measured state changes and evidence-linked records.
-- The existing revision, exact replay and persistence controls remain; reads do not change a life. The Ada/SPARK authority boundary is unchanged.
-- This is a bounded preview, not universal action coverage, a medical model, observed human retention or production readiness.
+Preview release based on the independent Shared playtest.
 
-See [player guide, design and limitations](docs/life-without-dead-ends.md).
+- Relationship controls reflect engine eligibility; children may undertake appropriate free social activities, not romantic or paid outings.
+- Stale revision conflicts are explicit and recoverable; refresh is read-only, never an automatic resubmission.
+- Annual receipts include bounded evidence-linked family, achievement and other world events separately from the selected plan, and exact budget allocations when recorded.
+- Contact conversations prioritize matching recorded memories, distinguish relationship and journal-only evidence, and label simulated speech without attributing invented experiences.
+- Age-appropriate invoices, clearer housing context, precise cost and leave presentation for solo travel, elapsed progress feedback, and measured Worker timings.
+- Read-only build identity binds engine, browser assets and wrapper source, without exposing player records. It is build provenance, not a signature of deployment or a whole-system proof.
+- Preserve the existing confirmation, authority, recoverability and independent-agency boundaries. Pay still posts annually; there is no new rental market, tuition schedule, or guarantee of natural-language action availability.
+- Existing local/browser and hosted-engine tests are supplemented with real native D1/Pyodide/WASM cross-surface conflict, historical checkpoint and build-identity checks. Remote release admission, physical-client rendering and true hosted end-to-end latency require separate evidence.

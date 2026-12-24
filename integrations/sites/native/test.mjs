@@ -9,7 +9,15 @@ function ok(r){assert.equal(r.http,200);assert.equal(r.json.result.isError,false
 function denied(r){assert.ok(r.http>=400||r.json.result?.isError===true)}
 try{const db=await mf.getD1Database('DB');for(const f of ['0000_players.sql','0001_pilot_limits.sql','0002_owner_incarnations.sql'])for(const q of fs.readFileSync('source/'+f,'utf8').split('--> statement-breakpoint'))if(q.trim())await db.prepare(q.trim()).run();
 const refs=JSON.parse(fs.readFileSync('tests/reference.json','utf8'));let last=null;
-for(let i=0;i<refs.length;i++){let action,args;if(i===0){action='start_life';args={seed:57021}}else if(i===8){action='new_life';args={seed:57022,revision:last.revision}}else if(i===11){action='resume_life';args={slot:8,revision:last.revision}}else{action='play_one_year';args={revision:last.revision,choice_id:last.choices[0].id}}const r=ok(await call(action,args));assert.equal(r.status,'completed',JSON.stringify(r));const raw=JSON.parse((await db.prepare("SELECT card_json FROM players WHERE owner=?").bind("synthetic-owner-A").first()).card_json);assert.deepEqual(raw,refs[i].card);assert.equal(r.checkpoint_sha256,refs[i].checkpoint_sha256);last=raw;console.log('COMMIT MATCH',i+1,action,r.revision)}
+for(let i=0;i<refs.length;i++){let action,args;if(i===0){action='start_life';args={seed:57021}}else if(i===8){action='new_life';args={seed:57022,revision:last.revision}}else if(i===11){action='resume_life';args={slot:8,revision:last.revision}}else{action='play_one_year';args={revision:last.revision,choice_id:last.choices[0].id}}const r=ok(await call(action,args));assert.equal(r.status,'completed',JSON.stringify(r));const raw=JSON.parse((await db.prepare("SELECT card_json FROM players WHERE owner=?").bind("synthetic-owner-A").first()).card_json);const {year_summary:summary,...legacy}=raw;
+if(action==='play_one_year'){
+ assert.equal(summary.revision,r.revision);assert.equal(summary.to_year,raw.year);
+ assert.equal(summary.to_year,summary.from_year+1);
+ assert.equal(summary.events.length,Math.min(summary.event_count,12));
+ const evs=JSON.parse(JSON.parse((await db.prepare("SELECT checkpoint FROM players WHERE owner=?").bind("synthetic-owner-A").first()).checkpoint).active).world.event_log;
+ for(const ev of summary.events){assert.equal(ev.title,evs[ev.event_index].title.slice(0,120));assert.equal(ev.event_year,evs[ev.event_index].year);assert.equal(ev.origin,evs[ev.event_index].origin.slice(0,120));assert.equal(ev.description,evs[ev.event_index].description.slice(0,240));}
+}else assert.equal(summary,undefined);
+assert.deepEqual(legacy,refs[i].card);assert.equal(r.checkpoint_sha256,refs[i].checkpoint_sha256);last=raw;console.log('COMMIT MATCH',i+1,action,r.revision)}
 assert.equal(ok(await call('show_life_card',{},'synthetic-owner-B')).card.stage,'start');console.log('PASS second player empty');
 denied(await call('play_one_year',{revision:1,choice_id:'career'}));denied(await call('play_one_year',{revision:last.revision,choice_id:'not-a-choice'}));denied(await call('show_life_card',{},null));
 console.log('PASS stale invalid unauthenticated');
@@ -87,7 +95,7 @@ const duplicate=portable.checkpoint.replace('"active":','"active":"duplicate","a
 assert.equal((await backup('import',{...portable,checkpoint:duplicate,checkpoint_sha256:sha(duplicate)},'synthetic-restore')).status,400);
 assert.equal(ok(await call('show_life_card',{},'synthetic-restore')).card.stage,'start');
 const restored=await backupOk(await backup('import',portable,'synthetic-restore'));
-assert.deepEqual(restored.card,last);assert.equal(restored.status,'restored');
+const {year_summary:ephemeralReceipt,...restorableCard}=last;assert.deepEqual(restored.card,restorableCard);assert.equal(restored.status,'restored');
 assert.deepEqual(await backupOk(await backup('export',{revision:last.revision},'synthetic-restore')),portable);
 assert.equal((await backup('import',portable,'synthetic-restore')).status,400);
 const projected=ok(await call('show_life_card',{},'synthetic-owner-A')).card;assert.equal(projected.next_year.shortlist_tool,'voice_plan');const {next_year,...bare}=projected;assert.deepEqual({...bare,choices:last.choices},last);

@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import {page,script} from './source/web.mjs';
 // Browser-script contract test. No network, real sign-in, or live player data.
 class El {
- constructor(tag='div'){this.tagName=tag;this.children=[];this.hidden=false;this.disabled=false;this.value='';this.textContent='';this.files=[];}
+ constructor(tag='div'){this.dataset={};this.tagName=tag;this.children=[];this.hidden=false;this.disabled=false;this.value='';this.textContent='';this.files=[];}
  append(x){x.parentElement=this;this.children.push(x);}
  replaceChildren(){this.children=[];}
  setAttribute(){}
@@ -18,7 +18,7 @@ let requests=[],next=[],deferred,downloads=[],confirms=true;
 const GAME_EPOCH='a'.repeat(32);
 const flatten=x=>[x,...x.children.flatMap(flatten)];
 const all=()=>[...set.values(),...$('choices').children.flatMap(flatten)];
-const document={getElementById:$,querySelectorAll:()=>all().filter(x=>['button','input'].includes(x.tagName)),createElement:tag=>{const el=new El(tag);if(tag==='a')el.click=()=>downloads.push({href:el.href,name:el.download});return el;}};
+const document={getElementById:$,querySelectorAll:()=>all().filter(x=>['button','input','select'].includes(x.tagName)),createElement:tag=>{const el=new El(tag);if(tag==='a')el.click=()=>downloads.push({href:el.href,name:el.download});return el;}};
 const fetch=async(path,opts)=>{
  assert.equal(opts.credentials,'same-origin');assert.equal(opts.method,'POST');assert.equal(opts.headers['Content-Type'],'application/json');
  requests.push({path,body:JSON.parse(opts.body),epoch:opts.headers['X-AetherWeave-Epoch']});
@@ -33,7 +33,7 @@ const settle=async()=>{for(let i=0;i<4;i++)await tick();};
 const first={card:{stage:'start',revision:0},pending:null};
 const played={card:{stage:'playing',revision:1,name:'Synthetic',age:5,year:2000,story:'Started',choices:[{id:'family',label:'Invest in family'}],can_start_new:true},pending:null};
 next.push({status:401,json:{ok:false,error:'Authentication required'}});
-const context={document,fetch,crypto:{getRandomValues:a=>(a[0]=12345,a)},console,Blob,URL:{createObjectURL:()=> 'blob:fictional',revokeObjectURL(){}},setTimeout:()=>0,confirm:()=>confirms};
+const context={performance,setInterval,clearInterval,AbortSignal,document,fetch,crypto:{getRandomValues:a=>(a[0]=12345,a)},console,Blob,URL:{createObjectURL:()=> 'blob:fictional',revokeObjectURL(){}},setTimeout:()=>0,confirm:()=>confirms};
 vm.runInNewContext(script,context);
 await settle();assert.equal(requests[0].body.name,'show_life_card');assert.equal($('auth').hidden,false);assert.equal($('game').hidden,true);assert.equal($('retry-read').hidden,true);
 console.log('PASS unsigned visit only reads current status; sign-in prompt');
@@ -142,7 +142,7 @@ assert.equal(next.length,0);console.log('PASS browser actual journey controls, i
 // Exact ordered outing controls; read, cancel, then explicit digest-bound commit.
 next.push({result:{...journeyCard,card:{...journeyCard.card,revision:51}}});$('refresh').click();await settle();
 next.push({result:{revision:51,contacts:[{id:journeyTarget,name:'Known contact',alive:true}]}});$('contacts').click();await settle();
-next.push({result:{revision:51,contact_id:journeyTarget,name:'Known contact',alive:true,year:2013,reply:'Recorded contact',choices:[]}});flatten($('choices')).find(x=>x.textContent==='Known contact').click();await settle();
+next.push({result:{revision:51,outing_options:{modes:['social','date'],activities:['gym','healthy_dinner','movie']},contact_id:journeyTarget,name:'Known contact',alive:true,year:2013,reply:'Recorded contact',choices:[]}});flatten($('choices')).find(x=>x.textContent==='Known contact').click();await settle();
 flatten($('choices')).find(x=>x.textContent==='Plan a shared outing').click();const picks=flatten($('choices')).filter(x=>x.tagName==='select');
 ['gym','healthy_dinner','movie','date'].forEach((v,i)=>picks[i].value=v);
 const budget=flatten($('choices')).find(x=>x.tagName==='input');budget.value='100.001';const nInvalid=requests.length;flatten($('choices')).find(x=>x.textContent==='Preview exact outing').click();await settle();assert.equal(requests.length,nInvalid);budget.value='100';
@@ -157,14 +157,14 @@ assert.match($('story').textContent,/Recorded outing/);assert.equal(next.length,
 // Structured life-action browser: exact partner-chosen trip, cancel, confirmation.
 next.push({result:{...journeyCard,card:{...journeyCard.card,revision:52}}});$('refresh').click();await settle();
 next.push({result:{revision:52,contacts:[{id:journeyTarget,name:'Known contact',alive:true}]}});$('contacts').click();await settle();
-next.push({result:{revision:52,contact_id:journeyTarget,name:'Known contact',alive:true,year:2013,reply:'Recorded contact',choices:[]}});flatten($('choices')).find(x=>x.textContent==='Known contact').click();await settle();
+next.push({result:{revision:52,social_blocker:null,date_blocker:null,contact_id:journeyTarget,name:'Known contact',alive:true,year:2013,reply:'Recorded contact',choices:[]}});flatten($('choices')).find(x=>x.textContent==='Known contact').click();await settle();
 flatten($('choices')).find(x=>x.textContent==='Plan a journey together').click();
 const travelParams={target_id:journeyTarget,days:30,scope:'international',mode:'date',budget_cents:1000000};
 const travelOffer={kind:'journey',parameters:travelParams,revision:52,destination_name:'Lisbon, Portugal',experiences:['Art walk'],days:30,quoted_cents:974500,response:'alternative',reason:'companion_leave_denied',offer_digest:'f'.repeat(64)};
 next.push({result:travelOffer});flatten($('choices')).find(x=>x.textContent==='Preview exact journey').click();await settle();
 assert.deepEqual(requests.at(-1).body,{name:'preview_life_action',args:{kind:'journey',parameters:travelParams}});
 assert.match($('story').textContent,/Lisbon/);assert.match($('story').textContent,/9745.00/);
-const exactTravel=flatten($('choices')).find(x=>x.textContent==='Confirm exact displayed action');
+const exactTravel=flatten($('choices')).find(x=>x.textContent==='Record response only · no trip');
 confirms=false;const nTravel=requests.length;exactTravel.click();await settle();assert.equal(requests.length,nTravel);confirms=true;
 next.push({result:{status:'completed'}},{result:{...journeyCard,card:{...journeyCard.card,revision:53}}});exactTravel.click();await settle();
 assert.deepEqual(requests.at(-2).body,{name:'life_action_decide',args:{revision:52,kind:'journey',parameters:travelParams,offer_digest:travelOffer.offer_digest,epoch:GAME_EPOCH}});

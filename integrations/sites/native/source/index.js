@@ -1,3 +1,4 @@
+const publicBuildInfo=null; // Replaced only by the pinned Worker build.
 import {admitPlayer,allowPilotRequest} from "./pilot-limits.mjs";
 import {dashboard,chronicle} from "./dashboard.mjs";
 import {page,script} from "./web.mjs";
@@ -44,7 +45,7 @@ tools.push({name:"chronicle_summary",description:"Text-only committed fictional 
 tools.push({name:"render_chronicle",description:"Only when the player explicitly asks for a visual card. Read-only Living Chronicle; if the visual fails read its identical structured/text result or use chronicle_summary.",inputSchema:chronicleArgs,annotations:visualReadHints,_meta:{ui:{resourceUri:chronicleURI}}});
 tools.push(
  {name:"year_plan",description:"Offer grounded plans for this fictional character for one year; read-only.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
- {name:"play_planned_year",description:"Commit one explicitly selected offered plan after the player confirms, one year only, with the current revision. Never infer selection from a question. Tell a v1 player about the revised v2 future rules before confirming.",inputSchema:schema({revision:rev,plan_id:{type:"string",minLength:1,maxLength:80}},["revision","plan_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}}
+ {name:"play_planned_year",description:"Commit one explicitly selected offered plan after the player confirms, one year only, with the current revision. Never infer selection from a question. Summarize card.year_summary events by evidence number separately from plan effects. On REVISION_CONFLICT read fresh options and ask again. Tell a v1 player about the revised v2 future rules before confirming.",inputSchema:schema({revision:rev,plan_id:{type:"string",minLength:1,maxLength:80}},["revision","plan_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}}
 );
 const conversationTools = new Set(["voice_plan","inspect_contact","life_recap","life_journal","shared_ambition_status","preview_shared_ambition","relationship_journey_status","preview_relationship_journey"]);
 const readHints = {readOnlyHint:true,destructiveHint:false,openWorldHint:false};
@@ -199,7 +200,18 @@ function checkpointCapacity(state){
   notice:"Finite pilot capacity. Headroom is measured, not a promise of future writes or years. Conversation reads do not consume game revisions; individual writes and reads may be refused by separate limits. Export the committed life if capacity is low."};
 }
 async function readCard(db,owner){const s=await getState(db,owner),j=await pending(db,owner);return {card:cardOf(s),pending:publicJob(j),capacity:checkpointCapacity(s),engine_status:j?"pending_engine_execution":"committed",note:"Time advances only when the hosted simulation commits the exact next revision."};}
+class RevisionConflict extends Error{
+ constructor(offered,current){
+  super('REVISION_CONFLICT: offered revision '+offered+', saved revision '+current+
+   '. This request was not queued. Read the latest life and options, then confirm again. Never retry automatically.');
+  this.details={code:'REVISION_CONFLICT',offered_revision:offered,current_revision:current};
+ }
+}
+function checkRevision(offered,current){
+ if(int(offered,1,999)&&int(current,1,1000)&&offered!==current)throw new RevisionConflict(offered,current);
+}
 function validateAction(action,a,card){
+ if(action!=='start_life')checkRevision(a.revision,card.revision);
  if(action==="ambient_transition"){
   requireTrue(keys(a,["revision","mode","authoritative_now"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&["enable","pause","collect"].includes(a.mode)&&int(a.authoritative_now,0,4102444800),"Invalid or stale ambient transition");
   return;
@@ -281,7 +293,7 @@ async function enqueue(db,owner,action,a,epoch){
  await db.prepare("INSERT OR IGNORE INTO jobs(owner,job_id,base_revision,action,args_json,status) SELECT ?,?,?,?,?, 'pending' WHERE COALESCE((SELECT revision FROM players WHERE owner=?),0)=? AND COALESCE((SELECT checkpoint_sha256 FROM players WHERE owner=?),'')=? AND COALESCE((SELECT last_job FROM players WHERE owner=?),'')=? AND EXISTS(SELECT 1 FROM owner_incarnations WHERE owner=? AND epoch=?)").bind(owner,id,base,action,canonical,owner,base,owner,state?.checkpoint_sha256??"",owner,state?.last_job??"",owner,epoch).run();
  await checkEpoch(db,owner,epoch);
  const existing=await pending(db,owner);
- requireTrue(existing?.base_revision===base&&existing.action===action&&existing.args_json===canonical,"Revision already has a different queued decision or was completed");
+ requireTrue(existing?.base_revision===base&&existing.action===action&&existing.args_json===canonical,"Revision already queued or completed. Read the saved life and pending decision before choosing again.");
  return {status:existing.status,job_id:existing.job_id,base_revision:base,card,notice:"Queued, not simulated. The hosted engine must commit the next revision."};
 }
 function validateCard(card,next){
@@ -335,13 +347,16 @@ async function runQueued(db,owner,id,queued,epoch){
   if(j?.status==="completed")return {status:"completed",job_id:id,card:cardOf(state),revision:state.revision,checkpoint_sha256:state.checkpoint_sha256};
   requireTrue(j&&j.status==="pending"&&(state?.revision??0)===j.base_revision,"No current pending job");
   const input={job_id:id,action:j.action,args:JSON.parse(j.args_json),base_revision:j.base_revision,checkpoint:state?.checkpoint??null,checkpoint_sha256:state?.checkpoint_sha256??null};
+  const start=performance.now();
   const output=await executeNative(input);
+  const engine_ms=Math.round(performance.now()-start);
   requireTrue(output.job_id===id&&output.base_revision===j.base_revision,"Hosted engine identity mismatch");
   if(output.refused===true){
    await releasePending(db,owner,id,j.base_revision,state?.checkpoint_sha256??"",epoch);
    return {status:"refused",job_id:id,base_revision:j.base_revision,notice:"Decision refused. No change committed. Refresh your choices."};
   }
-  return await commitTrusted(db,owner,output,epoch);
+  const receipt=await commitTrusted(db,owner,output,epoch);
+  return {...receipt,engine_ms};
  }catch(e){
   const j=await getJob(db,owner,id),state=await getState(db,owner);
   if(j?.status==="completed"&&state?.revision===j.base_revision+1&&state.last_job===id)return {status:"completed",job_id:id,revision:state.revision,checkpoint_sha256:state.checkpoint_sha256,card:cardOf(state)};
@@ -366,7 +381,13 @@ async function callTool(db,owner,name,a){
    epoch=await claimEpoch(db,owner,before);
   }
  }
+ const started=performance.now();
  const result=await callToolWithinEpoch(db,owner,name,args,epoch,admitted);
+ if(result.status==="completed"&&result.revision===args.revision+1){
+  result.before_revision=args.revision;
+  result.after_revision=result.revision;
+  result.worker_elapsed_ms=Math.round(performance.now()-started);
+ }
  await checkEpoch(db,owner,epoch);
  return withEpoch(result,epoch);
 }
@@ -386,6 +407,7 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
   const state=await getState(db,owner);
   if(!state){requireTrue(read,"Start a life first");return {revision:0,enabled:false,cursor:0,moments:[]};}
   await admitPlayer(db,owner);await allowPilotRequest(db,owner);
+  if(!read)checkRevision(a.revision,state.revision);
   const status=await inspectNative(state.checkpoint,null,"","ambient_status",-1,{after:a.after??0});
   if(read)return status;
   requireTrue(a.revision===state.revision&&cardOf(state).stage==="playing","Stale or unavailable ambient decision");
@@ -436,6 +458,16 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
   else if(name==="world_updates")return {revision:0,cursor:-1,events:[],has_more:false};
   else if(name==="year_plan")return {stage:"start",revision:0,choices:[]};
   else if(name==="relationship_scene")throw Error("Start a life first");
+  if(name==="play_planned_year"){
+   // Reuse the admitted snapshot for this read only. Enqueue re-reads and
+   // checks epoch, revision, checkpoint and job before reserving a write.
+   const start=performance.now();
+   const plan=await inspectNative(state.checkpoint,null,"","plan");
+   const plan_check_ms=Math.round(performance.now()-start);
+   requireTrue(plan.revision===a.revision&&plan.choices.some(c=>c.id===a.plan_id),"Year plan not offered");
+   const result=await enqueueAndRun(db,owner,name,a,epoch);
+   return {...result,plan_check_ms};
+  }
  }
 
  if(name==="recap_life"){
@@ -471,7 +503,6 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
   if(j){plan.choices=[];if(plan.guide){plan.guide.recommended_choice_ids=[];plan.guide.all_choices_available=false;plan.guide.note="Your existing decision is pending. Retry it or read the current life before choosing another year.";}plan.pending=publicJob(j);}
   return plan;
  }
- if(name==="play_planned_year"){const state=await getState(db,owner);validateAction(name,a,cardOf(state));const plan=await inspectNative(state?.checkpoint??null,null,"","plan");requireTrue(plan.revision===a.revision&&plan.choices.some(c=>c.id===a.plan_id),"Year plan not offered");return enqueueAndRun(db,owner,name,a,epoch);}
  if(name==="relationship_contacts"){
   requireTrue(keys(a,[]),"Unexpected arguments");const state=await getState(db,owner);return inspectNative(state?.checkpoint??null);
  }
@@ -597,9 +628,24 @@ function conversationResult(name,result){
  if(conversationCardTools.has(name)&&result.card?.stage==="playing")return {...result,card:{...result.card,choices:[],next_year:result.pending||result.status==="pending"||result.card.revision>=1000?{mode:"blocked",instruction:"Resolve the pending decision or capacity limit first."}:next_year}};
  return result;
 }
+// Only reuse a confirmed card if it is still the current committed job.
+// Never substitute another decision's outcome for the requested receipt.
+async function browserResult(db,owner,body){
+ const result=await callTool(db,owner,body.name,body.args);
+ if(result.status!=="completed"||!result.card)return result;
+ const state=await getState(db,owner);
+ const job=await pending(db,owner);
+ await checkEpoch(db,owner,result.epoch);
+ if(!job&&state?.last_job===result.job_id&&state.revision===result.revision&&
+    state.checkpoint_sha256===result.checkpoint_sha256){
+  return {...result,capacity:checkpointCapacity(state),pending:null};
+ }
+ return result;
+}
 export {callTool,tools};
 export default {async fetch(request,env){
  const u=new URL(request.url);
+ if(u.pathname==="/build-info"&&request.method==="GET")return json(publicBuildInfo??{status:"unbuilt"},publicBuildInfo?200:503);
  if(u.pathname==="/"&&request.method==="GET")return new Response(page,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"}});
  if(u.pathname==="/game.js"&&request.method==="GET")return new Response(script,{headers:{"Content-Type":"text/javascript; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  if((u.pathname==="/save/renew"||u.pathname==="/save/export"||u.pathname==="/save/import"||u.pathname==="/save/erase")&&request.method==="POST"){
@@ -613,8 +659,8 @@ export default {async fetch(request,env){
   const owner=request.headers.get("oai-authenticated-user-id");
   if(!validText(owner,256)||owner.startsWith("fixture:"))return json({ok:false,error:"Authentication required"},401);
   if(request.headers.get("origin")!==u.origin||!/^application\/json(?:;|$)/i.test(request.headers.get("content-type")??""))return json({ok:false,error:"Same-origin JSON request required"},403);
-  try{const body=await boundedJSON(request);requireTrue(keys(body,["name","args"])&&validText(body.name),"Invalid request");return json({ok:true,result:await callTool(env.DB,owner,body.name,body.args)});}
-  catch(e){return json({ok:false,error:e instanceof Error?e.message:"Request refused"},400);}
+  try{const body=await boundedJSON(request);requireTrue(keys(body,["name","args"])&&validText(body.name),"Invalid request");return json({ok:true,result:await browserResult(env.DB,owner,body)});}
+  catch(e){if(e instanceof RevisionConflict)return json({ok:false,...e.details,error:e.message},409);return json({ok:false,error:e instanceof Error?e.message:"Request refused"},400);}
  }
  if(u.pathname!=="/mcp"||request.method!=="POST")return new Response("Not found",{status:404});
  let body;try{const reader=request.body?.getReader();requireTrue(reader,"Body required");let chunks=[],n=0;for(;;){const x=await reader.read();if(x.done)break;n+=x.value.byteLength;if(n>MAX_REQUEST){await reader.cancel();return json({error:"Request too large"},413);}chunks.push(x.value);}const bytes=new Uint8Array(n);let p=0;for(const x of chunks){bytes.set(x,p);p+=x.length;}body=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));requireTrue(obj(body)&&body.jsonrpc==="2.0","Invalid JSON RPC");}catch{return json({jsonrpc:"2.0",id:null,error:{code:-32700,message:"Invalid request"}},400);}
@@ -629,5 +675,5 @@ export default {async fetch(request,env){
  if(method!=="tools/call")return json({jsonrpc:"2.0",id,error:{code:-32601,message:"Unknown method"}});
  const owner=request.headers.get("oai-authenticated-user-id");if(!validText(owner,256)||owner.startsWith("fixture:"))return json({jsonrpc:"2.0",id,error:{code:-32001,message:"Authentication required"}},401);
  try{requireTrue(obj(params)&&validText(params.name),"Invalid tool request");requireTrue(!strictMcp(env)||MCP_READ_ALLOWLIST.has(params.name),"Browser review required. This deployment blocks all MCP writes and unknown actions; no game operation was queued. Open the same signed-in Site in your browser, read the current life and choose the exact offered action.");const r=conversationResult(params.name,await callTool(env.DB,owner,params.name,params.arguments??{}));if(strictMcp(env))r.mcp_write_policy="browser_review_only";return json({jsonrpc:"2.0",id,result:{resultType:"complete",content:[{type:"text",text:JSON.stringify(r)}],structuredContent:r,isError:false}});}
- catch(e){return json({jsonrpc:"2.0",id,result:{resultType:"complete",content:[{type:"text",text: e instanceof Error ? e.message : "Bridge refused request"}],isError:true}});}
+ catch(e){return json({jsonrpc:"2.0",id,result:{resultType:"complete",...(e instanceof RevisionConflict?{structuredContent:e.details}:{}),content:[{type:"text",text: e instanceof Error ? e.message : "Bridge refused request"}],isError:true}});}
 }};

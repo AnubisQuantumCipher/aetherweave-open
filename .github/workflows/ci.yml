@@ -138,6 +138,8 @@ jobs:
       - run: node test-ambient.mjs
       - run: node test-pilot-limits.mjs
       - run: node test-onboarding.mjs
+      - run: node tests/shared-ui.mjs
+      - run: node tests/shared-native.mjs
       - run: node test-guided-restart.mjs
       - run: node test-recovery.mjs
       - run: node test-epoch.mjs
@@ -159,6 +161,8 @@ jobs:
           PYTHONPATH=src:integrations/chatgpt:integrations/sites/native/source .venv/bin/python integrations/sites/native/tests/lineage.py > "$RUNNER_TEMP/lineage.json"
           cd integrations/sites/native
           node test-enduring.mjs "$RUNNER_TEMP/lineage.json"
+      - name: Shared Site and MCP with disposable SQLite and reference engine
+        run: PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH" node tests/shared-surfaces.mjs
       - name: Marriage authority through actual hosted worker
         run: |
           cd ../../..

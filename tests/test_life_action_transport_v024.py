@@ -54,3 +54,13 @@ async def test_real_stdio_composable_intents_and_exact_arguments(tmp_path):
         assert (await client.call_tool("preview_living_moment",{"target_id":target,"activities":["walk"],"mode":"social","budget_cents":0,
             "duration_days":30})).isError
         assert (await call("show_life_card"))["revision"]==result["revision"]
+
+        stale = await client.call_tool("play_planned_year", {"revision": 1, "plan_id": "health_focus"})
+        assert stale.isError and "REVISION_CONFLICT" in stale.content[0].text
+        assert "Offered revision 1, saved revision 2" in stale.content[0].text
+        assert (await call("show_life_card"))["revision"] == 2
+        fresh = await call("year_plan")
+        assert any(c["id"] == "health_focus" for c in fresh["choices"])
+        annual = await call("play_planned_year", revision=fresh["revision"], plan_id="health_focus")
+        assert annual["year_summary"]["revision"] == annual["revision"] == 3
+        assert annual["year"] == before["year"] + 1

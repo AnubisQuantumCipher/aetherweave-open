@@ -364,6 +364,8 @@ class Ledger:
                     raise ValueError("Payment exceeds unpaid invoice or differs from terms.")
 
     def catalog(self, world, contacts):
+        adult = self.year - world.characters[self.actor].birth_year >= 18
+        invoices = BILLS if adult else {}
         locations = [
             {"id": loc.id, "label": loc.name}
             for loc in sorted(world.locations.values(), key=lambda l: l.id)
@@ -391,7 +393,7 @@ class Ledger:
             ("course", COURSES),
             ("appointment", CLINICS),
             ("project", PROJECTS),
-            ("pay_bill", BILLS),
+            ("pay_bill", invoices),
         ):
             subjects[k] = [{"id": n, "label": n.replace("_", " ")} for n in sorted(names)]
         return {
@@ -418,7 +420,15 @@ class Ledger:
             "scope": "Individual studio title, separate occupancy and spouse invitation. Limits cover everyday plans only. Annual invoices have no interest or automatic debit.",
             "plan_limit_cents": self.limit,
             "plan_spending_cents": self.spent,
-            "invoice_remaining_cents": {n: v - self.paid[n] for n, v in BILLS.items()},
+            "invoice_remaining_cents": {n: v - self.paid[n] for n, v in invoices.items()},
+            "invoice_actor_id": self.actor if adult else None,
+            "invoice_scope": (
+                "Optional personal payments reset each year. They are separate from annual "
+                "essentials and do not establish studio ownership, tenancy or residence."
+                if adult else "No personal invoices before age 18. No household payer is recorded here."
+            ),
+            "housing_scope": "Only a recorded studio title establishes ownership. Occupancy requires a separate move.",
+            "pay_timing": "Job offers and work shifts pay no immediate wages. Earnings are assessed during annual processing.",
             "rules": {
                 k: {
                     "label": v[0],

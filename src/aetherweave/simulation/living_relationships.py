@@ -9,7 +9,7 @@ import math
 import re
 from typing import Any
 
-from aetherweave.models import Event, WorldState, Memory
+from aetherweave.models import Event, Memory, WorldState
 from aetherweave.models.family import FamilyTree
 
 ORIGIN = "rule:living_relationships"
@@ -85,8 +85,17 @@ def contacts(world: WorldState) -> list[dict[str, Any]]:
     ]
 
 
+_ALIASES = {"bullied": "bullying", "bully": "bullying", "baby": "child",
+            "coached": "coaching", "coach": "coaching"}
+_FILLER = frozenset([
+    "the", "a", "an", "me", "about", "at", "my", "our", "your", "you", "do", "did",
+    "how", "what", "was", "is", "are", "tell", "remember", "ask", "mom", "dad",
+])
+
+
 def _tokens(text: str) -> set[str]:
-    return set(re.findall(r"[\w'-]{2,32}", text.lower())[:32])
+    words = re.findall(r"[\w'-]+", text.casefold())
+    return {_ALIASES.get(word, word) for word in words if word not in _FILLER}
 
 
 def memory_scope(event: Event, actor: str, target: str, parents: set[str]) -> str | None:
@@ -103,31 +112,70 @@ def memory_scope(event: Event, actor: str, target: str, parents: set[str]) -> st
     return None
 
 
-def _memories(world: WorldState, target: str, topic: str) -> list[dict[str, Any]]:
+def _journal_scope(world: WorldState, event: Event, children: set[str]) -> str | None:
+    # Older NPC births identify only the child. Require a directed family
+    # link and matching birth year, never just a name in prose.
+    if (event.origin == "agent:npc_background" and event.tags == ["npc", "child", "third_party"]
+            and len(event.involved) == 1 and event.actor_id is None):
+        child = event.involved[0]
+        if child in children and world.characters[child].birth_year == event.year:
+            return "family_record"
+    # A curator event cannot establish participation, even before succession.
+    if event.origin == "rule:curator" and not event.involved and event.actor_id is None:
+        return "journal_only"
+    return None
+
+
+def _memories(world: WorldState, target: str, topic: str,
+              year: int | None) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
     actor = world.protagonist_id
     wanted = _tokens(topic)
-    parent_ids = FamilyTree.from_graph(world.graph, character_ids=world.characters).parents.get(actor, set())
+    tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
+    parents = tree.parents.get(actor, set())
+    children = tree.children.get(target, set())
     ranked = []
+    context = None
     for i, event in enumerate(_ledger(world)):
-        scope = memory_scope(event, actor, target, parent_ids)
-        if event.year > world.current_year or scope is None:
+        if event.year > world.current_year or (year is not None and event.year != year):
             continue
-        direct = scope == "shared_event"
-        # Only participation is supported; no private thoughts or invented witnessing.
-        # Ancestor memories are explicitly labelled rather than credited to the heir.
-        tags = set(event.tags)
+        scope = memory_scope(event, actor, target, parents)
+        if scope is None and wanted:
+            scope = _journal_scope(world, event, children)
+        if scope is None:
+            continue
+        title, description = event.title[:160], event.description[:500]
+        matches = bool(wanted) and wanted <= _tokens(title + " " + description)
+        record = {"event_index": i, "year": event.year, "title": title, "description": description,
+                  "scope": scope, "kind": _kind(event), "cause_id": event.cause_id,
+                  "origin": event.origin[:120]}
+        if scope in {"journal_only", "family_record"}:
+            if matches:
+                context = record
+            continue
         importance = 12 if _kind(event) in {"promise", *RESOLVED, "apologize"} else (
-            8 if tags & {"death", "loss", "inheritance", "marriage", "birth", "betrayal"} else 2
+            8 if set(event.tags) & {"death", "loss", "inheritance", "marriage", "birth", "betrayal"} else 2
         )
-        recency = max(0, 12 - max(0, world.current_year - event.year))
-        relevance = 4 * len(wanted & _tokens(event.title + " " + event.description))
-        ranked.append((-(importance + recency + relevance), -i, i, event, direct))
-    return [
-        {"event_index": i, "year": e.year, "title": e.title, "description": e.description[:500],
-         "scope": "shared_event" if direct else "parent_generation_event",
-         "kind": _kind(e), "cause_id": e.cause_id}
-        for _, _, i, e, direct in sorted(ranked, key=lambda r: (r[0], r[1]))[:MAX_MEMORIES]
-    ]
+        recency = max(0, 12 - (world.current_year - event.year))
+        # Prioritize matches before truncation. A unique log index prevents
+        # tuple comparisons from ever reaching the event dictionary.
+        score = 0 if year is not None else importance + recency
+        ranked.append((matches, score, i, record))
+        ranked.sort(reverse=True)
+        if len(ranked) > MAX_MEMORIES:
+            ranked.pop()
+    if ranked and ranked[0][0]:
+        context = ranked[0][3]
+    return [item[3] for item in ranked], context
+
+
+def _topic_note(context: dict[str, Any] | None) -> str:
+    if context is None:
+        return "No matching scoped record found. Ask for a different topic or year."
+    scope = {"shared_event": "Shared event", "parent_generation_event": "Parent generation",
+             "journal_only": "Journal only, participants unknown",
+             "family_record": "Family record, contact linked as parent"}[context["scope"]]
+    return (f"{scope} (event #{context['event_index']}, {context['year']}). "
+            f"{context['title']}. {context['description']}")
 
 
 def _open_for(world: WorldState, target: str, pending: dict[int, Event]) -> list[tuple[int, Event]]:
@@ -152,7 +200,39 @@ def _spent(world: WorldState, target: str) -> bool:
     )
 
 
-def scene(world: WorldState, target: str, topic: str = "") -> dict[str, Any]:
+def _reply(active: bool, trust: float, affection: float, extraversion: float, topic: str,
+           context: dict[str, Any] | None) -> str:
+    if not active:
+        reply = "This person is no longer available for a conversation. The shared history remains."
+    elif trust < 30:
+        reply = "I need to see what you do, not just hear what you say."
+    elif affection < -15:
+        reply = "Things between us have been difficult. I am not ready to pretend otherwise."
+    elif extraversion > 0.7:
+        reply = "I'm glad we can talk. What's on your mind?"
+    else:
+        reply = "I'm listening. Tell me what matters to you."
+    if active and topic.strip() and trust >= 30 and affection >= -15:
+        if context is None:
+            reply = "Which part of the story would you like to talk about?"
+        elif context["origin"] == "agent:mentor" and context["scope"] != "journal_only":
+            reply = "What part of that coaching session would you like to revisit?"
+        elif context["scope"] == "journal_only" and "bullying" in _tokens(context["title"]):
+            reply = "Would you like to talk about the bullying, or about what matters to you now?"
+        elif context["scope"] == "journal_only":
+            reply = "What would you like me to understand about what happened that year?"
+        elif context["scope"] == "family_record":
+            reply = f"What would you like to know about the baby born in {context['year']}?"
+        elif context["scope"] == "parent_generation_event":
+            reply = f"What made you curious about your family in {context['year']}?"
+        else:
+            reply = f"What stands out to you about that time together in {context['year']}?"
+    return reply
+
+
+def scene(world: WorldState, target: str, topic: str = "", *, memory_year: int | None = None) -> dict[str, Any]:
+    if memory_year is not None and (type(memory_year) is not int or not 1800 <= memory_year <= min(world.current_year, 5000)):
+        raise ValueError("Choose a recorded year, not a future year.")
     if not _known(world, target) or type(topic) is not str or len(topic) > 200:
         raise ValueError("Choose an existing contact and a short topic.")
     if not _live(world, world.protagonist_id):
@@ -163,26 +243,10 @@ def scene(world: WorldState, target: str, topic: str = "") -> dict[str, Any]:
     active = _live(world, target)
     pending = _pending(world)
     promises = _open_for(world, target, pending)
-    memories = _memories(world, target, topic)
+    memories, context = _memories(world, target, topic, memory_year)
     trust = rel.trust if rel else 40.0
     affection = rel.affection if rel else 0.0
-    if not active:
-        reply = "This person is no longer available for a conversation. The shared history remains."
-    elif trust < 30:
-        reply = "I need to see what you do, not just hear what you say."
-    elif affection < -15:
-        reply = "Things between us have been difficult. I am not ready to pretend otherwise."
-    elif npc.traits.extraversion > 0.7:
-        reply = "I'm glad we can talk. What's on your mind?"
-    else:
-        reply = "I'm listening. Tell me what matters to you."
-    topic_matches = [m for m in memories if _tokens(topic) & _tokens(m["title"] + " " + m["description"])]
-    if active and topic.strip() and topic_matches:
-        first = topic_matches[0]
-        scope = "Something from our shared past" if first["scope"] == "shared_event" else "Something involving your parent"
-        reply += f" {scope} is recorded in {first['year']}: {first['description']}"
-    elif active and topic.strip():
-        reply += " I don't have a recorded shared memory about that."
+    reply = _reply(active, trust, affection, npc.traits.extraversion, topic, context)
     direct_commitments = [(i, e) for i, e in enumerate(_ledger(world))
                           if e.involved == [actor, target] and _kind(e) in {"kept", "broken", "missed"}]
     kept = sum(_kind(e) == "kept" for _, e in direct_commitments)
@@ -214,21 +278,27 @@ def scene(world: WorldState, target: str, topic: str = "") -> dict[str, Any]:
                 options.append({"id": "make_promise", "label": LABELS["make_promise"], "evidence": None})
     from aetherweave.simulation import relationship_journey as journey
     from aetherweave.simulation import shared_ambitions as ambition
+
     from .personal_contracts import union_record
     union=union_record(world,world.relationship_journey)
+    from .living_moments import outing_options
+    from .shared_journeys import eligibility
     invitation_blocker = journey.invitation_blocker(world, target)
     goal_blocker = ambition.participant_blocker(world, target)
     return {
         **({"union":union} if union and union["actor_id"]==world.protagonist_id and union["partner_id"]==target else {}),
         "contact_id": target, "name": npc.name, "year": world.current_year, "alive": active,
         "age": (npc.death_year if npc.death_year is not None else world.current_year) - npc.birth_year,
+        **eligibility(world, target),
+        "outing_options": outing_options(world, target),
         "invitation_blocker": invitation_blocker,
         "shared_goal_participant_blocker": goal_blocker,
         "reply": reply, "reply_is_simulated": True, "trust": round(trust, 2),
         "affection": round(affection, 2), "personality": npc.traits.model_dump(),
         "belief_about_player": dict(rel.read) if rel else {},
         "belief_confidence": rel.read_confidence if rel else 0.0,
-        "memories": memories,
+        "memories": memories, "topic_context": context,
+        "topic_note": _topic_note(context) if topic.strip() else "",
         "reflection": {"kind": "derived", "evidence_ids": [i for i, _ in direct_commitments][-MAX_MEMORIES:],
                        "summary": summary, "kept": kept, "broken_or_missed": failed},
         "pending_promises": [{"event_index": i, "due_year": int(e.impacts["due_year"])}

@@ -5,12 +5,11 @@ plan nor a contact's old memory is evidence of a future response.
 """
 from __future__ import annotations
 
-from typing import Any
 import math
+from typing import Any
 
 from aetherweave.models import WorldState
-from aetherweave.models.family import FamilyTree
-from aetherweave.simulation import living_relationships, year_plan, player_intent
+from aetherweave.simulation import living_relationships, player_intent, year_plan
 
 MAX_SPOKEN_CHOICES = 3
 MAX_ID = 200
@@ -156,25 +155,6 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
     return result
 
 
-def _year_evidence(world: WorldState, target_id: str, year: int) -> list[dict[str, Any]]:
-    if len(world.event_log) > living_relationships.MAX_EVENTS:
-        raise ValueError("Relationship evidence limit reached; no game change applied.")
-    actor = world.protagonist_id
-    parents = FamilyTree.from_graph(world.graph, character_ids=world.characters).parents.get(actor, set())
-    evidence = []
-    for index in range(len(world.event_log) - 1, -1, -1):
-        event = world.event_log[index]
-        scope = living_relationships.memory_scope(event, actor, target_id, parents)
-        if event.year != year or scope is None:
-            continue
-        evidence.append({"event_index": index, "year": year, "title": _clip(event.title, 160),
-                         "description": event.description[:500], "cause_id": event.cause_id,
-                         "scope": scope})
-        if len(evidence) == MAX_EXACT_MEMORIES:
-            break
-    return evidence
-
-
 def contact_brief(world: WorldState, revision: int, target_id: str, topic: str = "",
                   memory_year: int | None = None, blocked: bool = False) -> dict[str, Any]:
     """Recorded contact facts, beliefs and causal evidence without inferred history."""
@@ -182,18 +162,15 @@ def contact_brief(world: WorldState, revision: int, target_id: str, topic: str =
     _identifier(target_id)
     if type(topic) is not str or len(topic) > 200:
         raise ValueError("Choose a short memory topic.")
-    if memory_year is not None and (type(memory_year) is not int or not 1800 <= memory_year <= min(world.current_year, 5000)):
-        raise ValueError("Choose a recorded year, not a future year.")
-    view = living_relationships.scene(world, target_id, topic if memory_year is None else "")
+    view = living_relationships.scene(world, target_id, topic, memory_year=memory_year)
     attitudes = _attitudes(world, target_id)
     if blocked or revision >= 1000:
         view["choices"] = []
         view["invitation_blocker"] = view["shared_goal_participant_blocker"] = "No new decision is available at this saved revision."
-    evidence = view["memories"] if memory_year is None else _year_evidence(world, target_id, memory_year)
-    evidence = [{**record, "title": _clip(record["title"], 160)} for record in evidence]
-    for record in evidence:
-        event = world.event_log[record["event_index"]]
-        record["origin"] = _clip(event.origin, 120)
+        view["outing_options"] = {"modes": [], "activities": []}
+        for field in ("proposal_blocker", "social_blocker", "date_blocker"):
+            view[field] = view["invitation_blocker"]
+    evidence = view["memories"]
     view["name"] = _clip(view["name"], 160)
     view["reply"] = _clip(view["reply"], 800)
     view["belief_about_player"] = {k: v for k, v in view["belief_about_player"].items()
@@ -205,11 +182,14 @@ def contact_brief(world: WorldState, revision: int, target_id: str, topic: str =
     score = (f"Recorded trust is {inward['trust']:g}, affection {inward['affection']:g}."
              if inward else "There is no recorded attitude from this person toward you.")
     if memory_year is None:
-        memory_note = "Recent ranked shared or parent-generation records are shown."
+        memory_note = ("Ranked shared or parent-generation records are shown." if evidence else
+                       "No shared or parent-generation event is recorded.")
     elif evidence:
-        memory_note = f"Up to {MAX_EXACT_MEMORIES} recent shared or parent-generation records from {memory_year} are shown; exact year takes priority over topic."
+        memory_note = f"Up to {MAX_EXACT_MEMORIES} shared or parent-generation records from {memory_year} are shown; exact year takes priority over topic."
     else:
         memory_note = f"No qualifying shared or parent-generation event is recorded for {memory_year}."
+    if view["topic_note"]:
+        memory_note = f"{view['topic_note']} Simulated reply — {view['reply']} {memory_note}"
     # Directional history can explain recorded changes, but not every cause
     # of a current score. Only link a record to an actual matching event.
     edge = world.graph.get(target_id, world.protagonist_id)
