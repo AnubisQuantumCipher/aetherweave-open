@@ -71,6 +71,21 @@ async def main(path, *, stop_at_offer=False):
         assert recap["reason"] == state["favor"]["reason"]
         assert recap["reason"]["year"] == original_year
         assert "from the inheritance" in recap["reason"]["description"]
+        # Validate the newly committed annual receipt against the actual
+        # persisted journal; compare every canonical card field on re-read.
+        summary = state["year_summary"]
+        assert summary["revision"] == state["revision"] and summary["to_year"] == state["year"]
+        assert summary["from_year"] + 1 == summary["to_year"]
+        assert len(summary["events"]) == min(summary["event_count"], 12)
+        with store.session() as disk:
+            assert disk.revision == state["revision"]
+            assert disk.world.protagonist_id == summary["protagonist_id"]
+            for receipt in summary["events"]:
+                entry = disk.world.event_log[receipt["event_index"]]
+                assert (entry.year, entry.title[:120], entry.origin[:120], entry.description[:240]) == (
+                    receipt["event_year"], receipt["title"], receipt["origin"], receipt["description"])
+        state = {key: value for key, value in state.items() if key != "year_summary"}
+        assert await b("show_life_card") == state
         await c("play_one_year", error=True, revision=state["revision"], choice_id="drift")
         assert await b("show_life_card") == state
     if stop_at_offer:

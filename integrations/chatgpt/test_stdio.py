@@ -72,10 +72,28 @@ async def smoke() -> None:
             state = await call("play_one_year", revision=state["revision"], choice_id="social")
             assert state["year"] == original["year"] + 1
             assert "Social decision" in state["story"] or "spend time with friends and family" in state["story"]
+            # A successful decision includes a transient, evidence-linked
+            # receipt; the read-only card projects only the committed state.
+            summary = state["year_summary"]
+            assert summary["revision"] == state["revision"] == original["revision"] + 1
+            assert summary["from_year"] == original["year"]
+            assert summary["to_year"] == state["year"]
+            assert len(summary["events"]) == min(summary["event_count"], 12)
+            assert summary["event_count"] > 0
+            for event in summary["events"]:
+                evidence = await call("recorded_event_evidence",
+                    revision=state["revision"], protagonist_id=summary["protagonist_id"],
+                    event_index=event["event_index"], event_year=event["event_year"],
+                    expected_title=event["title"])
+                assert evidence["status"] == "recorded_fields_match" and evidence["read_only"]
+                assert evidence["event"]["origin"] == event["origin"]
+                assert evidence["event"]["description"][:240] == event["description"]
+            canonical = {k: v for k, v in state.items() if k != "year_summary"}
+            assert await call("show_life_card") == canonical
             retry = await session.call_tool("play_one_year", {
                 "revision": original["revision"], "choice_id": "social",
             })
-            assert retry.isError and await call("show_life_card") == state
+            assert retry.isError and await call("show_life_card") == canonical
             years = 1
             for _ in range(105):
                 if state["stage"] == "ended":

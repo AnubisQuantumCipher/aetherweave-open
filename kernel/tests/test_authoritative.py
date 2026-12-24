@@ -139,7 +139,34 @@ with TemporaryDirectory() as tmp:
     print("PASS missing, wrong digest, denial, malformed, disagreement, stderr and timeout fail closed")
     assert authority.collect(10, 144010, 0, 1) == (144010, 4, 7, 4)
     rows = engine_case.cases()
-    actual = [{"card": r["card"], "checkpoint_sha256": hashlib.sha256(
-        r["checkpoint"].encode()).hexdigest()} for r in rows]
+    actual = []
+    previous = None
+    for i, row in enumerate(rows):
+        card = dict(row["card"])
+        summary = card.pop("year_summary", None)
+        active = json.loads(json.loads(engine_case.unpack(row["checkpoint"]))["active"])
+        world = active["world"]
+        if i not in (0, 8, 11):
+            assert summary is not None and previous is not None
+            assert summary["revision"] == card["revision"]
+            assert summary["protagonist_id"] == world["protagonist_id"]
+            assert summary["from_year"] == previous["current_year"]
+            assert summary["to_year"] == world["current_year"] == summary["from_year"] + 1
+            first = len(previous["event_log"])
+            events = world["event_log"]
+            assert summary["event_count"] == len(events) - first
+            stop = min(len(events), first + 12)
+            assert [e["event_index"] for e in summary["events"]] == list(range(first, stop))
+            for receipt in summary["events"]:
+                event = events[receipt["event_index"]]
+                assert (event["year"], event["title"][:120], event["origin"][:120],
+                        event["description"][:240]) == (
+                    receipt["event_year"], receipt["title"], receipt["origin"], receipt["description"])
+        else:
+            assert summary is None
+        previous = world
+        actual.append({"card": card, "checkpoint_sha256": hashlib.sha256(
+            row["checkpoint"].encode()).hexdigest()})
+    # Keep every prior card field and exact checkpoint digest pinned.
     assert actual == json.loads((root / "integrations/sites/native/tests/reference.json").read_text())
     print("PASS native collection and exact card/checkpoint digest parity for", len(rows), "reference decisions")
