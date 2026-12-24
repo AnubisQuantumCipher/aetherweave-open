@@ -10,3 +10,21 @@ Explain that one expressly chosen yearly action advances at most one year. Relat
 For spoken or typed planning, use `voice_plan` and optionally inspect one exact eligible plan before asking which plan the player wants. Discussing an option, asking why, or reviewing a memory is not a commit. Read `inspect_contact` for actual directional feelings and exact-year memories; only describe what the evidence supports. NPC beliefs and template dialogue are not independent evidence of events. Read `life_recap` only when the player explicitly opts in; preserve its cursor for that life, and treat open commitments as promises, not completed actions. `life_journal` pages are fiction and not restore files. Do not rely on conversational memory for a world fact; re-read the current committed save, especially after a restore. Never schedule a recap or send information elsewhere unless the player separately requests it.
 
 For compound goals call voice_plan with objective and constraint, for example home_savings/protect_stress. Compare offered plans and measured prior results; ask for explicit selection. For named contacts use contact_name or exact target_id, never select a namesake or infer consent. No new goal is stored from a read.
+
+
+### Living Moments (v0.23.0)
+
+For an outing such as “go to the gym, eat a healthy dinner, then see a movie,”
+resolve the exact known contact with relationship_contacts/inspect_contact.
+Read living_moment_status for the bounded activity catalog and existing
+records. Call preview_living_moment with target_id, ordered activities
+(gym, healthy_dinner, movie, walk, coffee, museum, cook_together, study, park),
+mode (social or date), and budget_cents (the maximum fictional cents; player
+pays for both). Present the precise price, duration, independent response
+and any suggested alternative. A preview is not consent or an event. Only
+after explicit confirmation use living_moment_decide with the same exact
+arguments, current revision, offer_digest, and the hosted epoch where required.
+A refusal or alternate suggestion does not spend money or complete the outing.
+A new alternate agenda requires its own preview and confirmation. No age/year
+advances; never invent a venue, meal, activity, feeling, or relationship
+status. Read the committed receipt and living_moment_status for actual results.

@@ -102,12 +102,13 @@ def _positive(world,index,player,target):
     if e.actor_id!=player:return False
     direct=e.origin=="rule:living_relationships" and e.tags in (["living_relationship","appreciate"],["living_relationship","kept"]) and e.involved==[player,target]
     annual=e.origin=="rule:engine" and e.tags[:1]==["player_action"] and len(e.tags)>1 and e.tags[1] in {"family","social"} and target in e.involved
-    if not (direct or annual):return False
+    moment=e.origin=="rule:living_moments" and e.tags[:2]==["living_moment","completed"] and e.involved==[player,target] and e.impacts.get("enjoyment",0)>0
+    if not (direct or annual or moment):return False
     # Authentic simulation source event AND specifically linked positive NPC
     # memory. Money gifts, promises not yet kept, mere score, secret claims,
     # shared financial goals and narrative statements cannot qualify.
     return any(m.year==e.year and m.valence>0 and m.involved==[player,target] and f"event_index:{index}" in m.tags and
-               ((direct and m.tags[:2]==e.tags) or (annual and m.tags[:1]==["annual_contact"]))
+               ((direct and m.tags[:2]==e.tags) or (annual and m.tags[:1]==["annual_contact"]) or (moment and m.tags[:2]==["living_moment","completed"]))
                for m in world.characters[target].memories)
 
 

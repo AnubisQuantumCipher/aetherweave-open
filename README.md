@@ -1,10 +1,32 @@
 # AetherWeave: Sovereign Life Simulator
 
-> **v0.22.0 · Intent & Consequence.** Compare the goals and constraints you express against current plans, then recall their measured consequences. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.22.0) · [Player quickstart](docs/player-quickstart.md).
+> **v0.23.0 · Living Moments.** Plan specific fictional outings, negotiate independent responses and experience measured within-year activities with the people in your life. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.23.0) · [Player quickstart](docs/player-quickstart.md).
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
+
+## v0.23.0 — Living Moments
+
+- Ask a known contact to join a specific ordered outing: gym workout,
+  healthy dinner, movie, walk, coffee, museum, cooking, study or park time.
+  Compose one to three distinct activities with a fictional spending ceiling.
+- Read the independently determined response, exact agenda, duration and total
+  price with `preview_living_moment`; confirm the precise revision and digest
+  with `living_moment_decide`. Acceptance is not implied by a suggestion.
+- On acceptance, the engine records the request, NPC response and completed
+  outing atomically, posts exact player-paid fictional cents (for both), and
+  measures small health, stress, trust, affection and enjoyment effects. Decline
+  or alternative costs nothing and no outing is recorded as completed.
+- Dates require the existing accepted adult non-kin dating/commitment journey;
+  social outings support known eligible contacts, including family and friends.
+  New activity records are recoverable, source-linked and visible to both
+  participants. An outing never advances a fictional year.
+- Eight proposals per protagonist-year, two per contact-year; this is a bounded
+  in-year activity sequence, not a daily calendar, arbitrary free-text world
+  authoring, a real purchase, or a guarantee of romantic commitment.
+
+See [Living Moments qualification and scope](reports/living_moments_v0.23.0.md).
 
 ## v0.22.0 — Intent & Consequence
 

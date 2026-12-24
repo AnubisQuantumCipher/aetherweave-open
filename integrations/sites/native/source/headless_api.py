@@ -12,7 +12,8 @@ from aetherweave.simulation import conversational as conversation
 from aetherweave.simulation import life_journal as journal
 from aetherweave.simulation import ambient_life as ambient
 from continuity import MAX_PAUSED, Life, Session, SessionStore, advance_favor, offer_card, resolve_favor, schedule_favor
-from decisions import execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for, npc_agency_status_for
+from decisions import execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for, npc_agency_status_for, living_moment_status_for, living_moment_preview_for
+from aetherweave.simulation.living_moments import Activity, Mode
 Revision = Annotated[int, Field(strict=True, ge=1, le=1000)]
 Seed = Annotated[int, Field(strict=True, ge=0, le=999_999)]
 current = ContextVar('aetherweave_request_state')
@@ -274,3 +275,25 @@ def npc_agency_enable(revision: Revision) -> dict[str,Any]:
 def chronicle_summary(view: Literal["life", "family", "threads", "finances"] = "life") -> dict[str, Any]:
     with _session() as state:
         return journal.chronicle(state.world, state.revision, view)
+
+def living_moment_status() -> dict[str, Any]:
+    """Read the fictional outing catalog, remaining yearly proposals, and recent recorded moments."""
+    with _session() as state:
+        return living_moment_status_for(state)
+
+
+def preview_living_moment(target_id: Annotated[str,Field(min_length=1,max_length=128)],
+    activities: Annotated[list[Activity],Field(min_length=1,max_length=3)], mode: Mode,
+    budget_cents: Annotated[int,Field(strict=True,ge=0,le=100000)]) -> dict[str,Any]:
+    """Preview an exact within-year fictional outing (e.g. gym, healthy_dinner, movie). Resolve contact ID first. Show agenda, total fictional cost, duration and independent response before asking to confirm. No state change."""
+    with _session() as state:
+        return living_moment_preview_for(state,target_id,activities,mode,budget_cents)
+
+
+def living_moment_decide(revision:Revision,target_id:Annotated[str,Field(min_length=1,max_length=128)],
+    activities:Annotated[list[Activity],Field(min_length=1,max_length=3)],mode:Mode,
+    budget_cents:Annotated[int,Field(strict=True,ge=0,le=100000)],offer_digest:GoalDigest) -> dict[str,Any]:
+    """Only after explicit confirmation commit the exact previewed outing and NPC response. Accepted outings have measured fictional costs/effects; decline or alternative costs nothing. No year advances. Never invent an outing."""
+    with _session(write=True) as state:
+        return execute(state,"living_moment_decide",dict(revision=revision,target_id=target_id,activities=activities,mode=mode,budget_cents=budget_cents,offer_digest=offer_digest))
+

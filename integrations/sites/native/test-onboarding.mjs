@@ -139,6 +139,21 @@ next.push({result:{status:'completed'}},{result:{...journeyCard,card:{...journey
 assert.match($('story').textContent,/dating/);
 next.push({result:{stage:'pending',revision:51,choices:[],pending:{job_id:'pending'}}});flatten($('choices')).find(x=>x.textContent==='Preview: End the relationship').click();await settle();assert.ok(!flatten($('choices')).some(x=>x.textContent.startsWith('Confirm exactly:')));
 assert.equal(next.length,0);console.log('PASS browser actual journey controls, independent response, explicit confirm, exact digest/revision/epoch and pending suppression');
+// Exact ordered outing controls; read, cancel, then explicit digest-bound commit.
+next.push({result:{...journeyCard,card:{...journeyCard.card,revision:51}}});$('refresh').click();await settle();
+next.push({result:{revision:51,contacts:[{id:journeyTarget,name:'Known contact',alive:true}]}});$('contacts').click();await settle();
+next.push({result:{revision:51,contact_id:journeyTarget,name:'Known contact',alive:true,year:2013,reply:'Recorded contact',choices:[]}});flatten($('choices')).find(x=>x.textContent==='Known contact').click();await settle();
+flatten($('choices')).find(x=>x.textContent==='Plan a shared outing').click();const picks=flatten($('choices')).filter(x=>x.tagName==='select');
+['gym','healthy_dinner','movie','date'].forEach((v,i)=>picks[i].value=v);
+const budget=flatten($('choices')).find(x=>x.tagName==='input');budget.value='100.001';const nInvalid=requests.length;flatten($('choices')).find(x=>x.textContent==='Preview exact outing').click();await settle();assert.equal(requests.length,nInvalid);budget.value='100';
+const moment={revision:51,target_id:journeyTarget,participant_name:'Known contact',activities:['gym','healthy_dinner','movie'],labels:['Gym','Healthy dinner','Movie'],mode:'date',budget_cents:10000,quoted_cents:8900,minutes:255,response:'accept',reason:'ready',offer_digest:'a'.repeat(64)};
+next.push({result:moment});flatten($('choices')).find(x=>x.textContent==='Preview exact outing').click();await settle();
+assert.deepEqual(requests.at(-1).body,{name:'preview_living_moment',args:{target_id:journeyTarget,activities:moment.activities,mode:'date',budget_cents:10000}});
+assert.match($('story').textContent,/89.00/);
+const momentButton=flatten($('choices')).find(x=>x.textContent==='Confirm exact outing and response');confirms=false;const nMoment=requests.length;momentButton.click();await settle();assert.equal(requests.length,nMoment);confirms=true;
+next.push({result:{status:'completed'}},{result:{...journeyCard,card:{...journeyCard.card,revision:52}}},{result:{revision:52,remaining_proposals:7,recent:[{year:2013,event_index:13,description:'Recorded outing',impacts:{spent_cents:8900,minutes:255}}]}});momentButton.click();await settle();
+assert.deepEqual(requests.at(-3).body,{name:'living_moment_decide',args:{revision:51,target_id:journeyTarget,activities:moment.activities,mode:'date',budget_cents:10000,offer_digest:moment.offer_digest,epoch:GAME_EPOCH}});
+assert.match($('story').textContent,/Recorded outing/);assert.equal(next.length,0);console.log('PASS browser ordered moment, exact fictional cost, cancel and digest-bound confirmation');
 // Exercise the generated browser handler, including a declined confirmation.
 next.push({result:{...played,card:{...played.card,revision:1000}}});
 $('refresh').click();await settle();

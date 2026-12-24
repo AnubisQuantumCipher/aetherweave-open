@@ -1,4 +1,4 @@
-# Start your own life (v0.22.0 prerelease)
+# Start your own life (v0.23.0 prerelease)
 
 For a compound goal, say “Help me save for a home without making stress worse.”
 Ask for the actual comparison and then explicitly choose one offered plan if
@@ -52,16 +52,16 @@ Once the chosen prerelease is published, in an empty directory with Python
 3.11 or newer, download its exact versioned wheel and qualification manifest:
 
 ```sh
-base=https://github.com/AnubisQuantumCipher/aetherweave-open/releases/download/v0.22.0
-curl --fail --location --output aetherweave-0.22.0-py3-none-any.whl "$base/aetherweave-0.22.0-py3-none-any.whl"
+base=https://github.com/AnubisQuantumCipher/aetherweave-open/releases/download/v0.23.0
+curl --fail --location --output aetherweave-0.23.0-py3-none-any.whl "$base/aetherweave-0.23.0-py3-none-any.whl"
 curl --fail --location --output qualification-manifest.json "$base/qualification-manifest.json"
 python3 - <<'PY'
 import hashlib, json, pathlib
-wheel = pathlib.Path("aetherweave-0.22.0-py3-none-any.whl")
+wheel = pathlib.Path("aetherweave-0.23.0-py3-none-any.whl")
 manifest = json.loads(pathlib.Path("qualification-manifest.json").read_text())
 entry = manifest["artifacts"][wheel.name]
 if (manifest["repository"] != "AnubisQuantumCipher/aetherweave-open"
-        or manifest["tag"] != "v0.22.0"
+        or manifest["tag"] != "v0.23.0"
         or entry["bytes"] != wheel.stat().st_size
         or entry["digest"] != "sha256:" + hashlib.sha256(wheel.read_bytes()).hexdigest()):
     raise SystemExit("Wheel verification failed: do not install")
@@ -69,7 +69,7 @@ print("Verified release wheel bytes")
 PY
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install './aetherweave-0.22.0-py3-none-any.whl[mcp,web]'
+python -m pip install './aetherweave-0.23.0-py3-none-any.whl[mcp,web]'
 aetherweave --help
 ```
 
@@ -131,3 +131,21 @@ life without advancing time. Reopen the chat and verify the revision is
 unchanged. If the card fails to render, ask for the same Chronicle in plain
 text and record the failed client and approximate time. Do not replay any
 decision. Synthetic browser and server tests cannot stand in for this check.
+
+
+### Living Moments (v0.23.0)
+
+For an outing such as “go to the gym, eat a healthy dinner, then see a movie,”
+resolve the exact known contact with relationship_contacts/inspect_contact.
+Read living_moment_status for the bounded activity catalog and existing
+records. Call preview_living_moment with target_id, ordered activities
+(gym, healthy_dinner, movie, walk, coffee, museum, cook_together, study, park),
+mode (social or date), and budget_cents (the maximum fictional cents; player
+pays for both). Present the precise price, duration, independent response
+and any suggested alternative. A preview is not consent or an event. Only
+after explicit confirmation use living_moment_decide with the same exact
+arguments, current revision, offer_digest, and the hosted epoch where required.
+A refusal or alternate suggestion does not spend money or complete the outing.
+A new alternate agenda requires its own preview and confirmation. No age/year
+advances; never invent a venue, meal, activity, feeling, or relationship
+status. Read the committed receipt and living_moment_status for actual results.

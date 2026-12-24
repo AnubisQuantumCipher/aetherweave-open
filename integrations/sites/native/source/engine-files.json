@@ -149,6 +149,7 @@
   "src/aetherweave/simulation/life_journal.py",
   "src/aetherweave/simulation/life_paths.py",
   "src/aetherweave/simulation/lifecycle_contract.py",
+  "src/aetherweave/simulation/living_moments.py",
   "src/aetherweave/simulation/living_relationships.py",
   "src/aetherweave/simulation/llm_classifier.py",
   "src/aetherweave/simulation/magnitude.py",

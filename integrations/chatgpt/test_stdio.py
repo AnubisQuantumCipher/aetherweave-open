@@ -25,7 +25,7 @@ async def smoke() -> None:
 
             tools = {tool.name: tool for tool in (await session.list_tools()).tools}
             assert set(tools) == {"show_life_card", "open_dashboard", "chronicle_summary", "render_chronicle", "start_life", "play_one_year", "continue_as_heir", "choose_legacy",
-                                  "new_life", "resume_life", "recap_life", "answer_family_offer", "read_life_history", "relationship_contacts", "relationship_scene", "relationship_interact", "family_tree", "world_updates", "year_plan", "play_planned_year", "voice_plan", "inspect_contact", "life_recap", "life_journal", "shared_ambition_status", "preview_shared_ambition", "shared_ambition_propose", "shared_ambition_decide", "relationship_journey_status", "preview_relationship_journey", "relationship_journey_decide", "npc_agency_status", "npc_agency_enable", "recorded_event_evidence"}
+                                  "new_life", "resume_life", "recap_life", "answer_family_offer", "read_life_history", "relationship_contacts", "relationship_scene", "relationship_interact", "family_tree", "world_updates", "year_plan", "play_planned_year", "voice_plan", "inspect_contact", "life_recap", "life_journal", "shared_ambition_status", "preview_shared_ambition", "shared_ambition_propose", "shared_ambition_decide", "relationship_journey_status", "preview_relationship_journey", "relationship_journey_decide", "npc_agency_status", "npc_agency_enable", "recorded_event_evidence", "living_moment_status", "preview_living_moment", "living_moment_decide"}
             assert not tools["show_life_card"].meta
             assert not tools["chronicle_summary"].meta
             uri = tools["open_dashboard"].meta["ui"]["resourceUri"]
@@ -122,8 +122,31 @@ async def smoke() -> None:
             tracked = await call("voice_plan", objective="career", constraint="protect_stress")
             assert tracked["last_outcome"] == committed["plan_receipt"]["path_evidence"]
             assert (await call("show_life_card"))["revision"] == committed["revision"]
-            print(f"PASS: 34 MCP tools, {years} years, handoff to {heir['name']}, "
+            print(f"PASS: 37 MCP tools, {years} years, handoff to {heir['name']}, "
                   "share decision and rejected duplicate; heir continued another year.")
+            assert tools["preview_living_moment"].annotations.readOnlyHint is True
+            assert tools["living_moment_decide"].annotations.destructiveHint is True
+            c=await call("new_life",revision=committed["revision"],seed=1)
+            for _ in range(13):
+                c=await call("play_one_year",revision=c["revision"],choice_id="drift")
+            n="peer_2008_0"
+            c=await call("relationship_interact",revision=c["revision"],target_id=n,action="appreciate",evidence=None)
+            invitation=await call("preview_relationship_journey",target_id=n,step="invite_date")
+            c=await call("relationship_journey_decide",revision=c["revision"],target_id=n,step="invite_date",offer_digest=invitation["offer_digest"])
+            c=await call("play_planned_year",revision=c["revision"],plan_id="financial_focus")
+            a=dict(target_id=n,activities=["gym","healthy_dinner","movie"],mode="date",budget_cents=10000)
+            c=await call("show_life_card")  # Capture canonical card, not transient plan receipt.
+            offer=await call("preview_living_moment",**a)
+            assert offer["response"]=="accept" and offer["quoted_cents"]==8900
+            assert await call("show_life_card")==c
+            done=await call("living_moment_decide",revision=c["revision"],**a,offer_digest=offer["offer_digest"])
+            assert done["year"]==c["year"] and done["revision"]==c["revision"]+1
+            assert done["moment_receipt"]["impacts"]["spent_cents"]==8900
+            status=await call("living_moment_status");assert status["recent"][-1]["activities"]==a["activities"]
+            stale=await session.call_tool("living_moment_decide",dict(revision=c["revision"],**a,offer_digest=offer["offer_digest"]))
+            assert stale.isError and (await call("show_life_card"))["revision"]==done["revision"]
+            print("PASS real stdio ordered moment with independent response, exact cost, memory and stale refusal.")
+
 
 
 if __name__ == "__main__":

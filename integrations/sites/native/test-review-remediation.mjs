@@ -18,7 +18,7 @@ try {
  assert.ok(list.result.tools.some(t=>t.name==='recorded_event_evidence'));
  assert.ok(list.result.tools.some(t=>t.name==='npc_agency_status'));
  assert.equal(value(await rpc('show_life_card')).mcp_write_policy,'browser_review_only');
- const names=['start_life','new_life','resume_life','play_one_year','play_planned_year','continue_as_heir','choose_legacy','answer_family_offer','relationship_interact','shared_ambition_propose','shared_ambition_decide','relationship_journey_decide','npc_agency_enable','configure_ambient','collect_ambient','cancel_pending','retry_pending','save/import','restore','erase','reset','reset_life','step_year','fast_forward','submit_action','author_event','runner_commit','continue_as_child'];
+ const names=['start_life','new_life','resume_life','play_one_year','play_planned_year','continue_as_heir','choose_legacy','answer_family_offer','relationship_interact','shared_ambition_propose','shared_ambition_decide','relationship_journey_decide','npc_agency_enable','living_moment_decide','configure_ambient','collect_ambient','cancel_pending','retry_pending','save/import','restore','erase','reset','reset_life','step_year','fast_forward','submit_action','author_event','runner_commit','continue_as_child'];
  for(const name of names)assert.equal((await rpc(name,{epoch:'initial',revision:1,confirmed:true})).isError,true,name);
  assert.equal(value(await rpc('show_life_card')).card.stage,'start');assert.equal((await db.prepare('SELECT COUNT(*) n FROM jobs WHERE owner=?').bind(owner).first()).n,0);
  assert.equal((await web('start_life',{seed:1,epoch:'initial'},owner,'https://foreign.invalid')).status,403);

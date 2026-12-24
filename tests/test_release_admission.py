@@ -13,8 +13,8 @@ from scripts import release_admission as gate
 
 SHA = "1" * 40
 OTHER = "2" * 40
-TAG = "v0.22.0"
-VERSION = "0.22.0"
+TAG = "v0.23.0"
+VERSION = "0.23.0"
 
 
 class Fake:
@@ -283,7 +283,7 @@ def test_main_dispatch_matches_checkout_and_version(monkeypatch, tmp_path):
 
 def test_wrong_release_notes_version_refuses_before_publication():
     import pytest
-    receipt = {"repository":"owner/repo", "commit":"a"*40, "tag":"v0.22.0", "ci":{"run_id":1}}
+    receipt = {"repository":"owner/repo", "commit":"a"*40, "tag":"v0.23.0", "ci":{"run_id":1}}
     with pytest.raises(gate.Refusal, match="release notes version mismatch"):
         gate.release_body(receipt, "# AetherWeave v0.20.0 — stale")
-    assert "v0.22.0" in gate.release_body(receipt, "# AetherWeave v0.22.0 — Intent & Consequence")
+    assert "v0.23.0" in gate.release_body(receipt, "# AetherWeave v0.23.0 — Living Moments")

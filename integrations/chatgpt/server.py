@@ -19,7 +19,8 @@ from aetherweave.simulation import conversational as conversation
 from aetherweave.simulation import life_journal as journal
 
 from continuity import MAX_PAUSED, Life, Session, SessionStore, advance_favor, offer_card, resolve_favor, schedule_favor
-from decisions import execute as _execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for, npc_agency_status_for
+from decisions import execute as _execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for, npc_agency_status_for, living_moment_status_for, living_moment_preview_for
+from aetherweave.simulation.living_moments import Activity, Mode
 
 URI = "ui://aetherweave/turn.html"
 CHRONICLE_URI = "ui://aetherweave/chronicle.html"
@@ -28,7 +29,7 @@ _ALPHA_READ_TOOLS = frozenset({
     "relationship_scene", "family_tree", "world_updates", "year_plan",
     "voice_plan", "inspect_contact", "life_recap", "life_journal",
     "shared_ambition_status", "preview_shared_ambition", "relationship_journey_status",
-    "preview_relationship_journey", "npc_agency_status", "recorded_event_evidence",
+    "preview_relationship_journey", "npc_agency_status", "recorded_event_evidence", "living_moment_status", "preview_living_moment",
 })
 
 
@@ -467,6 +468,31 @@ def npc_agency_enable(revision: Revision) -> dict[str,Any]:
     """Only after explicit confirmation, activate independent NPC goals. They choose their own preferences; no year or money moves."""
     with _session(write=True) as state:
         return execute(state,"npc_agency_enable",dict(revision=revision))
+
+
+@app.tool(annotations=READ)
+def living_moment_status() -> dict[str, Any]:
+    """Read the fictional outing catalog, remaining yearly proposals, and recent recorded moments."""
+    with _session() as state:
+        return living_moment_status_for(state)
+
+
+@app.tool(annotations=READ)
+def preview_living_moment(target_id: Annotated[str,Field(min_length=1,max_length=128)],
+    activities: Annotated[list[Activity],Field(min_length=1,max_length=3)], mode: Mode,
+    budget_cents: Annotated[int,Field(strict=True,ge=0,le=100000)]) -> dict[str,Any]:
+    """Preview an exact within-year fictional outing (e.g. gym, healthy_dinner, movie). Resolve contact ID first. Show agenda, total fictional cost, duration and independent response before asking to confirm. No state change."""
+    with _session() as state:
+        return living_moment_preview_for(state,target_id,activities,mode,budget_cents)
+
+
+@app.tool(annotations=COMMIT_WRITE)
+def living_moment_decide(revision:Revision,target_id:Annotated[str,Field(min_length=1,max_length=128)],
+    activities:Annotated[list[Activity],Field(min_length=1,max_length=3)],mode:Mode,
+    budget_cents:Annotated[int,Field(strict=True,ge=0,le=100000)],offer_digest:GoalDigest) -> dict[str,Any]:
+    """Only after explicit confirmation commit the exact previewed outing and NPC response. Accepted outings have measured fictional costs/effects; decline or alternative costs nothing. No year advances. Never invent an outing."""
+    with _session(write=True) as state:
+        return execute(state,"living_moment_decide",dict(revision=revision,target_id=target_id,activities=activities,mode=mode,budget_cents=budget_cents,offer_digest=offer_digest))
 
 
 if __name__ == "__main__":

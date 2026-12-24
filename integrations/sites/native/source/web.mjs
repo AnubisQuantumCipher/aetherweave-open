@@ -29,7 +29,7 @@ const mutations=new Set(["start_life","play_one_year","new_life","resume_life","
 const goalNL=String.fromCharCode(10);
 const goalWrites=new Set(['shared_ambition_propose','shared_ambition_decide']);
 for(const n of goalWrites)mutations.add(n);
-const journeyWrites=new Set(["relationship_journey_decide"]);mutations.add("npc_agency_enable");for(const n of journeyWrites)mutations.add(n);
+const journeyWrites=new Set(["relationship_journey_decide"]);mutations.add("npc_agency_enable");mutations.add("living_moment_decide");for(const n of journeyWrites)mutations.add(n);
 function goalCents(text){
  if(typeof text!=='string'||!/^[0-9]{1,11}([.][0-9]{1,2})?$/.test(text))throw Error('Use fictional dollars with up to two decimal places.');
  const [whole,fraction='']=text.split('.');const cents=BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));
@@ -87,6 +87,7 @@ function render(result){
  if(current.stage==='ended'){for(const h of current.heirs??[])action('Continue as '+(h.name??h.id),'continue_as_heir',{revision:current.revision,heir_id:h.id});}
  else if(current.stage==='playing'){
   button('Choose a plan for the next year',()=>read('year_plan',{},renderPlan));
+  button('Living moments and outings',()=>read('living_moment_status',{},renderMomentStatus),true);
   if(opts.length)button('Show classic choices (compatibility)',()=>{ $('choices').replaceChildren(); for(const c of opts)if(typeof c.id==='string')action(c.label??c.id,kind,{revision:current.revision,choice_id:c.id}); button('Back to current life',()=>render(result),true);},true);
  }else for(const c of opts)if(typeof c.id==='string')action(c.label??c.id,kind,{revision:current.revision,choice_id:c.id});
  for(const p of current.paused??[])action('Resume '+p.name,'resume_life',{revision:current.revision,slot:p.slot});
@@ -107,9 +108,31 @@ function renderScene(x,id){
  if(x.alive===true&&typeof x.contact_id==='string'){
   if(x.shared_goal_participant_blocker===null)button('Check eligibility and preview shared goal',()=>renderGoalForm(x),true);
   else if(typeof x.shared_goal_participant_blocker==='string')$('story').textContent+=goalNL+goalNL+'Shared goal unavailable: '+x.shared_goal_participant_blocker;
+  button('Plan a shared outing',()=>renderMomentForm(x),true);
   if(x.invitation_blocker===null)button('Preview inviting '+x.name+' on a date',()=>read('preview_relationship_journey',{target_id:x.contact_id,step:'invite_date'},renderJourneyPreview),true);
   else if(typeof x.invitation_blocker==='string')$('story').textContent+=goalNL+goalNL+'Invitation unavailable: '+x.invitation_blocker;
  }
+}
+function renderMomentForm(scene){
+ try{goalFresh(scene);resetSection('Plan an outing with '+scene.name,'Choose up to three different activities in order. Fictional prices cover both participants; no calendar year advances.');
+ const options=['gym','healthy_dinner','movie','walk','coffee','museum','cook_together','study','park'];
+ const picks=[];for(let i=0;i<3;i++){const label=document.createElement('label');label.textContent='Activity '+(i+1)+' ';const select=document.createElement('select');for(const val of ['',...options]){const opt=document.createElement('option');opt.value=val;opt.textContent=val?val.replaceAll('_',' '):'None';select.append(opt);}label.append(select);$('choices').append(label);picks.push(select);}
+ const mode=document.createElement('select');for(const val of ['social','date']){const o=document.createElement('option');o.value=val;o.textContent=val;mode.append(o);}const ml=document.createElement('label');ml.textContent='Outing type ';ml.append(mode);$('choices').append(ml);
+ const budget=document.createElement('input');budget.type='number';budget.min='0';budget.max='1000';budget.step='0.01';budget.value='100';const bl=document.createElement('label');bl.textContent='Maximum fictional dollars ';bl.append(budget);$('choices').append(bl);
+ button('Preview exact outing',()=>{try{goalFresh(scene);const activities=picks.map(x=>x.value).filter(Boolean);const budget_cents=Math.round(Number(budget.value)*100);if(!/^[0-9]+(?:[.][0-9]{1,2})?$/.test(budget.value)||!activities.length||new Set(activities).size!==activities.length||!Number.isSafeInteger(budget_cents)||budget_cents<0||budget_cents>100000)throw Error('Choose distinct activities and a valid fictional budget.');read('preview_living_moment',{target_id:scene.contact_id,activities,mode:mode.value,budget_cents},renderMomentPreview);}catch(e){$('status').textContent=e.message;}},true);
+ }catch(e){$('status').textContent=e.message;}
+}
+function renderMomentStatus(x){
+ if(x.pending){resetSection('A decision is pending','No new outing is available.');return;}goalFresh(x);
+ resetSection('Living moments',[x.remaining_proposals+' outing proposals remain this year.',...(x.recent??[]).map(r=>r.year+' · evidence #'+r.event_index+' · '+r.description+(r.impacts?.spent_cents!==undefined?' · $'+(r.impacts.spent_cents/100).toFixed(2)+' · '+r.impacts.minutes+' min':'')),x.note??''].join(goalNL+goalNL));
+ button('Choose a contact for an outing',()=>read('relationship_contacts',{},renderContacts),true);
+}
+function renderMomentPreview(x){
+ if(x.pending){resetSection('A decision is pending','No outing can be offered.');return;}
+ if(x.error){resetSection('Outing unavailable',x.error);return;}goalFresh(x);
+ resetSection('Living moment · preview',[x.participant_name,(x.labels??[]).join(' → '),'Fictional total: $'+(x.quoted_cents/100).toFixed(2)+' · '+x.minutes+' min','Independent response: '+x.response+' · '+x.reason.replaceAll('_',' '),x.alternative_activities?.length?'Suggested different outing: '+x.alternative_activities.join(', '):'',x.note].filter(Boolean).join(goalNL));
+ if(x.offer_digest)button('Confirm exact outing and response',()=>{try{goalFresh(x);if(confirm('Record this exact fictional response and, if accepted, spend $'+(x.quoted_cents/100).toFixed(2)+'? No year advances.'))run('living_moment_decide',{revision:x.revision,target_id:x.target_id,activities:x.activities,mode:x.mode,budget_cents:x.budget_cents,offer_digest:x.offer_digest});}catch(e){$('status').textContent=e.message;}},false);
+ button('Return to contact',()=>openScene(x.target_id),true);
 }
 function goalFresh(x){if(x.epoch!==current?.epoch||x.revision!==current?.revision)throw Error('Saved world changed. Refresh before choosing again.');}
 function journeyLabel(step){return ({invite_date:'Invite on a date',commit_relationship:'Propose a serious commitment',withdraw:'End the relationship'})[step]??'Unknown step';}
@@ -224,6 +247,7 @@ async function run(name,args={}){
   render(card);
   if(goalWrites.has(name)&&!card.pending&&x.status==='completed')renderGoalStatus(await call('shared_ambition_status'));
   if(journeyWrites.has(name)&&!card.pending&&x.status==='completed')renderJourneyStatus(await call('relationship_journey_status'));
+  if(name==='living_moment_decide'&&!card.pending&&x.status==='completed')renderMomentStatus(await call('living_moment_status'));
   if(name==='npc_agency_enable'&&!card.pending&&x.status==='completed')renderAgency(await call('npc_agency_status'));
   if(!card.pending&&['configure_ambient','collect_ambient'].includes(name))renderAmbient(await call('ambient_status'));
   $('status').textContent=x.status==='cancelled'?'Pending decision cancelled.':x.status==='refused'?'Decision refused. The saved world is unchanged.':x.status==='already_started'?'Existing world loaded.':x.status==='no_change'?'No new everyday moments yet.':card.pending||x.status==='pending'?'Not yet committed. Retry the existing decision.':name==='show_life_card'?'Saved world loaded.':'Decision committed. Your world is saved.';

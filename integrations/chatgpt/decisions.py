@@ -20,6 +20,7 @@ GoalDigest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 GOAL_ACTIONS = {"shared_ambition_propose", "shared_ambition_decide"}
 JOURNEY_ACTION = "relationship_journey_decide"
 AGENCY_ACTION = "npc_agency_enable"
+MOMENT_ACTION = "living_moment_decide"
 
 
 class DecisionRefused(ValueError):
@@ -374,6 +375,33 @@ def _npc_agency_enable(state, next_revision, revision: Revision) -> dict[str, An
     return _card(state)
 
 
+def living_moment_status_for(state):
+    from aetherweave.simulation import living_moments as moments
+    if state.world is None:
+        return {"stage":"start","revision":0,"recent":[]}
+    return {**moments.status(state.world),"revision":state.revision}
+
+
+def living_moment_preview_for(state, target_id, activities, mode, budget_cents):
+    from aetherweave.simulation import living_moments as moments
+    world = _current(state, state.revision)
+    if _card(state)["stage"] != "playing":
+        raise DecisionRefused("Resolve the current family decision first.")
+    return {**moments.preview(world,target_id,activities,mode,budget_cents),"revision":state.revision}
+
+
+def _living_moment_decide(state,next_revision,revision,target_id,activities,mode,budget_cents,offer_digest):
+    from aetherweave.simulation import living_moments as moments
+    staged = _current(state, revision).model_copy(deep=True)
+    try:
+        event = moments.decide(staged,target_id,activities,mode,budget_cents,offer_digest)
+    except ValueError as exc:
+        raise DecisionRefused(str(exc)) from exc
+    state.world,state.revision,state.story=staged,next_revision,event.description
+    return {**_card(state),"moment_receipt":{"event_index":len(staged.event_log)-1,
+                "response":event.tags[5],"phase":event.tags[1],"impacts":event.impacts,"description":event.description}}
+
+
 def _ambient_transition(state, next_revision, revision: Revision, mode: ambient.Mode, authoritative_now: int) -> dict[str, Any]:
     """Internal host-clock operation; never pass a client-supplied clock."""
     world = _current(state, revision)
@@ -400,6 +428,7 @@ _WRITERS = {
     "shared_ambition_decide": _shared_ambition_decide,
     JOURNEY_ACTION: _relationship_journey_decide,
     AGENCY_ACTION: _npc_agency_enable,
+    MOMENT_ACTION: _living_moment_decide,
     "resume_life": _resume_life,
     "start_life": _start_life,
 }
@@ -439,7 +468,7 @@ def _validate(old, new, action, args, expected):
     else:
         if action != "ambient_transition":
             from aetherweave.models.money import verify_transition
-            if action not in GOAL_ACTIONS and action not in {JOURNEY_ACTION, AGENCY_ACTION}:
+            if action not in GOAL_ACTIONS and action not in {JOURNEY_ACTION, AGENCY_ACTION, MOMENT_ACTION}:
                 for char in w.characters.values():
                     char.finances.canonicalize()
                     char.career.canonicalize_wage()
@@ -457,6 +486,8 @@ def _validate(old, new, action, args, expected):
         verify_journey_transition(old.world,w,action)
         from aetherweave.simulation.npc_agency import verify_agency_transition
         verify_agency_transition(old.world,w,action)
+        from aetherweave.simulation.living_moments import verify_transition as verify_moments
+        verify_moments(old.world,w,action,args)
         from aetherweave.simulation.lifecycle_contract import verify_lifecycle_transition
         verify_lifecycle_transition(old.world,w,action)
         require(new.paused == old.paused, "Ordinary turn changed paused lives")
@@ -473,7 +504,7 @@ def _validate(old, new, action, args, expected):
                     "Invalid legacy closure")
         if action == "answer_family_offer":
             require(new.favor is None, "Offer not consumed")
-        if action in {"relationship_interact", JOURNEY_ACTION, AGENCY_ACTION} or action in GOAL_ACTIONS:
+        if action in {"relationship_interact", JOURNEY_ACTION, AGENCY_ACTION, MOMENT_ACTION} or action in GOAL_ACTIONS:
             require(new.legacy == old.legacy and new.favor == old.favor,
                     "Unexpected family state change")
         if action in authority.YEAR_ACTIONS:
@@ -504,6 +535,8 @@ def validate_lives(state):
         validate_journey(w)
         from aetherweave.simulation.npc_agency import validate_committed_world as validate_agency
         validate_agency(w)
+        from aetherweave.simulation.living_moments import validate_committed_world as validate_moments
+        validate_moments(w)
         actor = w.protagonist()
         require(actor.id == w.protagonist_id and actor.is_protagonist and
                 all(k == p.id and p.is_protagonist == (k == actor.id) for k, p in w.characters.items()),

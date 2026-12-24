@@ -126,3 +126,21 @@ uses exact cents. Family edges are the existing bounded authoritative kinship
 projection, not inferred marriages. Threads record past and open obligations,
 not predicted outcomes. No new schedule or notification policy is introduced.
 Physical device rendering remains a separate qualification gate.
+
+
+### Living Moments (v0.23.0)
+
+For an outing such as “go to the gym, eat a healthy dinner, then see a movie,”
+resolve the exact known contact with relationship_contacts/inspect_contact.
+Read living_moment_status for the bounded activity catalog and existing
+records. Call preview_living_moment with target_id, ordered activities
+(gym, healthy_dinner, movie, walk, coffee, museum, cook_together, study, park),
+mode (social or date), and budget_cents (the maximum fictional cents; player
+pays for both). Present the precise price, duration, independent response
+and any suggested alternative. A preview is not consent or an event. Only
+after explicit confirmation use living_moment_decide with the same exact
+arguments, current revision, offer_digest, and the hosted epoch where required.
+A refusal or alternate suggestion does not spend money or complete the outing.
+A new alternate agenda requires its own preview and confirmation. No age/year
+advances; never invent a venue, meal, activity, feeling, or relationship
+status. Read the committed receipt and living_moment_status for actual results.
