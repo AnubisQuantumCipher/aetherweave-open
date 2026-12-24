@@ -107,12 +107,9 @@ def _children_count(world: WorldState) -> int:
 
 
 def _marriage_years(world: WorldState, prot: Character) -> int:
-    """Years from marriage to death (or current year). 0 if never married."""
-    marriage_year = prot.values_alignment.get("marriage_year")
-    if marriage_year is None:
-        return 0
-    end_year = prot.death_year if prot.death_year is not None else world.current_year
-    return max(0, int(end_year) - int(marriage_year))
+    """Longest continuous marriage, capped at closure, death or the current year."""
+    from aetherweave.simulation.personal_contracts import marriage_years
+    return marriage_years(world,prot)
 
 
 def _top_value(prot: Character) -> str | None:

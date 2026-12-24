@@ -1,4 +1,8 @@
-# Private local MCP playtest
+# AetherWeave — Word Is Bond
+
+[Dot-first player guide and development action contracts](../../docs/word-is-bond.md)
+
+## Private local MCP playtest
 
 This stdio MCP server uses the same Python rules engine. It maintains a separate
 single-player SQLite save rather than regular TUI saves. Start the server only

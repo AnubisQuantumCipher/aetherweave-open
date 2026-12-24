@@ -107,6 +107,9 @@ function render(d){
  if(d.view==="family"){
   const f=d.family,s=group(root,"The living family");add(s,"p",f.nodes.length+" recorded people · "+f.edges.length+" parent–child links shown","summaryline");
   const nodes=new Map(f.nodes.map(n=>[n.id,n]));const self=f.nodes.find(n=>n.id===f.protagonist_id&&n.is_player);
+  if(f.household?.spouse_id && nodes.has(f.household.spouse_id)){
+   add(s,"p","Married to "+text(nodes.get(f.household.spouse_id).name,120)+(f.household.housemate_id?" · Sharing a home in "+text(f.household.location_id,80):""),"summaryline");
+  }
   if(self){
    const parents=f.edges.filter(e=>e.child===self.id&&nodes.has(e.parent)).map(e=>nodes.get(e.parent));
    const children=f.edges.filter(e=>e.parent===self.id&&nodes.has(e.child)).map(e=>nodes.get(e.child));

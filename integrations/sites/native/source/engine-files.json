@@ -144,6 +144,7 @@
   "src/aetherweave/simulation/event_stream.py",
   "src/aetherweave/simulation/events.py",
   "src/aetherweave/simulation/everyday_agency.py",
+  "src/aetherweave/simulation/personal_contracts.py",
   "src/aetherweave/simulation/life_actions.py",
   "src/aetherweave/simulation/life_context.py",
   "src/aetherweave/simulation/life_guide.py",

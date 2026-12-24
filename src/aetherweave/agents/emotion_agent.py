@@ -222,7 +222,8 @@ class EmotionAgent(AgentBase):
         merged: dict[str, float] = {}
         matched_any = False
         # Tag-level hits accumulate additively.
-        for tag in event.tags:
+        from aetherweave.simulation.personal_contracts import milestone_tags
+        for tag in milestone_tags(event):
             row = _TAG_IMPACTS.get(tag)
             if row is None:
                 continue

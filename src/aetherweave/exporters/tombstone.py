@@ -54,7 +54,10 @@ def _best_and_hardest_year(world: WorldState) -> tuple[int | None, int | None]:
     (best, hardest) years. Pure function of the event log → deterministic."""
     scores: dict[int, int] = {}
     for ev in world.event_log:
+        from aetherweave.simulation.personal_contracts import accepted_contract
         tags = set(ev.tags)
+        if ev.actor_id==world.protagonist_id and accepted_contract(ev)=="wedding":
+            tags.add("marriage")
         delta = 0
         if tags & _POSITIVE_TAGS:
             delta += 1
@@ -91,9 +94,12 @@ def _key_moments(world: WorldState) -> list[dict[str, Any]]:
     tagged events. Capped + deterministic (event-log order)."""
     out: list[dict[str, Any]] = []
     for ev in world.event_log:
+        from aetherweave.simulation.personal_contracts import accepted_contract
         tags = set(ev.tags)
+        if ev.actor_id==world.protagonist_id and accepted_contract(ev)=="wedding":
+            tags.add("marriage")
         if ev.origin == "authored" or (tags & _KEY_MOMENT_TAGS):
-            out.append({"year": ev.year, "title": ev.title})
+            out.append({"year": ev.year, "title": "Marriage" if accepted_contract(ev)=="wedding" else ev.title})
     # Cap to keep the dossier compact; keep the earliest + most recent
     # spread by simple truncation of the middle if very long.
     if len(out) > 24:

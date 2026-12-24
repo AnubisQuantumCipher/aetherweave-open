@@ -98,7 +98,7 @@ tools.push({name:"living_moment_status",description:"Read fictional outing catal
 {name:"living_moment_decide",description:"Only after explicit confirmation commit the exact fictional outing and NPC response. Accepted outings have measured costs and consequences; decline or alternative costs nothing. No year advances. Never invent a date.",inputSchema:schema({revision:rev,...momentFields,offer_digest:job},["revision",...momentKeys,"offer_digest"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
 
 const agencyKinds=["everyday","journey","proposal"];
-const agencyStepKinds=["exercise","rest","practice","hobby","study","buy_asset","repay_debt","apply_job","work","budget","gift_support","recreation"];
+const agencyStepKinds=["exercise","rest","practice","hobby","study","buy_asset","repay_debt","apply_job","work","budget","gift_support","recreation","buy_title","move_home","course","appointment","project","care_visit","wedding","share_home","set_limit","pay_bill"];
 const scopes=["local","domestic","international"];
 const agencyFields={kind:{type:"string",enum:agencyKinds},parameters:{type:"object"}};
 const agencyKeys=Object.keys(agencyFields);
@@ -110,7 +110,7 @@ function agencyArgs(a){
  const p=a.parameters;
  if(a.kind==="proposal")return keys(p,["target_id"])&&validText(p.target_id,128);
  if(a.kind==="journey")return keys(p,["target_id","days","scope","mode","budget_cents"])&&travelArgs(p)&&int(p.days,1,30)&&["solo","social","date"].includes(p.mode)&&int(p.budget_cents,0,10000000);
- return keys(p,["actions","budget_cents"])&&int(p.budget_cents,0,100000000)&&Array.isArray(p.actions)&&p.actions.length>=1&&p.actions.length<=4&&p.actions.every(x=>keys(x,["kind","subject","minutes","amount_cents"])&&agencyStepKinds.includes(x.kind)&&typeof x.subject==="string"&&x.subject.length<=128&&int(x.minutes,15,480)&&int(x.amount_cents,0,100000000));
+ return keys(p,["actions","budget_cents"])&&int(p.budget_cents,0,100000000)&&Array.isArray(p.actions)&&p.actions.length>=1&&p.actions.length<=4&&p.actions.every((x,i)=>(keys(x,["kind","subject","minutes","amount_cents"])||(i===0&&keys(x,["kind","subject","minutes","amount_cents","day"])&&int(x.day,1,365)))&&agencyStepKinds.includes(x.kind)&&typeof x.subject==="string"&&x.subject.length<=128&&int(x.minutes,15,480)&&int(x.amount_cents,0,100000000));
 }
 for(const name of ["life_action_catalog","travel_preferences","preview_life_action"])conversationTools.add(name);
 tools.push({name:"life_action_catalog",description:"Discover structured player-directed everyday actions, shared journeys and proposals, exact parameters, and existing routes. Read only. Never invent a missing outcome.",inputSchema:schema(),annotations:readHints},

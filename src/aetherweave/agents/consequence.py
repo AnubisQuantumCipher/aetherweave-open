@@ -239,7 +239,8 @@ class ConsequenceAgent(AgentBase):
         """Pick the strongest tag valence, else fall back to the category
         default. Clamped to [-1.0, 1.0].
         """
-        ev_tags = set(ev.tags)
+        from aetherweave.simulation.personal_contracts import milestone_tags
+        ev_tags = set(milestone_tags(ev))
         for tag, val in _TAG_VALENCE:
             if tag in ev_tags:
                 return max(-1.0, min(1.0, val))
@@ -258,7 +259,8 @@ class ConsequenceAgent(AgentBase):
         we pre-clamp to be defensive and avoid raising on a borderline
         write.
         """
-        for tag in ev.tags:
+        from aetherweave.simulation.personal_contracts import milestone_tags
+        for tag in milestone_tags(ev):
             axis_entry = _TAG_REPUTATION.get(tag)
             if axis_entry is None:
                 continue

@@ -119,7 +119,8 @@ def _rank(world, target_id, scope):
     scores={"culture":0.7*o+0.3*c,"nature":0.45*o+0.55*(1-e),
             "relax":0.5*n+0.5*person.health.stress_load,"social":0.65*e+0.35*a}
     ranked=[]
-    home_text=" ".join((world.location,person.location_id,
+    # A specific recorded location supersedes the legacy world default.
+    home_text=" ".join((world.location if person.location_id=="hometown" else "",person.location_id,
         world.locations[person.location_id].name if person.location_id in world.locations else "")).lower()
     for destination,spec in DESTINATIONS.items():
         if spec[0]!=scope: continue
@@ -181,7 +182,8 @@ def _proposal_tags(phase,digest,response,reason,jid):
 
 
 def _historic_consent(world,p,n,index,year):
-    j=world.relationship_journey
+    from .relationship_journey import at_event
+    j=at_event(world,p,n,index)
     return (j is not None and (j.protagonist_id,j.participant_id)==(p,n) and
             any(s.action=="invite_date" and s.response=="accept" and s.event_index<index and s.year<=year for s in j.steps)
             and not any(s.action in ("withdraw","npc_end","close_impossible") and s.event_index<index for s in j.steps))
@@ -232,7 +234,8 @@ def validate_committed_world(world: WorldState):
         if request.category!=("family" if kind=="proposal" else "social") or request.title!=("Marriage proposal: request" if kind=="proposal" else "Shared journey: request"):
             raise ValueError("Journey request title or category mismatch.")
         if kind=="proposal":
-            j=world.relationship_journey
+            from .relationship_journey import at_event
+            j=at_event(world,p,n,index)
             if (mode!="date" or scope!="none" or day_text!="0" or j is None or dest!=j.journey_id or
                 response not in ("accept","decline") or reason not in PROPOSAL_REASONS or
                 (response=="accept")!=(reason in PROPOSAL_ACCEPT) or request.impacts or
@@ -303,12 +306,14 @@ def status(world: WorldState):
              "response":e.tags[7],"reason":e.tags[8],"description":e.description,"impacts":e.impacts}
             for i,e in _rows(world) if p in e.involved and e.tags[2] in ("response","completed")]
     j=world.relationship_journey
-    engagement=next((x for x in reversed(recent) if x["kind"]=="proposal" and x["response"]=="accept"),None)
-    if j is None or j.status not in ("dating","committed"):engagement=None
-    return {"year":world.current_year,"protagonist_id":p,"days_used":days,"days_remaining":MAX_DAYS-days,
+    engagement=next((x for x in reversed(recent) if j and world.event_log[x["event_index"]].tags[4]==j.journey_id and x["kind"]=="proposal" and x["response"]=="accept"),None)
+    from .personal_contracts import married
+    if j is None or j.status not in ("dating","committed") or married(world,j):engagement=None
+    return {**({"spouse_id":j.participant_id} if married(world,j) else {}),
+            "year":world.current_year,"protagonist_id":p,"days_used":days,"days_remaining":MAX_DAYS-days,
             "workdays_used":leave,"leave":_leave(world,world.protagonist(),1),
             "remaining_travel_proposals":max(0,MAX_PROPOSALS-_request_counts(world,p,"travel")),
-            "remaining_marriage_proposals":0 if engagement else max(0,1-_request_counts(world,p,"proposal")),
+            "remaining_marriage_proposals":0 if engagement or married(world,j) else max(0,1-_request_counts(world,p,"proposal")),
             "engagement":engagement,"recent":recent[-12:],
             "catalog":[{"id":k,"scope":s[0],"name":s[1],"experiences":list(s[6])} for k,s in DESTINATIONS.items()],
             "note":"Travel occupies bounded fictional days and leave, not annual clock progression. Engagement is not marriage."}
@@ -330,10 +335,12 @@ def preview(world: WorldState,target_id: str,days: int,scope: Scope,mode: Mode,b
     cash=person.finances.cents("liquid_savings")
     pl=_leave(world,person,days); nl=None if mode=="solo" else _leave(world,npc,days)
     rel=None if mode=="solo" else world.graph.get(target_id,p)
+    from .personal_contracts import calendar
+    elapsed=max(calendar(world,pid) for pid in participants)
     def response_for(duration):
         if sum(_quote(destination,duration,len(participants)).values())>min(cash,budget_cents):
             return "decline","budget_exceeded"
-        if any(_used(world,pid)[0]+duration>MAX_DAYS for pid in participants):
+        if elapsed+duration>365 or any(_used(world,pid)[0]+duration>MAX_DAYS for pid in participants):
             return "alternative","annual_duration_exhausted"
         if not _leave(world,person,duration)["approved"]:
             return "alternative","player_leave_denied"

@@ -350,6 +350,11 @@ def commit_staged_world(world: WorldState, staged: WorldState, *, action: str, h
     verify_goal_transition(world, staged, action)
     from aetherweave.simulation.relationship_journey import verify_journey_transition
     verify_journey_transition(world, staged, action)
+    # The local Director and succession sink must uphold the same contract
+    # prefix and household checks as the conversational and hosted sinks.
+    from aetherweave.simulation.life_actions import verify_transition as verify_actions
+    if any(e.origin in {"rule:everyday_agency","rule:shared_journeys"} for e in staged.event_log):
+        verify_actions(world,staged,action,{})
     from aetherweave.simulation.lifecycle_contract import verify_lifecycle_transition
     verify_lifecycle_transition(world, staged, action)
     from aetherweave.simulation.npc_agency import verify_agency_transition

@@ -214,9 +214,12 @@ def scene(world: WorldState, target: str, topic: str = "") -> dict[str, Any]:
                 options.append({"id": "make_promise", "label": LABELS["make_promise"], "evidence": None})
     from aetherweave.simulation import relationship_journey as journey
     from aetherweave.simulation import shared_ambitions as ambition
+    from .personal_contracts import union_record
+    union=union_record(world,world.relationship_journey)
     invitation_blocker = journey.invitation_blocker(world, target)
     goal_blocker = ambition.participant_blocker(world, target)
     return {
+        **({"union":union} if union and union["actor_id"]==world.protagonist_id and union["partner_id"]==target else {}),
         "contact_id": target, "name": npc.name, "year": world.current_year, "alive": active,
         "age": (npc.death_year if npc.death_year is not None else world.current_year) - npc.birth_year,
         "invitation_blocker": invitation_blocker,
@@ -332,7 +335,11 @@ def family_snapshot(world: WorldState) -> dict[str, Any]:
     """Bounded, read-only family graph around the current life."""
     actor = world.protagonist_id
     tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
+    from .personal_contracts import household, spouse_id
+    spouse=spouse_id(world,actor)
     known = {actor}
+    if spouse:
+        known.add(spouse)
     frontier = [actor]
     for _ in range(3):
         found: set[str] = set()
@@ -351,13 +358,18 @@ def family_snapshot(world: WorldState) -> dict[str, Any]:
              for i in sorted(known)]
     edges = [{"parent": p, "child": c} for c in sorted(known)
              for p in sorted(tree.parents.get(c, set()) & known)]
-    return {"protagonist_id": actor, "year": world.current_year, "nodes": nodes,
+    return {**({"household":household(world,actor)} if spouse else {}),
+            "protagonist_id": actor, "year": world.current_year, "nodes": nodes,
             "edges": edges[:128], "bounded": len(known) >= 48 or len(edges) > 128,
             "note": "Recorded kinship only. No invented relatives."}
 
 
 def _recap_kind(event: Event) -> str | None:
     """Classify recorded milestones, not unverified prose or mere author intentions."""
+    from .personal_contracts import accepted_contract
+    milestone=accepted_contract(event)
+    if milestone:
+        return "marriage" if milestone=="wedding" else "shared_home"
     direct = _kind(event)
     if direct is not None:
         return direct
@@ -467,6 +479,12 @@ def world_updates(world: WorldState, after: int = -1) -> dict[str, Any]:
     for i in range(after+1, len(events)):
         e = events[i]
         kind = _recap_kind(e)
+        if e.origin=="rule:relationship_journey" and e.tags[2:3] in (["withdraw"],["npc_end"],["close_impossible"]):
+            from .personal_contracts import union_record
+            prior=next((j for j in [*world.closed_journeys,world.relationship_journey] if j and j.journey_id==e.tags[1]),None)
+            record=union_record(world,prior)
+            if record and record["closure_event"]==i:
+                kind="divorce" if record["status"]=="divorced" else "marriage_ended"
         if kind is None or e.year > world.current_year:
             continue
         participants, actor = _recap_identity(world, e, kind)

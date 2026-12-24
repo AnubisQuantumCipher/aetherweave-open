@@ -34,9 +34,8 @@ def active_journey(world: WorldState) -> bool:
 def journey_pair(world: WorldState, person_a: str, person_b: str) -> bool:
     """A previously negotiated pair must never use the legacy dating path."""
     journey = _current_journey(world)
-    return journey is not None and {person_a, person_b} == {
-        journey.protagonist_id, journey.participant_id,
-    }
+    return any(j is not None and {person_a,person_b}=={j.protagonist_id,j.participant_id}
+               for j in [*world.closed_journeys,journey])
 
 
 def protected_participant(world: WorldState, person_id: str) -> bool:

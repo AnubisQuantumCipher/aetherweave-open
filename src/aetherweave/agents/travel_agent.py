@@ -139,7 +139,10 @@ class TravelAgent(AgentBase):
         prob = _BASE_RELOCATION_PROB
         prob += _OPENNESS_COEF * max(0.0, prot.traits.openness)
         prob += _RISK_TOLERANCE_COEF * max(0.0, prot.traits.risk_tolerance)
-        if _is_married(prot):
+        from aetherweave.simulation.personal_contracts import Ledger
+        if world.relationship_journey and Ledger(world,prot.id).housemate:
+            return []  # Do not silently separate a confirmed household.
+        if _is_married(prot,world):
             prob *= _MARRIAGE_MULTIPLIER
         prob = max(0.0, min(1.0, prob))
 
@@ -225,12 +228,9 @@ class TravelAgent(AgentBase):
         prot.career.current_occupation = occ
 
 
-def _is_married(character) -> bool:
-    """Mirror of FamilyAgent's marriage truth-source: the protagonist is
-    married iff ``values_alignment['marriage_year']`` is set. We don't
-    import FamilyAgent here because agents must not depend on each other.
-    """
-    return "marriage_year" in character.values_alignment
+def _is_married(character, world=None) -> bool:
+    from aetherweave.simulation.personal_contracts import is_married
+    return is_married(character,world)
 
 
 __all__ = ["TravelAgent", "load_locations_catalog"]

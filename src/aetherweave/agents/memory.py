@@ -446,13 +446,14 @@ def _build_memory(ev: Event, year: int) -> Memory:
     """Deterministic rules-only Memory builder. The LLM importance
     overlay calls this first then patches salience in place.
     """
+    from aetherweave.simulation.personal_contracts import milestone_tags
     valence = _infer_valence(ev)
     salience = min(_SALIENCE_CAP, _BASE_SALIENCE + abs(valence))
     return Memory(
         year=year,
         text=f"{_memory_text_prefix(ev)} {ev.description}".strip(),
         valence=valence,
-        tags=list(ev.tags),
+        tags=list(milestone_tags(ev)),
         salience=salience,
         involved=list(ev.involved),
     )
@@ -550,7 +551,8 @@ def _infer_valence(ev: Event) -> float:
     two agents independent so either can move/rewrite without breaking
     the other.
     """
-    ev_tags = set(ev.tags)
+    from aetherweave.simulation.personal_contracts import milestone_tags
+    ev_tags = set(milestone_tags(ev))
     for tag, val in _TAG_VALENCE:
         if tag in ev_tags:
             return max(-1.0, min(1.0, val))

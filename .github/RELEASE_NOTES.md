@@ -1,28 +1,21 @@
-# AetherWeave v0.24.0 — Living Intentions
+# AetherWeave v0.25.0 — Word Is Bond
 
-- Discover actual game capabilities with `life_action_catalog`, preview an exact
-  structured plan with `preview_life_action`, and confirm it with
-  `life_action_decide`. Combine one to four everyday actions: exercise, rest,
-  practice skills, hobbies, study, work, budget, apply for catalog jobs, repay
-  fictional debt, give an exact player-specified amount to a known eligible contact, buy modeled aggregate assets, or choose a named generic recreational activity (bounded stress effect, not invented specialist achievement).
-- Ask a known adult contact for travel preferences, derived from their current
-  personality and stress, rather than an invented lifelong dream. Plan a
-  1–30-day shared or solo fictional journey with measured duration, leave,
-  synthetic destination and expense quote; the partner makes an independent
-  response and may offer a shorter eligible trip. No real bookings.
-- Separately preview a marriage proposal. An independent acceptance after
-  recorded serious commitment and positive shared journey evidence is
-  engagement, not marriage. Decline is a valid modeled outcome.
-- Confirmed same-year plans record causal evidence and measured effects without
-  advancing the annual clock. Unknown transport arguments are rejected rather
-  than silently ignored. Existing annual plans and local outings remain.
-- Corrected newly generated family-loss narration and funeral attribution;
-  organically recorded actual adult/non-kin romances can be acknowledged
-  through a fresh independently decided invitation rather than being stranded.
-- Not unrestricted roleplay: choices require implemented mechanics. The
-  catalog distinguishes available routes and contextual refusals and describes
-  genuine alternatives without pretending unsupported outcomes occurred.
-  Existing finite revision and activity limits still apply.
+- Dot-first: spoken or written intent is reviewed before commitment. Confirmed
+  choices enter the persistent world; other characters can independently refuse.
+- Ten additional composable fictional actions: title purchase, relocation,
+  vocational education, workplace projects, wellness appointments, practical
+  caregiving, weddings, shared homes, annual personal spending limits and
+  partial service invoice payment.
+- Actual wedding evidence governs the marriage view, family, household, legacy,
+  narration, and relationship transitions. Engagement is not marriage, and
+  death or divorce ends a union without erasing its history.
+- An explicit same-year activity day and time budget support plans without
+  silent aging, auto-purchases, fictional consent, or arbitrary outcomes.
+- Existing financial and transition authority is preserved; application logic
+  remains independently tested rather than claimed fully formally verified.
+- Family planning in negotiated partnerships, joint titles and divorce
+  settlements remain unsupported. No human-retention claim is made.
 
-See [player quickstart](docs/player-quickstart.md) and [qualification scope](reports/living_intentions_v0.24.0.md).
-
+See [player examples](docs/word-is-bond.md),
+[earned-return criteria](docs/earned-return-criteria.md), and
+[development evidence](reports/word_is_bond_correction.md).

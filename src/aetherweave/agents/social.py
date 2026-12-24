@@ -383,8 +383,8 @@ class SocialAgent(AgentBase):
         """
         pid = world.protagonist_id
         if world.schema_version >= 2:
-            from aetherweave.agents.family import known_union_partners
-            if ("marriage_year" in world.protagonist().values_alignment
+            from aetherweave.agents.family import known_union_partners, _is_married
+            if (_is_married(world.protagonist(),world)
                     or known_union_partners(world, pid)):
                 return True
         tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)

@@ -568,3 +568,20 @@ def test_checkpoint_page_identity(seed):
         world = create_initial_world(seed=seed)
         data = json.dumps({"active":json.dumps({"world":world.model_dump(mode="json")}),"paused":None})
         assert unpack(pack(data)) == data
+
+
+@pytest.mark.parametrize("seed", _SEEDS)
+def test_word_is_bond_calendar_and_atomicity(seed):
+    from aetherweave.simulation import everyday_agency as agency
+    world = create_initial_world(seed=seed, canonical_money=True)
+    actions = [dict(kind="rest", subject="", minutes=30, amount_cents=0, day=365)]
+    old = world.model_dump_json()
+    assert "closed_journeys" not in world.model_dump()
+    offer = agency.preview(world, actions, 0)
+    assert world.model_dump_json() == old
+    agency.decide(world, actions, 0, offer["offer_digest"])
+    saved = world.model_dump_json()
+    with pytest.raises(ValueError):
+        agency.decide(world, actions, 0, offer["offer_digest"])
+    assert world.model_dump_json() == saved
+    assert agency.status(WorldState.model_validate_json(saved))["contracts"]["day_used_through"] == 365

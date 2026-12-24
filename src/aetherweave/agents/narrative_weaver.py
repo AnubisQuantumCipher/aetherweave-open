@@ -391,6 +391,16 @@ class NarrativeWeaver:
             elif journey.status == "committed":
                 partner_clause = f"mutually committed to {partner_name} (not marriage)"
 
+        from aetherweave.simulation.personal_contracts import union_record, household
+        union=union_record(world,journey) if journey and journey.protagonist_id==prot.id else None
+        if union and union["status"]=="married":
+            partner_clause=f"married to {partner_name}"
+            if household(world,prot.id)["housemate_id"]:
+                partner_clause+=" and sharing a home"
+        elif union and not partner_name and union["status"] in {"divorced","widowed"}:
+            partner_clause=union["status"]+" with no partner"
+        partner_text=partner_clause[:1].upper()+partner_clause[1:] if union else partner_clause.capitalize()
+
         # Children — count graph-confirmed living direct children.
         child_count = _canonical_child_count(world)
         child_clause = (
@@ -551,7 +561,7 @@ class NarrativeWeaver:
 
         prose = (
             f"At age {age}, {status_clause} {location_clause}; {occupation_clause}. "
-            f"{partner_clause.capitalize()}, {child_clause}. "
+            f"{partner_text}, {child_clause}. "
             f"Fame: {fame_band}; notoriety: {noto_band}; karma: {karma_band}. "
             f"Record: {crime_clause}. "
             f"Liquid wealth: {wealth_band}. "
@@ -1041,7 +1051,7 @@ def _canonical_partner_name(world: WorldState) -> str | None:
     """Return the protagonist's current partner display name from graph
     state, or None when no unended romantic_start edge exists.
 
-    Pure on world.graph — never reads memories or event_log. Mirrors
+    Current journeys take precedence over legacy graph markers. Mirrors
     the family agent's _current_partner_id rule so the canonical prose
     agrees with the structural truth used by every other agent.
     """
@@ -1050,9 +1060,9 @@ def _canonical_partner_name(world: WorldState) -> str | None:
     pid = world.protagonist_id
     j = world.relationship_journey
     if j is not None and j.protagonist_id == pid and j.status in {"dating", "committed"}:
-        partner = world.characters.get(j.participant_id)
-        if partner is not None and partner.death_year is None:
-            return partner.name
+        from aetherweave.simulation.personal_contracts import partner_id
+        current=partner_id(world,pid)
+        return world.characters[current].name if current else None
     tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
     for (a, b), rel in world.graph.edges.items():
         if a != pid or excludes_romance(world.graph, tree, a, b):

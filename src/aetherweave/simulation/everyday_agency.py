@@ -6,6 +6,7 @@ public typed catalog by the client; narration cannot create facts.
 """
 from __future__ import annotations
 
+from . import personal_contracts as contracts
 import hashlib
 import json
 import math
@@ -117,6 +118,13 @@ BOUNDS = {
 }
 
 
+KINDS |= contracts.RULES.keys()
+MONEY_KINDS |= contracts.RULES.keys()
+CATEGORY.update({k:v[1] for k,v in contracts.RULES.items()})
+METRICS.update({k:v[4] for k,v in contracts.RULES.items()})
+BOUNDS.update(contracts.BOUNDS)
+
+
 def _json(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"),
                       ensure_ascii=True, allow_nan=False)
@@ -154,9 +162,11 @@ def _steps(actions: list[dict]) -> list[dict]:
         raise ValueError("Compose one to four ordered activity steps.")
     result = []
     for row in actions:
-        if type(row) is not dict or set(row) != {"kind", "subject", "minutes", "amount_cents"}:
+        if type(row) is not dict or set(row) - ({"day"} if not result else set()) != {"kind", "subject", "minutes", "amount_cents"}:
             raise ValueError("Each step requires kind, subject, minutes and amount_cents.")
         kind, subject, minutes, amount = (row[k] for k in ("kind", "subject", "minutes", "amount_cents"))
+        if type(kind) is str and kind not in KINDS:
+            raise ValueError("Unsupported activity mechanic. No participant was asked and nothing changed.")
         if (type(kind) is not str or kind not in KINDS or
                 type(subject) is not str or len(subject) > 80 or
                 type(minutes) is not int or not 15 <= minutes <= 480 or
@@ -171,7 +181,11 @@ def _steps(actions: list[dict]) -> list[dict]:
                 (kind == "apply_job" and subject not in _jobs()) or
                 (kind == "buy_asset" and subject not in ASSETS)):
             raise ValueError("Choose a subject from the relevant activity catalog.")
-        if kind == "repay_debt":
+        if "day" in row and (type(row["day"]) is not int or not 1<=row["day"]<=365):
+            raise ValueError("Select a day from 1 through 365.")
+        if kind in contracts.RULES:
+            contracts.check(row)
+        elif kind == "repay_debt":
             if amount <= 0:
                 raise ValueError("Debt repayment must specify positive exact cents.")
         elif kind == "gift_support":
@@ -192,6 +206,8 @@ def _steps(actions: list[dict]) -> list[dict]:
 
 
 def _step_cost(s: dict) -> int:
+    if s["kind"] in contracts.RULES:
+        return s["amount_cents"] if s["kind"]=="pay_bill" else contracts.RULES[s["kind"]][2]
     if s["kind"] == "buy_asset":
         return ASSETS[s["subject"]][1]
     if s["kind"] in {"repay_debt", "gift_support"}:
@@ -201,6 +217,8 @@ def _step_cost(s: dict) -> int:
 
 def _label(s: dict) -> str:
     name = s["kind"]
+    if name in contracts.RULES:
+        return contracts.RULES[name][0] + (" · "+s["subject"] if s["subject"] else "")
     if name == "practice":
         return "Practice " + _skills()[s["subject"]].name
     if name == "hobby":
@@ -220,6 +238,14 @@ def _label(s: dict) -> str:
 def _step_description(step, impacts):
     kind=step["kind"]
     note=_label(step)
+    if kind in contracts.PEOPLE:
+        note += ". Accepted." if impacts["accepted"] else ". Declined. No change to the other person."
+    if kind=="set_limit":
+        note+=f" at {int(impacts['limit_cents'])} fictional cents."
+    if kind=="pay_bill":
+        note+=f". Paid {int(impacts['paid_cents'])} fictional cents."
+    if kind=="course" and impacts["certified"]:
+        note += ". Fictional vocational certificate earned."
     if kind=="study":
         note+=". No degree or attendance year was awarded."
     elif kind=="buy_asset":
@@ -317,8 +343,8 @@ def validate_committed_world(world: WorldState):
             j = i + n
             step = by_index.get(j)
             kind = s["kind"]
-            participants=[pid,s["subject"]] if kind=="gift_support" else [pid]
-            if kind=="gift_support":
+            participants=[pid,s["subject"]] if kind=="gift_support" or kind in contracts.PEOPLE else [pid]
+            if kind=="gift_support" or kind in contracts.PEOPLE:
                 recipient=world.characters.get(s["subject"])
                 if (recipient is None or s["subject"]==pid or recipient.id!=s["subject"]
                         or e.year-recipient.birth_year<18
@@ -372,6 +398,7 @@ def validate_committed_world(world: WorldState):
         seen.add(k)
     if seen != set(by_index):
         raise ValueError("Orphan activity plan evidence")
+    contracts.validate(world)
 
 
 def _prior_jobs(world, year, pid):
@@ -425,6 +452,7 @@ def _gift_blocker(world, target):
 def status(world: WorldState):
     validate_committed_world(world)
     p = world.protagonist()
+    ledger = contracts.Ledger(world,p.id)
     used, minutes = _totals(world,p.id,world.current_year)
     applied = _prior_jobs(world,world.current_year,p.id)
     blocked = {kind:_activity_blocker(world,kind) for kind in sorted(KINDS)}
@@ -446,6 +474,7 @@ def status(world: WorldState):
             person=world.characters[pid]
             gift_contacts.append({"target_id":pid,"name":person.name[:160],"blocker":blocked["gift_support"] or _gift_blocker(world,pid)})
     return {"year": world.current_year, "actor_id": p.id,
+            "contracts":ledger.catalog(world,gift_contacts),
             "remaining_plans": max(0,MAX_PLANS-used),
             "remaining_activity_minutes": max(0,MAX_YEAR_MINUTES-minutes),
             "maximum_plan_minutes": MAX_PLAN_MINUTES, "maximum_budget_cents": MAX_BUDGET,
@@ -459,7 +488,7 @@ def status(world: WorldState):
                 "effect":"Recorded generic recreation with bounded stress relief only; no skills, equipment, achievement or relationship outcomes."},
             "recent": [{"event_index":i,"year":e.year,"description":e.description,"impacts":e.impacts}
                        for i,e in _rows(world) if e.actor_id==p.id and e.tags[:2]==["everyday_agency","completed"]][-8:],
-            "note":"Read-only. Compose 1–4 steps, use exact catalog subjects, or a known adult contact ID for gift support, or a plain label for generic recreation, plus integer minutes/amount_cents. An activity session neither advances the annual clock nor creates a separate calendar. Job applications include acceptance of the offered fictional job if selected; degrees and years are not invented."}
+            "note":"Read-only. Compose 1–4 steps, use exact catalog subjects, or a known adult contact ID for gift support, or a plain label for generic recreation, plus integer minutes/amount_cents. One plan occupies one activity day, optionally set day on the first step. Completed trips reserve consecutive days. No annual advance. Job applications include acceptance of the offered fictional job if selected; degrees and years are not invented."}
 
 
 def _add_delta(model, field, delta, low, high):
@@ -485,14 +514,14 @@ def _activity_blocker(world, kind):
         return "Vitality too low for optional exercise or generic recreation; rest first."
     if kind in MONEY_KINDS and p.finances.money_cents is None:
         return "Canonical money balances are required."
-    if kind=="work" and (p.career.current_occupation is None or age>=73 or ctx=="retired"):
+    if kind in {"work","project"} and (p.career.current_occupation is None or age>=73 or ctx=="retired"):
         return "No current working occupation."
     if kind=="apply_job" and (age>=73 or ctx=="retired"):
         return "The current career system does not employ retirees at this stage."
     return None
 
 
-def _apply(world, step, seen_jobs):
+def _apply(world, step, seen_jobs, ledger):
     p = world.protagonist()
     k, subject, minutes = (step[f] for f in ("kind","subject","minutes"))
     blocker=_activity_blocker(world,k)
@@ -504,7 +533,9 @@ def _apply(world, step, seen_jobs):
     if cost and (p.finances.money_cents is None or cost > p.finances.cents("liquid_savings")):
         raise ValueError("This purchase, gift or repayment exceeds liquid savings or canonical money availability.")
     impacts = {"spent_cents":float(cost), "minutes":float(minutes)}
-    if k == "exercise":
+    if k in contracts.RULES:
+        contracts.apply(world,ledger,step,impacts,_add_delta)
+    elif k == "exercise":
         impacts["vitality_delta"] = _add_delta(health,"vitality",.2*hours,0.,100.)
         impacts["stress_delta"] = _add_delta(health,"stress_load",-.006*hours,0.,1.)
     elif k=="recreation":
@@ -593,6 +624,8 @@ def _apply(world, step, seen_jobs):
             raise ValueError("This is already the current occupation.")
         score=min(.98,max(.05,.45 + career.human_capital/240 + career.reputation_professional*.10
                           + world.world_econ_mood*.10))
+        if any(role_id==subject and ledger.training[course]==480 for course,role_id in contracts.COURSES.items()):
+            score=min(.98,score+.12)
         employer_draw=int(_digest([world.seed,world.current_year,p.id,subject,"employer-v1"])[:13],16)/(16**13)
         accepted=employer_draw < score
         salary=70*role.income if accepted else 0
@@ -611,7 +644,19 @@ def _apply(world, step, seen_jobs):
         raise ValueError("Unsupported activity")
     result={"kind":k,"subject":subject,"label":_label(step),"description":_step_description(step,impacts),
             "impacts":impacts}
-    if k=="gift_support":
+    if k in contracts.RULES:
+        result["minutes"]=minutes
+        result["cost_cents"]=cost
+    if k=="project":
+        result["occupation"]=career.current_occupation.title
+    if k in {"buy_title","move_home"}:
+        result["location_name"]=world.locations[subject].name
+    if k=="share_home":
+        result["location_id"]=ledger.home
+    if k=="care_visit" or k in {"wedding","share_home"}:
+        result["response"]="accept" if impacts["accepted"] else "decline"
+        result["reason"]="recorded_readiness" if impacts["accepted"] else "not_ready"
+    if k=="gift_support" or k in contracts.PEOPLE:
         result["recipient_name"]=world.characters[subject].name[:160]
     return result
 
@@ -635,7 +680,16 @@ def _simulate(world: WorldState, actions: list[dict], budget_cents: int):
         raise ValueError("Insufficient activity evidence capacity.")
     staged=world.model_copy(deep=True)
     seen=_prior_jobs(world,world.current_year,p.id)
-    outcomes=[_apply(staged,s,seen) for s in actions]
+    ledger=contracts.Ledger(world,p.id)
+    elapsed=contracts.calendar(world,p.id)
+    day=actions[0].get("day",elapsed+1)
+    if not elapsed < day <= 365:
+        raise ValueError("Choose a remaining activity day after all previous plans and travel.")
+    outcomes=[]
+    for i,s in enumerate(actions,len(world.event_log)+1):
+        outcome=_apply(staged,s,seen,ledger)
+        ledger.record(i,world.current_year,s,outcome["impacts"])
+        outcomes.append(outcome)
     offer={"actor_id":p.id,"year":world.current_year,"actions":actions,"budget_cents":budget_cents,
            "quoted_cents":total,"minutes":minutes,"outcomes":outcomes,
            "remaining_plans_after_commit":MAX_PLANS-count-1,
@@ -643,7 +697,10 @@ def _simulate(world: WorldState, actions: list[dict], budget_cents: int):
            "note":"Preview only. No year advance; all steps commit together only with the exact digest after explicit confirmation."}
     # Bind proposal to exact canonical state, not a small set of editable
     # chapter flags. Model JSON is the persistence serialization boundary.
+    # Implicit day is derived entirely from the bound world. Preserve old
+    # action digests for replay when no new term was requested.
     offer["offer_digest"]=_digest([offer,json.loads(world.model_dump_json())])
+    offer["activity_day"]=day
     verify_money(world,staged)
     return offer,staged
 
@@ -666,7 +723,7 @@ def decide(world: WorldState, actions:list[dict], budget_cents:int, offer_digest
         tags=_header_tags("plan",payload,offer_digest),origin=ORIGIN,ripple_horizon=0,
         impacts={"quoted_cents":float(offer["quoted_cents"]),"minutes":float(offer["minutes"])}))
     for j,(s,o) in enumerate(zip(offer["actions"],offer["outcomes"]),start=1):
-        participants=[p.id,s["subject"]] if s["kind"]=="gift_support" else [p.id]
+        participants=[p.id,s["subject"]] if s["kind"]=="gift_support" or s["kind"] in contracts.PEOPLE else [p.id]
         staged.event_log.append(Event(year=staged.current_year,category=CATEGORY[s["kind"]],title=o["label"],
             description=o["description"],actor_id=p.id,involved=participants,cause_id=idx+j-1,
             tags=_header_tags("step",s,offer_digest),origin=ORIGIN,ripple_horizon=0,impacts=o["impacts"]))

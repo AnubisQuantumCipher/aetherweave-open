@@ -78,11 +78,16 @@ def _card(state: Session) -> dict[str, Any]:
             "latest_measurement_year":None if latest is None else latest.year,
             "latest_measurement_event_index":None if latest is None else latest.event_index,
             "note":"Read shared_ambition_status for actual current balances, exact terms and evidence; past measurement is not current compliance."}
-    if world.relationship_journey is not None:
-        j = world.relationship_journey
-        result["relationship_journey"] = {"stage":j.status,"participant_id":j.participant_id,
+    from aetherweave.simulation.personal_contracts import stage as union_stage,union_record,household
+    j=world.relationship_journey
+    record=union_record(world,j)
+    if j is not None and (not record or j.protagonist_id==person.id):
+        result["relationship_journey"] = {"stage":union_stage(world,j),"participant_id":j.participant_id,
             "participant_name":world.characters[j.participant_id].name,
-            "note":"Read relationship_journey_status for recorded choices and evidence; not marriage or jointly owned finances."}
+            "note":"Read relationship_journey_status for recorded choices and evidence; individual finances stay separate."}
+    if record and j.protagonist_id==person.id:
+        result["relationship_journey"]["union"]=record
+        result["household"]=household(world,person.id)
     if world.npc_agency is not None:
         result["npc_agency"] = {"enabled": True, "note": "Read npc_agency_status for recorded independent goals and initiatives."}
     return result

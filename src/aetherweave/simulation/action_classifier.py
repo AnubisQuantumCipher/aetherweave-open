@@ -216,6 +216,10 @@ _RE_FOUND_BUSINESS = _word_re("start a business", "found a company", "launch a s
 def _set_location(loc_id: str) -> Mutation:
     def _fn(world: WorldState) -> None:
         prot = world.protagonist()
+        from .personal_contracts import household
+        if (world.relationship_journey and loc_id!=prot.location_id
+                and household(world,prot.id)["housemate_id"]):
+            raise ValueError("A shared household cannot be relocated by an authored move.")
         prot.location_id = loc_id
         # Mirror TravelAgent's append-only contract so authored "move to X"
         # actions also feed the_globetrotter / world_traveler ribbon gates.

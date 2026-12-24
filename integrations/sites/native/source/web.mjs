@@ -1,5 +1,5 @@
 export const page = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AetherWeave · A life that remembers</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AetherWeave — Word Is Bond</title>
 <style>
 :root{color-scheme:dark;--bg:#101820;--panel:#182631;--fg:#edf3f7;--muted:#b7c8d7;--accent:#f3d68c;--line:#465866}
 *{box-sizing:border-box}[hidden]{display:none!important}body{background:var(--bg);color:var(--fg);font:17px/1.55 system-ui;margin:0}
@@ -8,7 +8,7 @@ main{max-width:800px;margin:auto;padding:clamp(18px,5vw,36px)}h1{font-size:clamp
 a{color:#9bdcf3}button,input,.button{font:inherit;border-radius:10px;padding:10px 14px;border:1px solid #718596;min-height:46px}button,.button{color:#101820;background:var(--accent);font-weight:650;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}button.secondary{background:#263a49;color:var(--fg)}button:disabled,input:disabled{opacity:.55;cursor:wait}input{width:100%;background:#111923;color:var(--fg)}button,a,input,summary{touch-action:manipulation}a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #9bdcf3;outline-offset:3px}
 #choices,#navigation,#start-options{display:flex;flex-wrap:wrap;gap:10px}#choices>button{flex:1 1 210px}.plan-choice{flex:1 1 100%;padding:12px 0;border-bottom:1px solid var(--line)}.plan-choice p{margin:0 0 8px}#navigation>button{flex:1 1 140px}#status{min-height:1.6em;color:var(--accent);overflow-wrap:anywhere}small,.muted{color:var(--muted)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}details{padding:4px 0}footer{border-top:1px solid var(--line);padding-top:16px}#quick-guide{border-left:4px solid var(--accent);padding:14px 16px;background:#203542;border-radius:10px;margin:14px 0}#quick-guide h3{margin:0 0 8px;font-size:1.25rem}#quick-guide p{margin:0 0 10px}#guided-open,#start{width:100%}.plan-choice button{width:100%;text-align:left}.plan-choice h3{margin:0 0 5px;font-size:1rem}#choices>label{flex:1 1 100%}#guide-note{white-space:pre-wrap}.guide-toggle{width:100%}
 </style></head>
-<body><main><header><small>A CONVERSATIONAL LIFE SIMULATION · PLAYTEST</small><h1>AetherWeave</h1><p>One life. Your decisions. A world that remembers.</p></header>
+<body><main><header><small>A CONVERSATIONAL LIFE SIMULATION · PLAYTEST</small><h1>AetherWeave</h1><p><strong>Word Is Bond.</strong> Speak to Dot. Review the proposed action. Confirm your choice. The world remembers.</p></header>
 <noscript>This browser game needs JavaScript to load and save your fictional world.</noscript>
 <section class="section" id="auth" hidden><h2>Begin, then come back anytime</h2><p>Sign in with ChatGPT. Your fictional game lives in this Site, and you can return to the same world on another device using the same account.</p><p><a class="button" href="/signin-with-chatgpt?return_to=/" target="_top">Sign in with ChatGPT</a></p><p class="muted">Voluntary playtest for adults 18+. No installation or payment is requested by this browser game.</p></section>
 <section class="section" id="game" hidden><h2 id="name"></h2><section id="quick-guide" hidden aria-label="Guided next step"><h3 id="guide-title">Your next chapter</h3><p id="guide-note"></p><button id="guided-open">Guide my next year</button></section><p id="story"></p><section id="welcome" hidden><p>Create your own fictional life. Read and talk without advancing; choose when a year passes.</p>
@@ -133,22 +133,26 @@ function renderLifeActionCatalog(x){
 function renderEverydayPlan(x){
  goalFresh(x);let available=x.kinds?.find(k=>k.kind==='everyday')?.availability??{};
  resetSection('Compose everyday actions','Choose 1–4 activities from the simulation catalog. Subjects come from the game catalog. Costs and effects are previewed before confirmation.'+goalNL+'Remaining activity minutes: '+(available.remaining_activity_minutes??'unknown'));
- const kinds=['exercise','rest','practice','hobby','study','buy_asset','repay_debt','apply_job','work','budget','gift_support','recreation'];
+ const ledger=available.contracts;
+ if(ledger){const details=document.createElement('p');details.textContent=['Personal plan spending '+goalMoney(ledger.plan_spending_cents)+(ledger.plan_limit_cents===null?'':' of '+goalMoney(ledger.plan_limit_cents)),...Object.entries(ledger.invoice_remaining_cents).map(([n,v])=>n+' due '+goalMoney(v)),...Object.entries(ledger.course_minutes).map(([n,v])=>n+' '+v+'/480 min'),...Object.keys(ledger.titles_by_location_event).map(n=>'Studio title · '+n),ledger.spouse_id?'Spouse · '+ledger.spouse_id:'',ledger.housemate_id?'Shared home · '+ledger.housemate_id:''].filter(Boolean).join(' · ');$('choices').append(details);}
+ const day=lifeInput('Activity day (after all prior plans and trips)','number',String((available.contracts?.day_used_through??0)+1),{min:1,max:365,step:1});
+ const kinds=available.kinds??['exercise','rest','practice','hobby','study','buy_asset','repay_debt','apply_job','work','budget','gift_support','recreation'];
  const rows=[];for(let i=0;i<4;i++){
   const row={kind:lifeInput('Activity '+(i+1),'select',i===0?'rest':'none',{values:['none',...kinds]}),
    subject:lifeInput('Catalog subject '+(i+1),'select','',{values:['']}),
    label:lifeInput('Generic recreational activity label '+(i+1),'text','',{maxLength:60}),
    minutes:lifeInput('Minutes '+(i+1),'number','60',{min:15,max:480,step:15}),
-   amount:lifeInput('Debt repayment / gift dollars '+(i+1),'number','0',{min:0,step:0.01})};
-  const options=()=>{const catalog=({practice:available.skills,hobby:available.hobbies,buy_asset:available.assets,apply_job:available.jobs,gift_support:available.gift_recipients})[row.kind.value]??[];
+   amount:lifeInput('Debt, gift, invoice or limit dollars '+(i+1),'number','0',{min:0,step:0.01})};
+  const hint=document.createElement('p');row.amount.parentElement.append(hint);
+  const options=()=>{const rule=available.contracts?.rules?.[row.kind.value];hint.textContent=rule?[rule.label,rule.minimum_minutes+' min minimum',rule.fixed_cents===null?'Enter the exact payment':goalMoney(rule.fixed_cents)].join(' · '):'';const catalog=({practice:available.skills,hobby:available.hobbies,buy_asset:available.assets,apply_job:available.jobs,gift_support:available.gift_recipients})[row.kind.value]??available.contracts?.rules?.[row.kind.value]?.subjects??[];
    row.subject.replaceChildren();const empty=document.createElement('option');empty.value='';empty.textContent=catalog.length?'Choose subject':'Not required';row.subject.append(empty);
-   for(const entry of catalog){const o=document.createElement('option');o.value=entry.id;o.textContent=(entry.label??entry.name??entry.id)+(entry.blocker?' · '+entry.blocker:entry.cost_cents!==undefined?' · '+goalMoney(entry.cost_cents):'');row.subject.append(o);}
+   for(const entry of catalog){const o=document.createElement('option');o.value=entry.id??entry.target_id;o.textContent=(entry.label??entry.name??entry.id)+(entry.blocker?' · '+entry.blocker:entry.cost_cents!==undefined?' · '+goalMoney(entry.cost_cents):'');row.subject.append(o);}
    row.label.disabled=row.kind.value!=='recreation';row.subject.disabled=row.kind.value==='recreation';if(row.label.disabled)row.label.value='';
-   row.amount.disabled=!['repay_debt','gift_support'].includes(row.kind.value);if(row.amount.disabled)row.amount.value='0';
+   row.amount.disabled=!['repay_debt','gift_support','pay_bill','set_limit'].includes(row.kind.value);if(row.amount.disabled)row.amount.value='0';
   };row.kind.onchange=options;options();rows.push(row);
  }
  const budget=lifeInput('Maximum fictional dollars','number','100',{min:0,step:0.01});
- button('Preview exact activities',()=>{try{goalFresh(x);const actions=rows.filter(r=>r.kind.value!=='none').map(r=>({kind:r.kind.value,subject:r.kind.value==='recreation'?r.label.value:r.subject.value,minutes:Number(r.minutes.value),amount_cents:goalCents(r.amount.value)}));read('preview_life_action',{kind:'everyday',parameters:{actions,budget_cents:goalCents(budget.value)}},renderLifeActionPreview);}catch(e){$('status').textContent=e.message;}},true);
+ button('Preview exact activities',()=>{try{goalFresh(x);const actions=rows.filter(r=>r.kind.value!=='none').map(r=>({kind:r.kind.value,subject:r.kind.value==='recreation'?r.label.value:r.subject.value,minutes:Number(r.minutes.value),amount_cents:goalCents(r.amount.value)}));if(actions.length)actions[0].day=Number(day.value);read('preview_life_action',{kind:'everyday',parameters:{actions,budget_cents:goalCents(budget.value)}},renderLifeActionPreview);}catch(e){$('status').textContent=e.message;}},true);
 }
 function renderJourneyForm(scene,solo=false){
  goalFresh(scene);resetSection('Plan a fictional journey with '+scene.name,'A partner selects their preferred destination from a modeled catalog. Leave, spending and their response are independently evaluated.');
@@ -161,7 +165,7 @@ function renderJourneyForm(scene,solo=false){
 }
 function renderLifeActionPreview(x){
  if(x.pending||x.error){resetSection('Action unavailable',x.error??'A decision is pending. Refresh your life.');return;}
- goalFresh(x);const text=[x.participant_name,x.destination_name,x.days!==undefined?'Duration: '+x.days+' day(s)':null,x.minutes!==undefined?'Duration: '+x.minutes+' minutes':null,(x.experiences??[]).join(', '),x.response?'Independent response: '+x.response:null,x.reason?String(x.reason).replaceAll('_',' '):null,x.quoted_cents!==undefined?'Fictional quote: '+goalMoney(x.quoted_cents):null,x.leave?JSON.stringify(x.leave,null,1):null,x.outcomes?JSON.stringify(x.outcomes,null,1):null,x.note,x.instruction].filter(Boolean).join(goalNL);
+ goalFresh(x);const text=[x.activity_day?'Activity day '+x.activity_day:null,x.participant_name,x.destination_name,x.days!==undefined?'Duration: '+x.days+' day(s)':null,x.minutes!==undefined?'Duration: '+x.minutes+' minutes':null,(x.experiences??[]).join(', '),x.response?'Independent response: '+x.response:null,x.reason?String(x.reason).replaceAll('_',' '):null,x.quoted_cents!==undefined?'Fictional quote: '+goalMoney(x.quoted_cents):null,x.leave?JSON.stringify(x.leave,null,1):null,x.outcomes?JSON.stringify(x.outcomes,null,1):null,x.note,x.instruction].filter(Boolean).join(goalNL);
  resetSection('Exact action preview',text);
  if(x.offer_digest)button('Confirm exact displayed action',()=>{try{goalFresh(x);if(confirm('Commit this exact fictional action and response? No real money or year moves.'))run('life_action_decide',{revision:x.revision,kind:x.kind,parameters:x.parameters,offer_digest:x.offer_digest});}catch(e){$('status').textContent=e.message;}},false);
  button('Cancel and return to life',()=>run('show_life_card'),true);
@@ -192,8 +196,8 @@ function journeyLabel(step){return ({invite_date:'Invite on a date',commit_relat
 function journeyReason(reason){return ({missing_positive_contact:'No recorded positive contact supports this invitation yet.',not_ready:'Their recorded trust, affection or conflict does not support this step.',different_priorities:'Their own recorded priorities differ.',recorded_readiness:'Recorded mutual connection supports the response.',player_choice:'You may end a relationship without requiring permission.',recorded_broken_commitment:'The character ended it after a recorded broken commitment and severe conflict.',life_ended_or_succeeded:'The relationship cannot pass to an heir.'})[reason]??'See recorded relationship evidence.';}
 function renderJourneyPreview(x){
  if(x.pending){renderJourneyStatus(x);return;}
- goalFresh(x);resetSection('Relationship journey · preview',[journeyLabel(x.action)+' with '+x.participant_name,'Independent fictional response: '+x.response,journeyReason(x.reason),x.evidence_index==null?'No supporting event recorded.':'Recorded evidence #'+x.evidence_index,'No change until confirmed.'].join(goalNL));
- if(['accept','decline','withdraw'].includes(x.response)&&typeof x.offer_digest==='string')button('Confirm exactly: '+journeyLabel(x.action)+' · '+x.response,()=>{try{goalFresh(x);if(confirm('Record this exact displayed fictional relationship response? No year or money moves.'))run('relationship_journey_decide',{revision:x.revision,target_id:x.target_id,step:x.action,offer_digest:x.offer_digest});}catch(e){$('status').textContent=e.message;}},false);
+ goalFresh(x);resetSection('Relationship journey · preview',[(x.divorce?'Divorce and end shared household':journeyLabel(x.action))+' with '+x.participant_name,x.effect??'','Independent fictional response: '+x.response,journeyReason(x.reason),x.evidence_index==null?'No supporting event recorded.':'Recorded evidence #'+x.evidence_index,'No change until confirmed.'].join(goalNL));
+ if(['accept','decline','withdraw'].includes(x.response)&&typeof x.offer_digest==='string')button('Confirm exactly: '+(x.divorce?'Divorce':journeyLabel(x.action))+' · '+x.response,()=>{try{goalFresh(x);if(confirm('Record this exact displayed fictional relationship response? No year or money moves.'))run('relationship_journey_decide',{revision:x.revision,target_id:x.target_id,step:x.action,offer_digest:x.offer_digest});}catch(e){$('status').textContent=e.message;}},false);
  button('Relationship journey status',()=>read('relationship_journey_status',{},renderJourneyStatus),true);
 }
 function renderAgency(x){
@@ -204,8 +208,8 @@ function renderAgency(x){
 function renderJourneyStatus(x){
  if(x.pending){resetSection('A decision is pending','No new relationship decision is available. Refresh the saved life.');button('Refresh saved world',()=>run('show_life_card'),true);return;}
  goalFresh(x);const j=x.journey;
- resetSection('Relationship journey',[j?x.participant_name+' · '+x.stage:'No explicit relationship journey yet.',...(j?.steps??[]).map(s=>s.year+' · '+journeyLabel(s.action)+' · '+s.response+' · evidence #'+s.event_index),x.note??''].join(goalNL));
- for(const step of x.choices??[]){if(step==='invite_date'){if(Array.isArray(x.invitation_contacts)){for(const c of x.invitation_contacts.filter(c=>c.eligible===true))button('Preview inviting '+c.name,()=>read('preview_relationship_journey',{target_id:c.id,step},renderJourneyPreview),true);}else button('Choose a known contact',()=>read('relationship_contacts',{},renderContacts),true);}else if(j&&['commit_relationship','withdraw'].includes(step))button('Preview: '+journeyLabel(step),()=>read('preview_relationship_journey',{target_id:j.participant_id,step},renderJourneyPreview),true);}
+ resetSection('Relationship journey',[j?x.participant_name+' · '+x.stage:'No current relationship journey.',x.union?'Ceremony in '+x.union.marriage_year+' · evidence #'+x.union.marriage_event:'',...(j?.steps??[]).map(s=>s.year+' · '+journeyLabel(s.action)+' · '+s.response+' · evidence #'+s.event_index),x.note??''].join(goalNL));
+ for(const step of x.choices??[]){if(step==='invite_date'){if(Array.isArray(x.invitation_contacts)){for(const c of x.invitation_contacts.filter(c=>c.eligible===true))button('Preview inviting '+c.name,()=>read('preview_relationship_journey',{target_id:c.id,step},renderJourneyPreview),true);}else button('Choose a known contact',()=>read('relationship_contacts',{},renderContacts),true);}else if(j&&['commit_relationship','withdraw'].includes(step))button('Preview: '+(x.stage==='married'&&step==='withdraw'?'Divorce':journeyLabel(step)),()=>read('preview_relationship_journey',{target_id:j.participant_id,step},renderJourneyPreview),true);}
  for(const c of (x.invitation_contacts??[]).filter(c=>c.eligible===false)){const p=document.createElement('p');p.textContent=c.name+': '+c.reason;$('choices').append(p);}
  for(const c of x.recorded_commitments??[])button('Inspect '+c.name+' · '+c.basis,()=>openScene(c.target_id),true);
 }
@@ -264,7 +268,7 @@ function renderIntent(x){
 function openScene(id,topic=''){return read('relationship_scene',{target_id:id,topic},x=>renderScene(x,id));}
 function renderFamily(f){
  const by=Object.fromEntries((f.nodes??[]).map(n=>[n.id,n]));
- resetSection('Family tree',(f.nodes??[]).map(n=>n.name+' · '+n.birth_year+'–'+(n.death_year??'living')).join('\\n')+'\\n\\n'+(f.edges??[]).filter(e=>by[e.parent]&&by[e.child]).map(e=>by[e.parent].name+' → '+by[e.child].name).join('\\n'));
+ resetSection('Family tree',(f.nodes??[]).map(n=>n.name+' · '+n.birth_year+'–'+(n.death_year??'living')+(n.id===f.household?.spouse_id?' · spouse':'')+(n.id===f.household?.housemate_id?' · shared home':'')).join('\\n')+'\\n\\n'+(f.edges??[]).filter(e=>by[e.parent]&&by[e.child]).map(e=>by[e.parent].name+' → '+by[e.child].name).join('\\n'));
  for(const n of f.nodes??[])if(n.is_contact)button('Talk to '+n.name,()=>openScene(n.id));
 }
 function renderJournal(x){

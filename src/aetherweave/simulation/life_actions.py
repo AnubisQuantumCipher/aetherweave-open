@@ -29,7 +29,7 @@ def catalog(world):
              "description": "Compose ordered self-directed actions across health, leisure, study, work and finances.",
              "availability": everyday_agency.status(world),
              "example": {"actions": [{"kind":"rest","subject":"","minutes":60,"amount_cents":0}], "budget_cents":0},
-             "step_contract":"Every step has exactly kind, subject, integer minutes and integer amount_cents. Use the catalog IDs or an allowed plain recreation label; amount_cents is nonzero only for debt or exact gift."},
+             "step_contract":"Every step has exactly kind, subject, integer minutes and integer amount_cents. Use the catalog IDs or an allowed plain recreation label; Use amount_cents for debt, exact gift, set_limit or pay_bill. Optional integer day 1–365 on first step only. See availability.contracts for prices, subjects and progress."},
             {"kind": "journey", "parameters": sorted(_KEYS["journey"]),
              "description": "Preview a fictional trip of 1–30 days, leave, independent participant preferences and exact expenses.",
              "availability": shared_journeys.status(world),
@@ -39,7 +39,17 @@ def catalog(world):
              "description": "Ask an eligible adult partner to marry; acceptance records engagement, not a wedding.",
              "parameter_contract":{"target_id":"Exact recorded adult partner ID"}},
         ],
+        "grounding": {
+            "home": "buy_title with exact location, then move_home. A generic asset does not establish ownership.",
+            "study": "course for a vocational certificate, then apply_job if eligible. project requires employment.",
+            "support": "care_visit for time with a willing adult, gift_support for money. Never replace one with the other.",
+            "family_planning": "Unsupported. A wedding never authorizes pregnancy, adoption or children. Preserve existing recorded family ties.",
+            "household": "Accepted proposal, then wedding, then share_home at your occupied studio. Each invitation has its own answer.",
+            "bills": "set_limit for all personal plans this year, pay_bill for exact invoice cents, budget_cents for this plan only.",
+            "clarify": "Resolve names, amounts, scope and timing before preview. Distinguish missing mechanics, blocked prerequisites and a participant declining."
+        },
         "existing_routes": [
+            {"intent":"divorce or end partnership","preview":"preview_relationship_journey (withdraw, check divorce flag)","commit":"relationship_journey_decide"},
             {"intent":"annual change or education/career progression","preview":"year_plan or voice_plan","commit":"play_planned_year"},
             {"intent":"specific relationship or family interaction","preview":"relationship_scene","commit":"relationship_interact"},
             {"intent":"specific local outing with known contact","preview":"preview_living_moment","commit":"living_moment_decide"},

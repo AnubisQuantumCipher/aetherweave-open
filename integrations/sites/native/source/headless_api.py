@@ -235,7 +235,7 @@ def relationship_journey_status() -> dict[str, Any]:
 
 
 def preview_relationship_journey(target_id: Annotated[str,Field(min_length=1,max_length=128)], step: Literal["invite_date","commit_relationship","withdraw"]) -> dict[str, Any]:
-    """Preview an exact fictional invitation or withdrawal and independent NPC response. Never assume consent."""
+    """Preview an exact fictional invitation or withdrawal (divorce if married) and independent NPC response. Never assume consent."""
     with _session() as state:
         return relationship_journey_preview_for(state,target_id,step)
 
@@ -312,7 +312,7 @@ def travel_preferences(target_id: Annotated[str,Field(min_length=1,max_length=12
 
 
 def preview_life_action(kind: Kind, parameters: dict[str, Any]) -> dict[str, Any]:
-    """Preview structured everyday actions, shared journeys or proposals using exactly the parameters from life_action_catalog. No write."""
+    """Preview structured everyday plans (including housing, care, courses, wedding, invoices), shared journeys or proposals using exactly the parameters from life_action_catalog. No write."""
     with _session() as state:
         return life_action_preview_for(state,kind,parameters)
 

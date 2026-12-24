@@ -15,6 +15,15 @@ const refused=r=>r.isError||r.structuredContent?.error||r.structuredContent?.sta
 try {
  const db=await mf.getD1Database('DB'), migrations=process.env.AETHERWEAVE_TEST_PRIVATE_MIGRATIONS??'source';
  for(const f of fs.readdirSync(migrations).filter(n=>/^\d{4}_.+\.sql$/.test(n)).sort())for(const q of fs.readFileSync(migrations+'/'+f,'utf8').split('--> statement-breakpoint'))if(q.trim())await db.prepare(q.trim()).run();
+ if(priv){
+  const request={payload:JSON.stringify({method:"latest_checkpoint"}),signature:"AA=="};
+  const invalid=await mf.dispatchFetch("http://localhost/runner",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)});
+  assert.equal(invalid.status,403);
+  const unsigned=await mf.dispatchFetch("http://localhost/mcp",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:0,method:"tools/call",params:{name:"show_life_card",arguments:{}}})});
+  assert.equal(unsigned.status,401);
+  assert(refused(await call("runner_commit",request)));
+  console.log("PASS private invalid signature, missing owner and unsigned external commit refused");
+ }
  const state=()=>db.prepare('SELECT * FROM players WHERE owner=?').bind(owner).first();
  let card=ok(await call('start_life',{seed:1})).card;
  let initial=await state();
@@ -49,6 +58,32 @@ try {
  assert.equal(old.characters[old.protagonist_id].finances.money_cents.liquid_savings-newer.characters[newer.protagonist_id].finances.money_cents.liquid_savings,2000);
  assert.equal(newer.characters[target_id].finances.money_cents.liquid_savings-old.characters[target_id].finances.money_cents.liquid_savings,2000);
  card=gifted.card;
+ const contract={kind:"everyday",parameters:{actions:[
+  {kind:"set_limit",subject:"",minutes:15,amount_cents:10000,day:60},
+  {kind:"course",subject:"kitchen",minutes:120,amount_cents:0},
+  {kind:"appointment",subject:"counselling",minutes:45,amount_cents:0},
+  {kind:"pay_bill",subject:"utilities",minutes:15,amount_cents:2000}],budget_cents:8000}};
+ const firstState=await state();
+ const offer=ok(await call("preview_life_action",contract));
+ assert.equal(offer.activity_day,60);assert.equal(offer.quoted_cents,8000);
+ const commit={...contract,revision:card.revision,offer_digest:offer.offer_digest};
+ if(!priv){
+  assert.deepEqual(omitEpoch(await web("preview_life_action",contract)),omitEpoch(offer));
+  assert(refused(await call("life_action_decide",{...commit,epoch:"0".repeat(64)})));
+ }
+ assert.deepEqual(firstState,await state());
+ const receipt=priv?ok(await call("life_action_decide",commit)):await web("life_action_decide",commit);
+ card=receipt.card;
+ assert.equal(card.life_action_receipt.impacts.spent_cents,8000);
+ const snapshot=await state();
+ assert(refused(await call("life_action_decide",commit)));
+ assert(refused(await call("preview_life_action",contract)));
+ assert.deepEqual(snapshot,await state());
+ const ledger=ok(await call("life_action_catalog")).kinds[0].availability.contracts;
+ assert.equal(ledger.plan_spending_cents,10000);
+ assert.equal(ledger.invoice_remaining_cents.utilities,10000);
+ assert.equal(ledger.course_minutes.kitchen,120);
+ console.log("WORD IS BOND PASS worker day 60, exact 8000 cents, ledger, stale/epoch rollback");
  const recreation={kind:'everyday',parameters:{actions:[{kind:'recreation',subject:'tennis',minutes:60,amount_cents:0},{kind:'recreation',subject:'knitting',minutes:60,amount_cents:0}],budget_cents:0}};
  const rec=ok(await call('preview_life_action',recreation));assert.equal(rec.minutes,120);assert.equal(rec.quoted_cents,0);
  const recDone=ok(await call('life_action_decide',{...recreation,revision:card.revision,offer_digest:rec.offer_digest}));

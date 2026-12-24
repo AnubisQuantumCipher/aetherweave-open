@@ -86,6 +86,7 @@ class DatingAgent(AgentBase):
 
     def tick(self, world: WorldState, year: int, rng_factory: RngFactory) -> list[Event]:
         from aetherweave.simulation.relationship_annual import active_journey
+        from aetherweave.simulation.personal_contracts import is_married
         if active_journey(world):
             return []
         rng = rng_factory("dating")
@@ -94,7 +95,7 @@ class DatingAgent(AgentBase):
         min_age = 18 if world.schema_version >= 2 else _AGE_MIN
         if not (min_age <= age <= _AGE_MAX):
             return []
-        if world.schema_version >= 2 and "marriage_year" in prot.values_alignment:
+        if world.schema_version >= 2 and is_married(prot,world):
             return []
 
         events: list[Event] = []
@@ -274,10 +275,10 @@ def _existing_dating_edges(world: WorldState) -> list[tuple[str, Relationship]]:
         if world.schema_version >= 2:
             # A previously invalid marker must not be upgraded into a second
             # relationship. Preserve old history without inventing a breakup.
-            from aetherweave.agents.family import known_union_partners
+            from aetherweave.agents.family import known_union_partners, _is_married
             npc=world.characters.get(b)
             if (npc is None or npc.death_year is not None or world.current_year-npc.birth_year<18
-                    or "marriage_year" in world.characters[pid].values_alignment or "marriage_year" in npc.values_alignment
+                    or _is_married(world.characters[pid],world) or _is_married(npc,world)
                     or known_union_partners(world,pid)-{b} or known_union_partners(world,b)-{pid}):
                 continue
         out.append((b, rel))
@@ -312,10 +313,10 @@ def _eligible_npc_edges(world: WorldState, year: int) -> list[tuple[str, Relatio
     from aetherweave.simulation.relationship_annual import journey_pair
     pid = world.protagonist_id
     if world.schema_version >= 2:
-        from aetherweave.agents.family import known_union_partners
+        from aetherweave.agents.family import known_union_partners, _is_married
         prot=world.protagonist()
         if (prot.death_year is not None or year-prot.birth_year<18
-                or "marriage_year" in prot.values_alignment or known_union_partners(world,pid)):
+                or _is_married(prot,world) or known_union_partners(world,pid)):
             return []
     tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
     out: list[tuple[str, Relationship]] = []
@@ -330,7 +331,7 @@ def _eligible_npc_edges(world: WorldState, year: int) -> list[tuple[str, Relatio
         age = year - npc.birth_year
         if age < _NPC_ADULT_AGE_MIN:
             continue
-        if world.schema_version >= 2 and ("marriage_year" in npc.values_alignment
+        if world.schema_version >= 2 and (_is_married(npc,world)
                 or known_union_partners(world,b) or world.graph.get(b,pid) is None):
             continue
         if _has_dating_or_marriage(rel):

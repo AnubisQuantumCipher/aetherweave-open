@@ -159,6 +159,12 @@ jobs:
           PYTHONPATH=src:integrations/chatgpt:integrations/sites/native/source .venv/bin/python integrations/sites/native/tests/lineage.py > "$RUNNER_TEMP/lineage.json"
           cd integrations/sites/native
           node test-enduring.mjs "$RUNNER_TEMP/lineage.json"
+      - name: Marriage authority through actual hosted worker
+        run: |
+          cd ../../..
+          PYTHONPATH=src:tests:integrations/chatgpt:integrations/sites/native/source .venv/bin/python integrations/sites/native/tests/engagement.py > "$RUNNER_TEMP/engagement.json"
+          cd integrations/sites/native
+          node test-marriage.mjs "$RUNNER_TEMP/engagement.json"
       - run: FAULT_MODE=wrong-successor node test-financial-hosted.mjs
       - run: FAULT_MODE=trap node test-financial-hosted.mjs
       - run: python3 tests/ui-correction/run.py

@@ -4,7 +4,7 @@ import {page,script} from './source/web.mjs';
 // Browser-script contract test. No network, real sign-in, or live player data.
 class El {
  constructor(tag='div'){this.tagName=tag;this.children=[];this.hidden=false;this.disabled=false;this.value='';this.textContent='';this.files=[];}
- append(x){this.children.push(x);}
+ append(x){x.parentElement=this;this.children.push(x);}
  replaceChildren(){this.children=[];}
  setAttribute(){}
  checkValidity(){return this.value!==''&&Number.isInteger(+this.value)&&+this.value>=0&&+this.value<=999999;}
@@ -182,3 +182,32 @@ assert.deepEqual(requests[beforeRenew],{path:'/save/renew',body:{revision:1000,c
 assert.equal($('renew-save').hidden,true);
 assert.equal(next.length,0);
 console.log('PASS browser renewal requires confirmation, posts displayed epoch, refreshes and hides at new revision');
+
+// Day and cents travel through the actual generated composer, preview and confirmation.
+{
+const agenda={day_used_through:6,plan_spending_cents:0,plan_limit_cents:null,
+ invoice_remaining_cents:{utilities:12000},course_minutes:{},titles_by_location_event:{},
+ rules:{pay_bill:{label:'Pay utilities',minimum_minutes:15,fixed_cents:null,subjects:[{id:'utilities',label:'Utilities'}]}}};
+const available={kinds:['rest','pay_bill'],contracts:agenda,remaining_activity_minutes:9600};
+const chooseText=t=>flatten($('choices')).find(e=>e.textContent===t);
+next.push({result:{revision:1,kinds:[{kind:'everyday',availability:available}]}});
+chooseText('Choose what to do today').click();await settle();
+chooseText('Compose everyday actions').click();
+const control=t=>flatten($('choices')).find(e=>e.tagName==='label'&&e.textContent.startsWith(t)).children[0];
+const kind=control('Activity 1');
+kind.value='pay_bill';kind.onchange();
+control('Catalog subject 1').value='utilities';
+control('Debt, gift, invoice or limit dollars 1').value='10.01';
+const terms={actions:[{kind:'pay_bill',subject:'utilities',minutes:60,amount_cents:1001,day:7}],budget_cents:10000};
+const offer={kind:'everyday',parameters:terms,revision:1,activity_day:7,minutes:60,quoted_cents:1001,offer_digest:'b'.repeat(64)};
+next.push({result:offer});chooseText('Preview exact activities').click();await settle();
+assert.deepEqual(requests.at(-1).body,{name:'preview_life_action',args:{kind:'everyday',parameters:terms}});
+assert.match($('story').textContent,/Activity day 7/);
+const confirmPlan=chooseText('Confirm exact displayed action'), prior=requests.length;
+confirms=false;confirmPlan.click();await settle();assert.equal(requests.length,prior);
+confirms=true;next.push({result:{status:'completed'}},{result:{...played,card:{...played.card,revision:2}}});
+confirmPlan.click();await settle();
+assert.deepEqual(requests[prior].body,{name:'life_action_decide',args:{revision:1,kind:'everyday',parameters:terms,offer_digest:offer.offer_digest,epoch:GAME_EPOCH}});
+assert.equal(next.length,0);
+console.log('PASS browser exact day, invoice cents, cancellation and epoch-bound commit');
+}

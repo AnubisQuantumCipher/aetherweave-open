@@ -1,4 +1,11 @@
-# AGENTS.md — AetherWeave (Sovereign Life Simulator)
+# AGENTS.md — AetherWeave — Word Is Bond
+
+In the development copy, personal_contracts.py projects actor-specific
+rights and obligations from confirmed everyday steps. Reuse the exact
+preview, full replay and money journal. Validate earlier romantic events
+against their own journey, including closed_journeys. Empty archives must
+stay absent on the wire. Run tests/test_word_is_bond.py and the native
+test-life-actions.mjs plus recovery, epoch and reference checks.
 
 This guide lets an agent (or human contributor) set up, extend, test, and balance AetherWeave safely and repeatably. The architecture is anchored by the **SSOT contract** (structured state is the single source of truth) — every extension must respect it.
 

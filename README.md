@@ -1,10 +1,45 @@
-# AetherWeave: Sovereign Life Simulator
+# AetherWeave — Word Is Bond
 
-> **v0.24.0 · Living Intentions.** Compose meaningful everyday decisions, arrange shared journeys and propose marriage through exact, consent-aware fictional actions. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.24.0) · [Player quickstart](docs/player-quickstart.md).
+**Speak to Dot. Review the choice. Live with what follows.**
+
+AetherWeave is Dot-first. “Word Is Bond” has two meanings. Your spoken word
+is the interface. Tell Dot what you want, and Dot grounds your intent in a
+proposed action the simulation can actually perform. Your word also carries
+consequences. Confirm the proposal and that choice enters your persistent
+world history. Confirmed promises create obligations. Other characters can
+say no, and the world remembers what happened. Asking a question changes
+nothing. A choice can bind you without guaranteeing the outcome.
+
+[Explore Word Is Bond](docs/word-is-bond.md) · [Player guide](docs/player-quickstart.md) · [Next milestone criteria](docs/earned-return-criteria.md)
+
+Formal verification covers bounded authority operations only.
+See the release admission for the exact tested commit.
+[Marriage, household and succession checks](reports/word_is_bond_correction.md)
+
+> **v0.25.0 · Word Is Bond.** Turn confirmed intentions into a recorded life: titles, homes, education, career, care, household decisions and independently accepted marriage. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.25.0) · [Player quickstart](docs/player-quickstart.md).
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
+
+## v0.25.0 — Word Is Bond
+
+- Compose ten additional bounded actions for individual titles, relocation,
+  vocational courses, work projects, wellness, caregiving, weddings,
+  shared homes, spending limits and fictional invoices.
+- Independently accepted proposals and weddings are distinct. The actual
+  marriage receipt is projected consistently across relationships, events,
+  household, family, narrative and succession. Divorce or death ends the
+  union without rewriting earlier history.
+- A same-year day can be chosen explicitly; activities advance the bounded
+  activity calendar, not age. Existing annual choices and ambient life remain.
+- Not every request is implemented: negotiated family planning, joint title
+  inheritance and divorce settlements remain unsupported. Consent is never
+  inferred from marriage, and a refusal never creates a fictional outcome.
+- The five [earned-return criteria](docs/earned-return-criteria.md) guide
+  design; no claim of measured human retention or universal action coverage.
+
+See [play examples and scope](docs/word-is-bond.md) and [development evidence](reports/word_is_bond_correction.md).
 
 ## v0.24.0 — Living Intentions
 

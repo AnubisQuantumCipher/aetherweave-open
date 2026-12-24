@@ -231,7 +231,7 @@ class AetherWeaveApp(App):
         portrait.update(
             f"[b]{prot.name}[/b]\n"
             f"Age {age} • Year {self.world.current_year}\n"
-            f"Seed {self.world.seed} • {self.world.location}"
+            f"Seed {self.world.seed} • {self.world.protagonist().location_id}"
         )
 
         vitals = self.query_one("#vitals", Static)

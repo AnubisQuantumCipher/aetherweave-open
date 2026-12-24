@@ -90,7 +90,8 @@ def validate_committed_world(world: WorldState):
                 person.death_year is not None and person.death_year<event.year):
                 raise ValueError("Ineligible historic moment participant")
         if mode=="date":
-            journey=world.relationship_journey
+            from .relationship_journey import at_event
+            journey=at_event(world,p,n,index)
             if (excludes_romance(world.graph,FamilyTree.from_graph(world.graph,character_ids=world.characters),p,n)
                 or journey is None or (journey.protagonist_id,journey.participant_id)!=(p,n)
                 or not any(step.action=="invite_date" and step.response=="accept" and step.event_index<index and step.year<=event.year for step in journey.steps)

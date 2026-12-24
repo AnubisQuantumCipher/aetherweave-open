@@ -50,7 +50,8 @@ def _moment(world: WorldState, choices: list[dict], memory: dict | None) -> dict
             continue
         tags = set(event.tags)
         is_initiative = event.origin == "rule:npc_agency" and "initiative" in tags
-        if not is_initiative and not tags.intersection({"death", "loss", "marriage", "birth", "betrayal", "inheritance", "kept", "broken", "missed"}):
+        from .personal_contracts import accepted_contract
+        if not is_initiative and not accepted_contract(event) and not tags.intersection({"death", "loss", "marriage", "birth", "betrayal", "inheritance", "kept", "broken", "missed"}):
             continue
         # Include only known contacts, or the protagonist's own recorded event.
         parties = set(event.involved) | ({event.actor_id} if event.actor_id else set())

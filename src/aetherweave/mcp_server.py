@@ -168,7 +168,8 @@ def _headline_score(ev: Any) -> float:
     """Rank events by impact magnitude + ripple depth + high-signal tags."""
     impact = max((abs(v) for v in (ev.impacts or {}).values()), default=0.0)
     ripple = float(getattr(ev, "ripple_horizon", 0))
-    tag_bonus = sum(1.0 for t in ev.tags if t in _HIGH_SIGNAL_TAGS)
+    from aetherweave.simulation.personal_contracts import milestone_tags
+    tag_bonus = sum(1.0 for t in milestone_tags(ev) if t in _HIGH_SIGNAL_TAGS)
     return impact + 0.25 * ripple + 0.75 * tag_bonus
 
 
@@ -899,7 +900,8 @@ def _detect_decision_point(
         # protagonist's dilemma, so they never stop the turn.
         if "third_party" in ev.tags:
             continue
-        if any(t in _HIGH_SIGNAL_TAGS for t in ev.tags):
+        from aetherweave.simulation.personal_contracts import milestone_tags
+        if any(t in _HIGH_SIGNAL_TAGS for t in milestone_tags(ev)):
             return f"major event: {ev.title}"
         if float(getattr(ev, "ripple_horizon", 0)) >= 8:
             return f"long-shadow event: {ev.title}"

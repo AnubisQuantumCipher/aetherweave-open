@@ -207,7 +207,7 @@ class NpcBackgroundAgent(AgentBase):
 
             # 1) Marriage — adult, unmarried, in the marriage age window.
             if (
-                not known_union and not _is_married(npc)
+                not known_union and not _is_married(npc,world)
                 and _NPC_MARRIAGE_AGE_MIN <= age <= _NPC_MARRIAGE_AGE_MAX
                 and npc_rng.random() < _NPC_MARRIAGE_ANNUAL_PROB
             ):
@@ -217,7 +217,7 @@ class NpcBackgroundAgent(AgentBase):
 
             # 2) Childbirth — married, fertile-window age.
             if (
-                not known_union and _is_married(npc)
+                not known_union and _is_married(npc,world)
                 and _NPC_CHILD_AGE_MIN <= age <= _NPC_CHILD_AGE_MAX
             ):
                 child = self._maybe_npc_child(world, npc, year, npc_rng)
@@ -257,6 +257,8 @@ class NpcBackgroundAgent(AgentBase):
         year: int,
         npc_rng: random.Random,
     ) -> Optional[Character]:
+        if protected_participant(world,npc.id):
+            return None
         # Same family_orientation proxy the FamilyAgent uses.
         orientation = _family_orientation(npc.traits)
         prob = _NPC_BASE_CHILD_PROB * orientation
@@ -459,8 +461,9 @@ def _salience_of(world: WorldState, npc_id: str) -> float:
     return best
 
 
-def _is_married(character: Character) -> bool:
-    return "marriage_year" in character.values_alignment
+def _is_married(character: Character, world=None) -> bool:
+    from aetherweave.simulation.personal_contracts import is_married
+    return is_married(character,world)
 
 
 def _family_orientation(traits: TraitVector) -> float:

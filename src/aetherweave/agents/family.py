@@ -116,13 +116,13 @@ class FamilyAgent(AgentBase):
         age = year - prot.birth_year
 
         # 1. Marriage — only meaningful if the protagonist isn't already married.
-        if not active_journey(world) and not _is_married(prot):
+        if not active_journey(world) and not _is_married(prot,world):
             marriage = self._maybe_marriage(world, year, age, rng)
             if marriage is not None:
                 events.append(marriage)
 
         # 2. Children — gated by marriage + age window + orientation.
-        if not active_journey(world) and _is_married(prot) and _CHILD_AGE_MIN <= age <= _CHILD_AGE_MAX:
+        if not active_journey(world) and _is_married(prot,world) and _CHILD_AGE_MIN <= age <= _CHILD_AGE_MAX:
             child = self._maybe_child(world, year, rng)
             if child is not None:
                 events.append(child)
@@ -144,6 +144,8 @@ class FamilyAgent(AgentBase):
         rng: random.Random,
     ) -> Event | None:
         prot = world.protagonist()
+        if active_journey(world):
+            return None
         partner_id = _current_partner_id(world)
         if partner_id is None:
             return None
@@ -151,7 +153,7 @@ class FamilyAgent(AgentBase):
         if world.schema_version >= 2:
             partner = world.characters.get(partner_id)
             if (partner is None or partner.death_year is not None or age < 18
-                    or year - partner.birth_year < 18 or _is_married(partner)
+                    or year - partner.birth_year < 18 or _is_married(partner,world)
                     or known_union_partners(world, partner_id) - {prot.id}):
                 return None
 
@@ -226,6 +228,9 @@ class FamilyAgent(AgentBase):
         rng: random.Random,
     ) -> Event | None:
         prot = world.protagonist()
+        # A negotiated marriage never authorizes the legacy fertility roll.
+        if active_journey(world):
+            return None
         orientation = _family_orientation(prot.traits)
         prob = _BASE_CHILD_PROB * orientation
         # First-child boost: married couples without children have an
@@ -445,10 +450,9 @@ def _blend_traits(a: TraitVector, b: TraitVector, rng: random.Random) -> TraitVe
     return TraitVector(**blended)
 
 
-def _is_married(character: Character) -> bool:
-    """Truth source for marriage state. We store the marriage_year on
-    ``values_alignment`` rather than widening the Character schema."""
-    return "marriage_year" in character.values_alignment
+def _is_married(character: Character, world: WorldState | None = None) -> bool:
+    from aetherweave.simulation.personal_contracts import is_married
+    return is_married(character,world)
 
 
 def _current_partner_id(world: WorldState) -> str | None:
@@ -458,6 +462,9 @@ def _current_partner_id(world: WorldState) -> str | None:
     Returns the partner id or None.
     """
     pid = world.protagonist_id
+    from aetherweave.simulation.personal_contracts import partner_id
+    if active_journey(world):
+        return partner_id(world,pid)
     tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
     for (a, b), rel in world.graph.edges.items():
         if a != pid or excludes_romance(world.graph, tree, a, b):
@@ -479,7 +486,9 @@ def known_union_partners(world: WorldState, person_id: str) -> set[str]:
     spouse. Keep historical marriage edges conservative until divorce/remarriage
     has its own authoritative transition.
     """
-    partners: set[str] = set()
+    from aetherweave.simulation.personal_contracts import partner_id
+    current = partner_id(world,person_id)
+    partners: set[str] = {current} if current else set()
     for (a, b), edge in world.graph.edges.items():
         if person_id not in (a, b):
             continue

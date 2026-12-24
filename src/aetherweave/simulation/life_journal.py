@@ -245,6 +245,10 @@ def chronicle(world: WorldState | None, revision: int, view: str) -> dict[str, A
     base.update(_identity(world, revision), stage="saved",
                 life_status="alive" if person.death_year is None else "deceased",
                 birth_year=person.birth_year, death_year=person.death_year)
+    from .personal_contracts import household,union_record
+    current=world.relationship_journey
+    if current and current.protagonist_id==person.id and union_record(world,current):
+        base["household"]=household(world,person.id)
     if view == "family":
         return {**base, "family": living_relationships.family_snapshot(world)}
     if view == "finances":
@@ -298,9 +302,13 @@ def chronicle(world: WorldState | None, revision: int, view: str) -> dict[str, A
         }
     journey = world.relationship_journey
     if journey is not None and journey.protagonist_id == actor:
+        from .personal_contracts import stage,union_record
+        record=union_record(world,journey)
         result["relationship_journey"] = {
             "participant": world.characters[journey.participant_id].name[:120],
-            "status": journey.status, "event_index": journey.steps[-1].event_index}
+            "status":stage(world,journey), "event_index":record["marriage_event"] if record and record["status"]=="married" else journey.steps[-1].event_index}
+        if record:
+            result["relationship_journey"]["union"]=record
     agency = world.npc_agency
     if agency is not None and agency.observer_id == actor:
         for track in agency.tracks:

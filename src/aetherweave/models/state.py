@@ -300,6 +300,7 @@ class WorldState(BaseModel):
 
     shared_ambition: SharedAmbition | None = None
     relationship_journey: RelationshipJourney | None = None
+    closed_journeys: list[RelationshipJourney] = Field(default_factory=list, max_length=15)
     npc_agency: NpcAgency | None = None
     inner_voice_rotation: InnerVoiceRotation | None = None
 
@@ -308,6 +309,8 @@ class WorldState(BaseModel):
         out = handler(self)
         if self.shared_ambition is None:
             out.pop("shared_ambition", None)
+        if not self.closed_journeys:
+            out.pop("closed_journeys",None)
         if self.relationship_journey is None:
             out.pop("relationship_journey", None)
         if self.npc_agency is None:
