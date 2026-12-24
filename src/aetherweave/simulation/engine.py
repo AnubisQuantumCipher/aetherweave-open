@@ -668,6 +668,8 @@ class Director:
                 if closure is not None:
                     events.append(closure)
                 journey.validate_world(ws)
+            from aetherweave.simulation.life_extensions import settle as settle_family
+            events.extend(settle_family(ws, year))
             from aetherweave.simulation.npc_agency import advance_year as advance_npc_agency
             events.extend(advance_npc_agency(ws, completed_year=year))
             # Memory stores recorded facts even for terminal years. No

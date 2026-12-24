@@ -108,7 +108,8 @@ def test_reported_zero_budget_wedding_and_declined_controls():
     execute(w, [step("wedding", "n")])
     check(w)
     assert c.household(w, "p")["housemate_id"] is None
-    assert not a.status(w)["contracts"]["family_planning"]["supported"]
+    assert a.status(w)["contracts"]["family_planning"]["supported"]
+    assert not a.status(w)["contracts"]["family_planning"]["records"]
     assert family.FamilyAgent()._maybe_child(w, w.current_year, random.Random(1)) is None
     assert (
         npc.NpcBackgroundAgent()._maybe_npc_child(

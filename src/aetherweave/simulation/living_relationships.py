@@ -382,6 +382,8 @@ def _recap_kind(event: Event) -> str | None:
             return "death"  # v2 uses the actual applied vitality delta.
         if event.impacts.get("vitality") == -100:
             return "death"  # v1 lacked an explicit terminal tag.
+    if event.origin == "rule:family_plan" and event.tags==["family_plan","birth"]:
+        return "birth"
     if event.origin == "agent:family":
         for tag in ("death", "birth", "marriage", "inheritance"):
             if tag in tags:

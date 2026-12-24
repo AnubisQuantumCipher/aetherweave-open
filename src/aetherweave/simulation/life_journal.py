@@ -250,6 +250,9 @@ def chronicle(world: WorldState | None, revision: int, view: str) -> dict[str, A
     if current and current.protagonist_id==person.id and union_record(world,current):
         base["household"]=household(world,person.id)
     if view == "family":
+        from .life_extensions import pregnancy_records
+        records=[r for r in pregnancy_records(world) if person.id in (r["actor_id"],r["partner_id"])]
+        if records: base["family_plan_records"]=records[-8:]
         return {**base, "family": living_relationships.family_snapshot(world)}
     if view == "finances":
         f = person.finances
@@ -309,6 +312,9 @@ def chronicle(world: WorldState | None, revision: int, view: str) -> dict[str, A
             "status":stage(world,journey), "event_index":record["marriage_event"] if record and record["status"]=="married" else journey.steps[-1].event_index}
         if record:
             result["relationship_journey"]["union"]=record
+    from .life_extensions import intentions
+    personal=intentions(world,actor)
+    if personal: result["personal_life_threads"]=personal
     agency = world.npc_agency
     if agency is not None and agency.observer_id == actor:
         for track in agency.tracks:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from aetherweave.models.money import MAX_CENTS
+from . import life_extensions as extensions
 
 # label, category, price (fictional cents), minimum session, exact effect keys
 RULES = {
@@ -39,8 +40,10 @@ RULES = {
     "set_limit": ("Set annual personal plan spending limit", "decision", 0, 15, {"limit_cents"}),
     "pay_bill": ("Pay a fictional service invoice", "decision", 0, 15, {"paid_cents"}),
 }
+RULES.update(extensions.RULES)
 ROMANCE = {"marriage_talk", "private_intimacy"}
-PEOPLE = {"care_visit", "wedding", "share_home"} | ROMANCE
+SEPARATE_CONSENT = ROMANCE | extensions.INVITATIONS
+PEOPLE = {"care_visit", "wedding", "share_home"} | ROMANCE | extensions.INVITATIONS | extensions.CARE
 ROMANCE_LIMITS = {"marriage_talk": 4, "private_intimacy": 4}
 COURSES = {"kitchen": "chef", "bookkeeping": "accountant", "digital_design": "designer"}
 PROJECTS = {"mentoring": 0.003, "delivery": 0.004}
@@ -56,6 +59,7 @@ BOUNDS = {
     "paid_cents": (1.0, 12000.0),
 }
 
+BOUNDS.update(extensions.BOUNDS)
 
 def check(s):
     kind, name = s["kind"], s["subject"]
@@ -67,6 +71,7 @@ def check(s):
         "appointment": CLINICS,
         "pay_bill": BILLS,
         "set_limit": {""},
+        **{k: extensions.DOMAINS for k in extensions.INTENTIONS},
     }
     if (kind in choices and name not in choices[kind]) or (kind not in choices and not name):
         raise ValueError("Choose an exact contract subject from the catalog.")
@@ -373,6 +378,9 @@ class Ledger:
         subjects = {
             "marriage_talk": romantic_subjects,
             "private_intimacy": romantic_subjects,
+            **{k: romantic_subjects for k in extensions.INVITATIONS},
+            **{k: [{"id": x, "label": world.characters[x].name} for x in extensions._tree(world).children_of(self.actor) if world.characters[x].death_year is None and 0 <= world.current_year-world.characters[x].birth_year < 18] for k in extensions.CARE},
+            **{k: [{"id": x, "label": x} for x in extensions.DOMAINS] for k in extensions.INTENTIONS},
             "buy_title": [x for x in locations if x["id"] not in self.titles],
             "move_home": locations,
             "care_visit": [{"id": x["target_id"], "label": x["name"]} for x in contacts],
@@ -391,10 +399,7 @@ class Ledger:
             "titles_by_location_event": self.titles,
             "occupied_studio": self.home,
             "spouse_id": self.spouse,
-            "family_planning": {
-                "supported": False,
-                "reason": "A wedding gives no consent to pregnancy or parenting. No player-directed conception, birth or adoption action is modeled.",
-            },
+            "family_planning": extensions.status(world, self.actor),
             "unions": [
                 r
                 for j in [*world.closed_journeys, world.relationship_journey]
@@ -441,7 +446,9 @@ def apply(world, ledger, s, effects, delta):
     p = world.protagonist()
     k, name, minutes = s["kind"], s["subject"], s["minutes"]
     hours = minutes / 60
-    if k in {"buy_title", "move_home"}:
+    if k in extensions.RULES:
+        extensions.apply(world,ledger,s,effects,delta)
+    elif k in {"buy_title", "move_home"}:
         if name not in world.locations or world.locations[name].id != name:
             raise ValueError("Choose a registered location.")
         if k == "buy_title":

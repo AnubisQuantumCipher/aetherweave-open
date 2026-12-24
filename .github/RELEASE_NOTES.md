@@ -1,9 +1,9 @@
-# AetherWeave v0.26.0 — Life Threads
+# AetherWeave v0.27.0 — A Life Without Dead Ends
 
-- Rejoin a recorded shared-home ambition with evidence-linked callbacks and optional confirmed stress or savings preferences.
-- Compare actual observed cash, stress and career changes; a preference is not a promised result or another character's obligation.
-- Invite a current adult partner to discuss marriage or share private intimacy; each agreement is independent, non-graphic, and carries no implied future consent or automatic marriage.
-- Voice, text and browser show the same committed thread. Reads never advance the world. Old unguarded terms retain their original representation.
-- This is a bounded preview, not unrestricted free-text memory, human retention evidence, or production readiness.
+- Use the same typed, ordered action preview and explicit confirmation to discuss family plans and decide independent fictional pregnancy attempts.
+- A pregnancy is an abstract fictional state with an explicitly selected gestational role, not a clinical prediction. A confirmed later annual turn may record a distinct child and reciprocal parent links; acceptance is not a guarantee.
+- Parenting time and learning, shared-household responsibilities, and actor-owned personal life intentions in five domains produce measured state changes and evidence-linked records.
+- The existing revision, exact replay and persistence controls remain; reads do not change a life. The Ada/SPARK authority boundary is unchanged.
+- This is a bounded preview, not universal action coverage, a medical model, observed human retention or production readiness.
 
-See [Life Threads design and limitations](docs/life-threads-development.md) and the [earned-return criteria](docs/earned-return-criteria.md).
+See [player guide, design and limitations](docs/life-without-dead-ends.md).

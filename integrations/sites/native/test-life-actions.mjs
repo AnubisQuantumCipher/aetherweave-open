@@ -98,7 +98,7 @@ try {
  assert.equal(done.card.year,card.year);assert.equal(done.card.revision,card.revision+1);
  assert.equal(done.card.life_action_receipt.title,'Shared journey: response');card=done.card;
  // Relationship choices must be usable through both actual workers, not just Python.
- for(const kind of ["marriage_talk","private_intimacy"]){
+ for(const kind of ["marriage_talk","private_intimacy","family_talk"]){
   const action={kind:"everyday",parameters:{actions:[{kind,subject:target_id,minutes:30,amount_cents:0}],budget_cents:0}};
   const initial=await state();
   const quote=ok(await call("preview_life_action",action)),outcome=quote.outcomes[0];
@@ -118,10 +118,16 @@ try {
   assert.deepEqual(restored.event_log.slice(0,prior.event_log.length),prior.event_log);
   const event=restored.event_log.at(-2);assert.equal(JSON.parse(event.tags[4]).kind,kind);
   assert.equal(event.impacts.accepted,outcome.response==="accept"?1:0);
-  if(outcome.response==="decline")assert.equal(event.impacts.trust_delta+event.impacts.affection_delta,0);
+  if(outcome.response==="decline")assert.equal((event.impacts.trust_delta??0)+(event.impacts.affection_delta??0)+(event.impacts.family_interest??0),0);
   card=result.card;
  }
  console.log("LIFE THREADS ROMANTIC CHOICES PASS actual worker, exact quote, fresh consent, no year advance, stale refusal and preserved history");
+ const intention={kind:"everyday",parameters:{actions:[{kind:"set_intention",subject:"health",minutes:15,amount_cents:0}],budget_cents:0}};
+ const iq=ok(await call("preview_life_action",intention));
+ card=ok(await call("life_action_decide",{...intention,revision:card.revision,offer_digest:iq.offer_digest})).card;
+ const ir=ok(await call("voice_plan")).personal_life_threads;
+ assert.equal(ir[0].domain,"health");
+ if(!priv)assert.deepEqual(omitEpoch(await web("voice_plan",{})),omitEpoch(ok(await call("voice_plan"))));
  const proposal={kind:'proposal',parameters:{target_id}};
  const prop=ok(await call('preview_life_action',proposal));assert.equal(prop.response,'decline');assert.equal(prop.reason,'relationship_not_committed');
  const proposed=ok(await call('life_action_decide',{...proposal,revision:card.revision,offer_digest:prop.offer_digest}));

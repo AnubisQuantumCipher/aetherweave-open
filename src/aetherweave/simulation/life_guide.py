@@ -42,6 +42,21 @@ def _moment(world: WorldState, choices: list[dict], memory: dict | None) -> dict
                 "evidence": {"event_index": idx, "year": event.year, "title": event.title},
                 "contact": {"target_id": target, "name": name}, "kind": "promise"}
 
+    from .life_extensions import intentions, pregnancy_records
+    family = [r for r in pregnancy_records(world) if r["actor_id"] == actor and r["status"] == "pregnant"]
+    if family:
+        r = family[-1]; e=world.event_log[r["event_index"]]
+        return {"headline": "Your fictional pregnancy is recorded. A later explicitly committed year can resolve it; no birth has happened yet.",
+                "evidence": {"event_index":r["event_index"],"year":e.year,"title":e.title},
+                "contact": {"target_id":r["partner_id"],"name":world.characters[r["partner_id"]].name},
+                "kind":"family_plan"}
+    personal = intentions(world,actor)
+    if personal:
+        t = max(personal,key=lambda x:x["event_index"]); e=world.event_log[t["event_index"]]
+        return {"headline": f"You confirmed a {t['domain']} intention in {t['year']}. Review measured progress and choose what to protect next.",
+                "evidence":{"event_index":t["event_index"],"year":e.year,"title":e.title},
+                "contact":None,"kind":"personal_intention"}
+
     # Latest annual NPC initiative or major causal event, not an old repeated
     # reflection. Read only a bounded recent window and current/previous year.
     for idx in range(len(world.event_log)-1, max(-1, len(world.event_log)-129), -1):

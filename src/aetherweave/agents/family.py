@@ -229,7 +229,8 @@ class FamilyAgent(AgentBase):
     ) -> Event | None:
         prot = world.protagonist()
         # A negotiated marriage never authorizes the legacy fertility roll.
-        if active_journey(world):
+        from aetherweave.simulation.life_extensions import pending_for
+        if active_journey(world) or pending_for(world,prot.id):
             return None
         orientation = _family_orientation(prot.traits)
         prob = _BASE_CHILD_PROB * orientation
@@ -272,6 +273,10 @@ class FamilyAgent(AgentBase):
                 return None
         partner_traits = partner.traits if partner is not None else TraitVector()
 
+        return self._create_child(world,year,rng,partner_id,partner_traits)
+
+    def _create_child(self, world, year, rng, partner_id, partner_traits):
+        prot = world.protagonist()
         # Seed a fresh RNG for trait blending so heritability noise
         # reproduces. Salt with (year, child index) so multiple children
         # in the same lineage don't collide.
@@ -289,6 +294,8 @@ class FamilyAgent(AgentBase):
         gender = rng.choice(["m", "f"])
         surname = prot.name.rsplit(" ", 1)[-1] if " " in prot.name else random_surname(rng)
         child_id = f"child_{year}_{child_idx}_{prot.id}"
+        if child_id in world.characters:
+            raise ValueError("Birth identity already exists.")
         child = Character(
             id=child_id,
             name=f"{random_name(rng, gender)} {surname}",

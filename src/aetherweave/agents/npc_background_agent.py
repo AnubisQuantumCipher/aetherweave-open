@@ -257,7 +257,8 @@ class NpcBackgroundAgent(AgentBase):
         year: int,
         npc_rng: random.Random,
     ) -> Optional[Character]:
-        if protected_participant(world,npc.id):
+        from aetherweave.simulation.life_extensions import pending_for
+        if protected_participant(world,npc.id) or pending_for(world,npc.id):
             return None
         # Same family_orientation proxy the FamilyAgent uses.
         orientation = _family_orientation(npc.traits)

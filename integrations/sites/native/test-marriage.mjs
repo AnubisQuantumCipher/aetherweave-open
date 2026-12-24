@@ -38,13 +38,35 @@ try {
  await move("life_action_decide",{...args,offer_digest:preview.offer_digest});
  assert.equal(c.relationship_journey.stage,"married");
  assert.equal(c.household.housemate_id,"n");
+ const choose=async(kind,subject,minutes=60)=>{
+  const req={kind:"everyday",parameters:{actions:[{kind,subject,minutes,amount_cents:0}],budget_cents:0}};
+  const prior=c.revision, quote=value(await rpc("preview_life_action",req));
+  await move("life_action_decide",{...req,offer_digest:quote.offer_digest});
+  assert.equal(c.revision,prior+1);
+  return quote.outcomes[0];
+ };
+ await choose("set_intention","family");
+ assert.equal(value(await rpc("voice_plan")).personal_life_threads[0].domain,"family");
+ assert.equal((await choose("household_work","n")).response,"accept");
+ assert.equal((await choose("family_talk","n")).impacts.family_interest,1);
+ assert.equal((await choose("pregnancy_partner","n")).impacts.pregnancy,1);
+ assert.equal(value(await rpc("voice_plan")).family_plan_records[0].status,"pregnant");
  await move("play_one_year",{choice_id:"drift"});
+ assert.equal(value(await rpc("voice_plan")).family_plan_records[0].status,"pregnant");
+ await move("play_one_year",{choice_id:"drift"});
+ const born=value(await rpc("voice_plan")).family_plan_records[0];
+ assert.equal(born.status,"birth");
+ assert(born.child_id);
+ await choose("parent_time",born.child_id);
+ console.log("PASS explicit family planning, pregnancy, confirmed years, actual child and parental activity through native Worker");
+
  assert.equal(c.relationship_journey.stage,"married");
  const saved=omitEpoch((await save("export",{revision:c.revision},epoch)).result);
  await mf.dispose();mf=boot();await mf.ready;
  const reopened=value(await rpc("show_life_card"));
  assert.equal(reopened.card.household.spouse_id,"n");
  assert.equal(value(await rpc("family_tree")).household.housemate_id,"n");
+ assert.equal(value(await rpc("voice_plan")).family_plan_records[0].child_id,born.child_id);
  assert.equal(value(await rpc("chronicle_summary",{view:"threads"})).relationship_journey.status,"married");
  const restored=await save("import",saved,"initial",other);
  assert.equal(restored.result.card.relationship_journey.stage,"married");

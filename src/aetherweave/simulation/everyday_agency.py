@@ -7,6 +7,7 @@ public typed catalog by the client; narration cannot create facts.
 from __future__ import annotations
 
 from . import personal_contracts as contracts
+from . import life_extensions as extensions
 import hashlib
 import json
 import math
@@ -198,8 +199,12 @@ def _steps(actions: list[dict]) -> list[dict]:
         if kind in {"buy_asset", "apply_job", "repay_debt", "budget"} and minutes < 30:
             raise ValueError("Allow at least 30 minutes for this activity.")
         result.append(dict(row))
-    if sum(s["kind"] in contracts.ROMANCE for s in result)>1:
+    if sum(s["kind"] in contracts.SEPARATE_CONSENT for s in result)>1:
         raise ValueError("Only one separate romantic invitation per plan; each needs fresh consent.")
+    if len({s["subject"] for s in result if s["kind"] in extensions.INTENTIONS}) != sum(s["kind"] in extensions.INTENTIONS for s in result):
+        raise ValueError("Only one intention change per domain in a plan.")
+    if len({(s["kind"],s["subject"]) for s in result if s["kind"] in extensions.CARE}) != sum(s["kind"] in extensions.CARE for s in result):
+        raise ValueError("One session per child and kind in a plan.")
     if sum(s["kind"]=="apply_job" for s in result)>1:
         raise ValueError("Apply for at most one occupation within each confirmed plan.")
     if sum(s["minutes"] for s in result) > MAX_PLAN_MINUTES:
@@ -242,6 +247,10 @@ def _step_description(step, impacts):
     note=_label(step)
     if kind in contracts.PEOPLE:
         note += ". Accepted." if impacts["accepted"] else ". Declined. No change to the other person."
+    if kind in extensions.PREGNANCY:
+        note += " A fictional pregnancy is recorded; no birth yet." if impacts["pregnancy"] else " No pregnancy recorded."
+    if kind=="family_talk" and impacts["accepted"]:
+        note += {1.: " They are interested in exploring parenthood.", 0.: " They are not ready to decide.", -1.: " They do not want that at present."}[impacts["family_interest"]]
     if kind=="marriage_talk" and impacts["accepted"]:
         stance = {-1.: "Their priorities differ from marriage at present.", 0.: "They are open to talking, but are not ready to decide.", 1.: "They are interested in exploring a future marriage."}[impacts["marriage_interest"]]
         note += " " + stance + " No engagement, wedding or promise is created."
@@ -318,6 +327,7 @@ def validate_committed_world(world: WorldState):
         raise ValueError("Activity evidence exceeds limit")
     rows = _rows(world)
     if not rows:
+        extensions.validate(world)
         return
     by_index = dict(rows)
     seen = set()
@@ -354,7 +364,7 @@ def validate_committed_world(world: WorldState):
             if kind=="gift_support" or kind in contracts.PEOPLE:
                 recipient=world.characters.get(s["subject"])
                 if (recipient is None or s["subject"]==pid or recipient.id!=s["subject"]
-                        or e.year-recipient.birth_year<18
+                        or e.year-recipient.birth_year<(0 if kind in extensions.CARE else 18)
                         or (recipient.death_year is not None and recipient.death_year<e.year)):
                     raise ValueError("Historic gift recipient is not an eligible distinct adult.")
             minimum_age = 18 if kind in MONEY_KINDS or kind in {"apply_job", "work", "budget"} else 8 if kind in {"hobby", "practice"} else 5
@@ -406,6 +416,7 @@ def validate_committed_world(world: WorldState):
     if seen != set(by_index):
         raise ValueError("Orphan activity plan evidence")
     contracts.validate(world)
+    extensions.validate(world)
 
 
 def _prior_jobs(world, year, pid):

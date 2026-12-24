@@ -146,6 +146,13 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
         if thread is not None:
             result["life_thread"] = thread
             result["spoken_summary"] = thread["spoken_summary"] + " " + thread["next_question"]
+    from .life_extensions import intentions, pregnancy_records
+    personal=intentions(world,world.protagonist_id)
+    family=[r for r in pregnancy_records(world) if world.protagonist_id in (r["actor_id"],r["partner_id"])]
+    if personal:
+        result["personal_life_threads"]=personal
+    if family:
+        result["family_plan_records"]=family[-8:]
     return result
 
 

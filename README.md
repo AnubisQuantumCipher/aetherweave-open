@@ -16,11 +16,21 @@ Formal verification covers bounded authority operations only.
 See the release admission for the exact tested commit.
 [Marriage, household and succession checks](reports/word_is_bond_correction.md)
 
-> **v0.26.0 · Life Threads (preview).** Revisit confirmed intentions and independently decided relationship choices. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.26.0) · [Player guide](docs/life-threads-development.md).
+> **v0.27.0 · A Life Without Dead Ends (preview candidate).** Compose real actions, record family decisions, and revisit personal intentions. [Scope and player guide](docs/life-without-dead-ends.md).
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
+
+## v0.27.0 — A Life Without Dead Ends
+
+- Reuse the same exact ordered action preview and confirmation for personal intentions, family conversations, independent pregnancy decisions, shared household responsibilities and parenting.
+- Explicit fictional gestational role; a positive discussion is not consent to a pregnancy attempt. An accepted attempt may produce no pregnancy; a recorded pregnancy resolves only in a later confirmed year. A birth adds a distinct child and exact reciprocal parent links.
+- Parent time and learning affect a living recorded child's measured stability, trust and career capital; these fields and evidence survive through succession. Household support requires a recorded shared home.
+- Confirm, review and retire typed career, health, savings, family and relationship intentions. Read the baseline and observed change without inventing causality or future outcomes.
+- Still bounded: no unrestricted free-text authority, guaranteed conception, medical simulation, adoption/custody, universal action coverage or assumed human retention. Major actions remain explicit.
+
+[Design, limits and acceptance](docs/life-without-dead-ends.md).
 
 ## v0.26.0 — Life Threads
 

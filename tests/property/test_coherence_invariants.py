@@ -585,3 +585,18 @@ def test_word_is_bond_calendar_and_atomicity(seed):
         agency.decide(world, actions, 0, offer["offer_digest"])
     assert world.model_dump_json() == saved
     assert agency.status(WorldState.model_validate_json(saved))["contracts"]["day_used_through"] == 365
+
+@pytest.mark.parametrize("kind",["pregnancy_partner","pregnancy_self"])
+def test_negotiated_pregnancy_refusal_never_creates_child(kind):
+    from aetherweave.simulation import everyday_agency as a, life_extensions as x
+    from test_life_extensions_v027 import interested, do
+    w=interested()
+    do(w,"family_talk","n")
+    w.characters["n"].health.stress_load=.9
+    core=w.model_dump(exclude={"event_log"})
+    quote=do(w,kind,"n")
+    assert quote["impacts"]["accepted"]==quote["impacts"]["pregnancy"]==0
+    assert not x.pregnancy_records(w)
+    assert w.current_year==core["current_year"]
+    assert set(w.characters)==set(core["characters"])
+    a.validate_committed_world(w)

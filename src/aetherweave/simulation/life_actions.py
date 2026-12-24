@@ -1,7 +1,7 @@
 """Structured, composable player intentions; bounded authority, not free-text edits."""
 from __future__ import annotations
 from typing import Literal
-from aetherweave.simulation import everyday_agency, shared_journeys
+from aetherweave.simulation import everyday_agency, shared_journeys, life_extensions
 
 Kind = Literal["everyday", "journey", "proposal"]
 ACTION = "life_action_decide"
@@ -43,9 +43,11 @@ def catalog(world):
             "home": "buy_title with exact location, then move_home. A generic asset does not establish ownership.",
             "study": "course for a vocational certificate, then apply_job if eligible. project requires employment.",
             "support": "care_visit for time with a willing adult, gift_support for money. Never replace one with the other.",
-            "family_planning": "Unsupported. A wedding never authorizes pregnancy, adoption or children. Preserve existing recorded family ties.",
+            "family_planning": "Use family_talk, then a separately confirmed pregnancy_self or pregnancy_partner attempt. Pregnancy uses an explicit fictional gestational role and independent partner response; only a later confirmed annual turn may record birth. No adoption mechanic yet.",
             "romantic_conversation": "Use marriage_talk to invite an adult partner to discuss the future; private_intimacy is a separately consented, non-graphic private event. Neither implies engagement or parenthood. Respect refusal.",
             "household": "Accepted proposal, then wedding, then share_home at your occupied studio. Each invitation has its own answer.",
+            "parenting": "Use parent_time or child_learning with your exact recorded minor child ID. Household_work requires a shared household. No automatic custody or relocation.",
+            "intentions": "Set or clear a confirmed personal intention: career, health, savings, family or relationship. Status shows measured baseline and present value; no guarantee.",
             "bills": "set_limit for all personal plans this year, pay_bill for exact invoice cents, budget_cents for this plan only.",
             "clarify": "Resolve names, amounts, scope and timing before preview. Distinguish missing mechanics, blocked prerequisites and a participant declining."
         },
@@ -89,6 +91,7 @@ def decide(world, kind, parameters, offer_digest):
 def validate_committed_world(world):
     everyday_agency.validate_committed_world(world)
     shared_journeys.validate_committed_world(world)
+    life_extensions.validate(world)
 
 
 def verify_transition(before, after, action, args):
@@ -101,3 +104,4 @@ def verify_transition(before, after, action, args):
         actual, actual_args = action, args
     everyday_agency.verify_transition(before, after, actual, actual_args)
     shared_journeys.verify_transition(before, after, actual, actual_args)
+    life_extensions.verify_transition(before,after,action)
