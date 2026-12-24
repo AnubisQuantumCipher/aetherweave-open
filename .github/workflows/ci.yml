@@ -148,6 +148,7 @@ jobs:
       - run: node test-relationship-journey-hosted.mjs
       - run: node test-review-remediation.mjs
       - run: node test-chronicle.mjs
+      - run: node test-living-choices.mjs
       - uses: astral-sh/setup-uv@v5
       - name: Enduring Generations hosted campaign
         run: |

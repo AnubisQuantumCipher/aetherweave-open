@@ -1,4 +1,4 @@
-# Start your own life (v0.20.0 prerelease)
+# Start your own life (v0.21.0 prerelease)
 
 AetherWeave is a fictional, player-controlled life simulation. You can ask
 questions, recall memories and talk through choices without moving time.
@@ -46,16 +46,16 @@ Once the chosen prerelease is published, in an empty directory with Python
 3.11 or newer, download its exact versioned wheel and qualification manifest:
 
 ```sh
-base=https://github.com/AnubisQuantumCipher/aetherweave-open/releases/download/v0.20.0
-curl --fail --location --output aetherweave-0.20.0-py3-none-any.whl "$base/aetherweave-0.20.0-py3-none-any.whl"
+base=https://github.com/AnubisQuantumCipher/aetherweave-open/releases/download/v0.21.0
+curl --fail --location --output aetherweave-0.21.0-py3-none-any.whl "$base/aetherweave-0.21.0-py3-none-any.whl"
 curl --fail --location --output qualification-manifest.json "$base/qualification-manifest.json"
 python3 - <<'PY'
 import hashlib, json, pathlib
-wheel = pathlib.Path("aetherweave-0.20.0-py3-none-any.whl")
+wheel = pathlib.Path("aetherweave-0.21.0-py3-none-any.whl")
 manifest = json.loads(pathlib.Path("qualification-manifest.json").read_text())
 entry = manifest["artifacts"][wheel.name]
 if (manifest["repository"] != "AnubisQuantumCipher/aetherweave-open"
-        or manifest["tag"] != "v0.20.0"
+        or manifest["tag"] != "v0.21.0"
         or entry["bytes"] != wheel.stat().st_size
         or entry["digest"] != "sha256:" + hashlib.sha256(wheel.read_bytes()).hexdigest()):
     raise SystemExit("Wheel verification failed: do not install")
@@ -63,7 +63,7 @@ print("Verified release wheel bytes")
 PY
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install './aetherweave-0.20.0-py3-none-any.whl[mcp,web]'
+python -m pip install './aetherweave-0.21.0-py3-none-any.whl[mcp,web]'
 aetherweave --help
 ```
 
@@ -85,7 +85,7 @@ documented compatible transfer paths.
 
 1. Create a fresh life explicitly, then read the name, age/year and
    saved revision. Ask what your available choices are; do not advance.
-2. Ask why a suggested choice matters, then select one actual offered plan,
+2. Ask for contextual suggestions (or say “focus on finances”, “focus on relationships”, or “show every eligible plan”). Ask why a suggested choice matters, then select one actual offered plan,
    with its current revision and (in shared Sites) current generation.
 3. Confirm the exact action once, read the resulting committed revision,
    and only then describe what occurred.

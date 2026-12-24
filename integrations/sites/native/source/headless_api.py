@@ -143,12 +143,12 @@ def play_planned_year(revision: Revision, plan_id: Annotated[str, Field(max_leng
 def _conversation_blocked(state: Session) -> bool:
     return state.revision >= 1000 or state.legacy is not None or (state.favor is not None and state.favor.offered)
 
-def voice_plan(plan_id: Annotated[str, Field(max_length=80)] = "", target_id: Annotated[str, Field(max_length=200)] = "") -> dict[str, Any]:
+def voice_plan(plan_id: Annotated[str, Field(max_length=80)] = "", target_id: Annotated[str, Field(max_length=200)] = "", focus: Literal["", "career", "finances", "health", "relationships", "education", "skills", "family"] = "") -> dict[str, Any]:
     """Read up to three eligible fictional plans or inspect one exact plan. Discuss actual tradeoffs; never estimate a specific future outcome. Ask the player to explicitly choose before committing a year."""
     with _session() as state:
         if state.world is None:
             return {"stage":"start","revision":0,"choices":[]}
-        return conversation.voice_plan(state.world,state.revision,plan_id,target_id,blocked=_conversation_blocked(state))
+        return conversation.voice_plan(state.world,state.revision,plan_id,target_id,blocked=_conversation_blocked(state), focus=focus)
 
 
 def inspect_contact(target_id: Annotated[str, Field(min_length=1,max_length=200)], topic: Annotated[str, Field(max_length=200)] = "", memory_year: Annotated[int, Field(strict=True,ge=1800,le=5000)] | None = None) -> dict[str, Any]:

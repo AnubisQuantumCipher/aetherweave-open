@@ -124,13 +124,32 @@ def guide(world: WorldState, choices: list[dict], path: dict) -> dict:
             add("health_focus")
             add("social_time")
         else:
-            if char.health.stress_load >= 0.55 or char.health.vitality < 60.0:
+            if char.health.stress_load >= 0.55:
                 add("restore_balance")
-            if char.finances.debt_principal > char.finances.liquid_savings:
+            if char.health.vitality < 60.0 or char.health.mental_stability < 60.0:
+                add("health_focus")
+            goal = world.shared_ambition
+            if goal is not None and goal.status == "active" and goal.current_terms.protagonist_id == char.id:
                 add("financial_focus")
-            add("education_study")
-            add(bonds[0] if bonds else "family_time")
-            add("career_push")
+                add("bond:" + goal.current_terms.participant_id)
+            if char.finances.debt_principal > 0 or (age >= 18 and char.finances.liquid_savings < 10000):
+                add("financial_focus")
+            # Do not always front-load higher education or the first contact.
+            # A recorded due promise is more relevant than an arbitrary bond.
+            due_targets = sorted({e.involved[1] for e in relationships._pending(world).values()
+                                  if len(e.involved) == 2 and e.involved[0] == char.id
+                                  and int(e.impacts["due_year"]) == world.current_year})
+            for target in due_targets:
+                add("bond:" + target)
+            last = recent[0].get("plan_id") if recent else None
+            if last is None and recent and recent[0].get("title") == "Career decision":
+                last = "career_push"
+            priorities = ["financial_focus", "career_push", "education_study", "social_time",
+                          bonds[0] if bonds else "family_time"]
+            for key in priorities:
+                if key != last:
+                    add(key)
+            add(last or "")
         for key in ("health_focus", "family_time", "social_time", "restore_balance", "financial_focus", "education_work"):
             add(key)
         for choice in choices:

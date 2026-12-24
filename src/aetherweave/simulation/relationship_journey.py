@@ -228,8 +228,18 @@ def invitation_blocker(world: WorldState, target: str) -> str | None:
         known = recorded_commitment_contacts(world, p)
         detail = (" Recorded marker involving " + ", ".join(x["name"] for x in known) + ".") if known else " No named counterpart is established by the blocking marker."
         return "Your character has an existing recorded relationship; this invitation cannot start a second partnership." + detail
-    if p == target or not _adult(world, target) or _kin(world, p, target):
-        return "Only distinct living non-kin adults may participate."
+    if p == target:
+        return "A dating invitation requires another person."
+    person = world.characters.get(target)
+    if person is None or person.id != target:
+        return "This contact does not resolve to a recorded person."
+    if person.death_year is not None:
+        return "This contact is deceased."
+    age = world.current_year - person.birth_year
+    if age < 18:
+        return f"This contact is {age} years old in the recorded year; dating requires a living adult age 18 or older."
+    if _kin(world, p, target):
+        return "This contact is excluded by the recorded kinship rules."
     if world.graph.get(p, target) is None or world.graph.get(target, p) is None:
         return "Known reciprocal contact required."
     if _legacy_commitment(world, target):

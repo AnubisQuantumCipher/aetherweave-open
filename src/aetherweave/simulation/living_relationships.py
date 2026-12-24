@@ -78,7 +78,9 @@ def contacts(world: WorldState) -> list[dict[str, Any]]:
         assert rel is not None
         ranked.append((-rel.salience, target))
     return [
-        {"id": i, "name": world.characters[i].name, "alive": _live(world, i)}
+        {"id": i, "name": world.characters[i].name, "alive": _live(world, i),
+         "age": (world.characters[i].death_year if world.characters[i].death_year is not None
+                 else world.current_year) - world.characters[i].birth_year}
         for _, i in sorted(ranked)[:MAX_CONTACTS]
     ]
 
@@ -216,6 +218,7 @@ def scene(world: WorldState, target: str, topic: str = "") -> dict[str, Any]:
     goal_blocker = ambition.participant_blocker(world, target)
     return {
         "contact_id": target, "name": npc.name, "year": world.current_year, "alive": active,
+        "age": (npc.death_year if npc.death_year is not None else world.current_year) - npc.birth_year,
         "invitation_blocker": invitation_blocker,
         "shared_goal_participant_blocker": goal_blocker,
         "reply": reply, "reply_is_simulated": True, "trust": round(trust, 2),

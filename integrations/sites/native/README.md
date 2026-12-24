@@ -92,6 +92,16 @@ Install the supported MCP 1.x transport using the declared extras or lockfile. T
 
 Use the [player quickstart](../../../docs/player-quickstart.md). The contact scene includes the exact invitation blocker and shared-goal participant prerequisite; the latter is not a full preview or consent. The UI requires explicit eligibility data, not assumptions. A standalone dashboard entry offers a read-only load; if a host cannot render it, ask the same connected plugin for plain text or open the same signed-in Site. A refused read never queues a decision. Actual browser and iframe emulation qualify the software only; independent real accounts and physical speech clients remain separate.
 
+## v0.21.0 — Living Choices
+
+Normal MCP status, recap and returned playing cards hide the old generic
+year-choice menu. Use `voice_plan` for up to three actual offers, optionally
+filtered by focus or contact, and `year_plan` for all offers. Confirm the
+exact plan via `play_planned_year`. No read advances the simulation.
+Contact eligibility includes recorded ages and specific reasons. The stored
+classic cards and old explicitly selected compatibility actions remain
+unchanged. This is a presentation change, not a new financial/family schema.
+
 ## v0.20.0 — The Living Chronicle
 
 show_life_card, family_tree, relationship_contacts and

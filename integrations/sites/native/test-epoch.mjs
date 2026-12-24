@@ -36,7 +36,7 @@ try {
  owner='epoch-owner';const initial=await card();assert.equal(initial.epoch,'initial');assert.equal(await marker(),null);
  denied(await request('start_life',{seed:42}));
  const first=ok(await request('start_life',{seed:42,epoch:initial.epoch}));const old=first.epoch;assert.equal(first.revision,1);assert.notEqual(old,'initial');
- const cached={revision:1,choice_id:first.card.choices[0].id,epoch:old};
+ const cached={revision:1,choice_id:ok(await request('show_life_card',{},'/play')).card.choices[0].id,epoch:old};
  const portable=ok(await save('export',{revision:1},old));assert.equal(Object.hasOwn(portable,'epoch'),false);
  denied(await save('erase',{revision:1,confirmation:'ERASE MY WORLD'},undefined));
  const erased=ok(await save('erase',{revision:1,confirmation:'ERASE MY WORLD'},old));assert.equal(await row(),null);assert.notEqual(erased.epoch,old);assert.equal((await marker()).epoch,erased.epoch);
@@ -54,7 +54,7 @@ try {
  const race=await Promise.all([request('start_life',{seed:12,epoch:empty.epoch}),save('import',portable,empty.epoch)]);
  assert.equal(race.filter(r=>r.status===200&&r.data.result?.isError!==true&&['completed','restored'].includes(r.value?.status)).length,1);assert.ok(await row());
  console.log('PASS pending erase refused, stale retry/cancel rejected, start/import race admits one');
- const current=await card(),rev=current.card.revision,epoch=current.epoch,choice_id=current.card.choices[0].id;
+ const current=await card(),rev=current.card.revision,epoch=current.epoch,choice_id=ok(await request('show_life_card',{},'/play')).card.choices[0].id;
  const collision=await Promise.all([request('play_one_year',{revision:rev,choice_id,epoch}),save('erase',{revision:rev,confirmation:'ERASE MY WORLD'},epoch)]);
  assert.equal(collision.filter(r=>r.status===200&&r.data.result?.isError!==true&&['completed','erased'].includes(r.value?.status)).length,1);
  const after=await card();assert.ok(after.card.stage==='start'||after.card.revision===rev+1);

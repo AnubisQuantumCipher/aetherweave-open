@@ -278,8 +278,18 @@ def participant_blocker(world: WorldState, target: str) -> str | None:
     """Read-only prerequisite, not a complete proposal or promise of acceptance."""
     if world.schema_version != 2 or getattr(world, "_historical_money_replay", False):
         return "New ambitions unavailable in frozen historical replay"
-    if target == world.protagonist_id or not _adult(world, world.protagonist_id) or not _adult(world, target):
-        return "Two distinct known living adult participants required"
+    if target == world.protagonist_id:
+        return "A shared ambition requires two distinct people."
+    if not _adult(world, world.protagonist_id):
+        return "Your character must be a living adult."
+    person = world.characters.get(target)
+    if person is None or person.id != target:
+        return "This participant does not resolve to a recorded person."
+    if person.death_year is not None:
+        return "This participant is deceased."
+    age = world.current_year - person.birth_year
+    if age < 18:
+        return f"This participant is {age} years old in the recorded year; shared financial goals require a living adult age 18 or older."
     return None
 
 

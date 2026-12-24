@@ -64,7 +64,7 @@ async def smoke() -> None:
                 "revision": state["revision"], "choice_id": "invent-child",
             })
             assert bad.isError and await call("show_life_card") == state
-            assert any(option["id"] == "social" for option in state["choices"])
+            assert state["choices"] == [] and state["next_year"]["shortlist_tool"] == "voice_plan"
             state = await call("play_one_year", revision=state["revision"], choice_id="social")
             assert state["year"] == original["year"] + 1
             assert "Social decision" in state["story"] or "spend time with friends and family" in state["story"]
