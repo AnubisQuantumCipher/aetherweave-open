@@ -39,7 +39,7 @@ def _kin(world,p,q):
     return excludes_romance(world.graph,FamilyTree.from_graph(world.graph,character_ids=world.characters),p,q)
 
 
-def _legacy_commitment(world,pid):
+def _legacy_commitment(world,pid,adopted_partner=None):
     # Conservative: legacy known or anonymous marriage is not a clearance to
     # create a second partnership. Older divorce support is not authoritative.
     if "marriage_year" in world.characters[pid].values_alignment:return True
@@ -51,11 +51,11 @@ def _legacy_commitment(world,pid):
         if "marriage" in kinds:return True
         if world.characters[other].death_year is not None:continue
         markers=[k for k in kinds if k in {"dating","romance","romantic_start","dating_end","romantic_end","breakup","divorce"}]
-        if markers and markers[-1] in {"dating","romance","romantic_start"}:return True
+        if markers and markers[-1] in {"dating","romance","romantic_start"} and other!=adopted_partner:return True
     return False
 
 
-def _legacy_commitment_at(world,pid,step):
+def _legacy_commitment_at(world,pid,step,adopted_partner=None):
     """Conservative historical eligibility; later unrelated unions remain legal.
 
     Graph provenance is chronological by year. Same-year legacy events can
@@ -93,8 +93,75 @@ def _legacy_commitment_at(world,pid,step):
         if "marriage" in kinds:return True
         death=world.characters[other].death_year
         if death is not None and death<year:continue
-        if kinds and kinds[-1] in {"dating","romance","romantic_start"}:return True
+        if kinds and kinds[-1] in {"dating","romance","romantic_start"} and other!=adopted_partner:return True
     return False
+
+
+# Organic romance requires both a genuine agent event and the matching
+# active graph marker, not a user-supplied romantic narrative or bare tag.
+# Existing saves have actor_id=None for these old agents. Their exact
+# description identifies the protagonist and target, with the target alone
+# in involved. The relationship edge additionally anchors both identities.
+_ROMANTIC_KINDS={"dating","romance","romantic_start","dating_end","romantic_end","breakup","divorce","marriage"}
+_ACTIVE_ORGANIC={"dating","romance","romantic_start"}
+
+
+def _organic_evidence(world,p,n,step=None):
+    edge=world.graph.get(p,n)
+    reverse=world.graph.get(n,p)
+    if edge is None or reverse is None or p==n or p not in world.characters or n not in world.characters:
+        return None
+    if len(world.event_log)>MAX_EVENTS:
+        return None
+    year=world.current_year if step is None else step.year
+    end=len(world.event_log) if step is None else step.proposal_event_index
+    if end is None:
+        return None
+    # For historical admission use only markers preceding the explicit
+    # acknowledgment. Later same-year history cannot fabricate consent.
+    histories=[]
+    for rel in (edge,reverse):
+        found=[]
+        for h in rel.history:
+            if step is not None and h.get("event_index")==step.event_index and str(h.get("kind","")).startswith("journey_"):
+                break
+            if h.get("kind") in _ROMANTIC_KINDS:
+                hy=h.get("year")
+                if type(hy) is not int:
+                    return None
+                if hy<=year:
+                    found.append(h)
+        histories.append(found)
+    forward,backward=histories
+    if not forward or forward[-1]["kind"] not in _ACTIVE_ORGANIC:
+        return None
+    if any(h["kind"]=="marriage" for h in forward+backward):
+        return None
+    if backward and backward[-1]["kind"] not in _ACTIVE_ORGANIC:
+        return None
+    mark=forward[-1]
+    source_year=mark["year"]
+    player,npc=world.characters[p],world.characters[n]
+    if source_year<max(player.birth_year,npc.birth_year)+18:
+        return None
+    if any(c.death_year is not None and c.death_year<source_year for c in (player,npc)):
+        return None
+    specs={
+        "dating":("agent:dating",["social","dating","dating_start"],f"Started dating {npc.name}",f"{player.name} starts seeing {npc.name}."),
+        "romance":("agent:dating",["social","dating","romance"],f"Falling for {npc.name}",f"{player.name} and {npc.name} grow closer — dating becomes romance."),
+        "romantic_start":("agent:social",["family","romance","partner_seed"],"Began a relationship",f"{player.name} starts seeing {npc.name}."),
+    }
+    origin,tags,title,description=specs[mark["kind"]]
+    matches=[i for i,e in enumerate(world.event_log[:end]) if e.year==source_year and e.origin==origin
+        and e.tags==tags and e.title==title and e.description==description and e.involved==[n]
+        and e.actor_id in (None,p)]
+    if len(matches)!=1:return None
+    # No later organically recorded end of this specific pair before consent.
+    i=matches[0]
+    if any(e.origin=="agent:dating" and e.involved==[n] and e.tags==["social","dating","dating_end"]
+           for e in world.event_log[i+1:end]):
+        return None
+    return i
 
 
 def _positive(world,index,player,target):
@@ -103,12 +170,13 @@ def _positive(world,index,player,target):
     direct=e.origin=="rule:living_relationships" and e.tags in (["living_relationship","appreciate"],["living_relationship","kept"]) and e.involved==[player,target]
     annual=e.origin=="rule:engine" and e.tags[:1]==["player_action"] and len(e.tags)>1 and e.tags[1] in {"family","social"} and target in e.involved
     moment=e.origin=="rule:living_moments" and e.tags[:2]==["living_moment","completed"] and e.involved==[player,target] and e.impacts.get("enjoyment",0)>0
-    if not (direct or annual or moment):return False
+    travel=e.origin=="rule:shared_journeys" and e.tags[:3]==["shared_journey","travel","completed"] and e.involved==[player,target] and e.impacts.get("enjoyment",0)>0
+    if not (direct or annual or moment or travel):return False
     # Authentic simulation source event AND specifically linked positive NPC
     # memory. Money gifts, promises not yet kept, mere score, secret claims,
     # shared financial goals and narrative statements cannot qualify.
     return any(m.year==e.year and m.valence>0 and m.involved==[player,target] and f"event_index:{index}" in m.tags and
-               ((direct and m.tags[:2]==e.tags) or (annual and m.tags[:1]==["annual_contact"]) or (moment and m.tags[:2]==["living_moment","completed"]))
+               ((direct and m.tags[:2]==e.tags) or (annual and m.tags[:1]==["annual_contact"]) or (moment and m.tags[:2]==["living_moment","completed"]) or (travel and m.tags[:2]==["shared_journey","completed"]))
                for m in world.characters[target].memories)
 
 
@@ -129,6 +197,21 @@ def _marker_kind(step):
 def _marker(j,step,event):
     return {"kind":_marker_kind(step),"year":step.year,"delta_aff":0.0,"delta_trust":0.0,"summary":event.description,
             "event_index":step.event_index,"journey_id":j.journey_id,"actor_id":event.actor_id}
+
+
+def _organic_closure_marker(world,j,step):
+    """End the previously adopted legacy marker, without erasing it.
+
+    Explicit decline of the acknowledgment is not an invented breakup.
+    Only a later, authoritative journey closure supersedes the old marker.
+    """
+    first=j.steps[0]
+    if (first.response!="accept" or step.action not in {"withdraw","npc_end","close_impossible"}
+            or _organic_evidence(world,j.protagonist_id,j.participant_id,first)!=first.evidence_index):
+        return None
+    return {"kind":"romantic_end","year":step.year,"delta_aff":0.0,"delta_trust":0.0,
+            "summary":"explicit journey closed the adopted organic relationship",
+            "event_index":step.event_index,"journey_id":j.journey_id,"actor_id":_actor(j,step)}
 
 
 def _actor(j,step):
@@ -152,6 +235,8 @@ def validate_world(world: WorldState)->None:
         raise ValueError("Invalid journey identity or ruleset")
     if _kin(world,p,n):raise ValueError("Journey participants are kin")
     declared=[];expected=[];prior=None
+    first=j.steps[0]
+    organic = _organic_evidence(world,p,n,first)==first.evidence_index
     for step in j.steps:
         e=_ref(world,step.event_index);declared.append(step.event_index)
         if e.year!=step.year or e.origin!=ORIGIN or e.involved!=[p,n] or e.actor_id!=_actor(j,step) or e.tags!=_event_tags(j.journey_id,step.action,step.response,step.offer_digest,step.reason) or e.impacts:
@@ -161,10 +246,12 @@ def validate_world(world: WorldState)->None:
             if (request.year!=step.year or request.origin!=ORIGIN or request.involved!=[p,n] or request.actor_id!=p or
                 request.tags!=_event_tags(j.journey_id,step.action,"request",step.offer_digest,step.reason) or request.impacts or request.cause_id!=step.evidence_index or e.cause_id!=step.proposal_event_index):
                 raise ValueError("Invitation request evidence mismatch")
-            if not _positive(world,step.evidence_index,p,n) or not 0<=step.year-_ref(world,step.evidence_index).year<=3:
-                raise ValueError("Invitation lacks positive recorded contact")
+            if not (organic and step is first):
+                if not _positive(world,step.evidence_index,p,n) or not 0<=step.year-_ref(world,step.evidence_index).year<=3:
+                    raise ValueError("Invitation lacks positive recorded contact")
             for pid in (p,n):
-                if _legacy_commitment_at(world,pid,step):raise ValueError("Historical invitation conflicts with recorded prior relationship")
+                partner=(n if pid==p else p) if organic else None
+                if _legacy_commitment_at(world,pid,step,partner):raise ValueError("Historical invitation conflicts with recorded prior relationship")
                 person=world.characters[pid]
                 if step.year-person.birth_year<18:raise ValueError("Minor in romantic journey")
                 d=person.death_year
@@ -187,7 +274,13 @@ def validate_world(world: WorldState)->None:
         expected.append(_marker(j,step,e));prior=step
     if len(set(declared))!=len(declared) or set(declared)!=events:raise ValueError("Missing or orphan journey events")
     if markers!={(p,n):expected,(n,p):expected}:raise ValueError("Journey directional relationship history mismatch")
-    if j.status in ACTIVE and (world.protagonist_id!=p or not _adult(world,p) or not _adult(world,n) or _legacy_commitment(world,p) or _legacy_commitment(world,n)):
+    if organic:
+        closing=_organic_closure_marker(world,j,j.steps[-1])
+        for a,b in ((p,n),(n,p)):
+            records=[h for h in world.graph.get(a,b).history if h.get("kind")=="romantic_end" and h.get("journey_id")==j.journey_id]
+            if records!=([closing] if closing else []):
+                raise ValueError("Adopted organic closure marker mismatch")
+    if j.status in ACTIVE and (world.protagonist_id!=p or not _adult(world,p) or not _adult(world,n) or _legacy_commitment(world,p,n if organic else None) or _legacy_commitment(world,n,p if organic else None)):
         raise ValueError("Active journey has ineligible or conflicting participants")
 
 
@@ -225,10 +318,6 @@ def invitation_blocker(world: WorldState, target: str) -> str | None:
         return "One explicit journey per world."
     if len(world.event_log)+2 >= MAX_EVENTS:
         return "Journey evidence capacity exhausted."
-    if _legacy_commitment(world, p):
-        known = recorded_commitment_contacts(world, p)
-        detail = (" Recorded marker involving " + ", ".join(x["name"] for x in known) + ".") if known else " No named counterpart is established by the blocking marker."
-        return "Your character has an existing recorded relationship; this invitation cannot start a second partnership." + detail
     if p == target:
         return "A dating invitation requires another person."
     person = world.characters.get(target)
@@ -243,7 +332,12 @@ def invitation_blocker(world: WorldState, target: str) -> str | None:
         return "This contact is excluded by the recorded kinship rules."
     if world.graph.get(p, target) is None or world.graph.get(target, p) is None:
         return "Known reciprocal contact required."
-    if _legacy_commitment(world, target):
+    organic = _organic_evidence(world,p,target) is not None
+    if _legacy_commitment(world, p,target if organic else None):
+        known = recorded_commitment_contacts(world, p)
+        detail = (" Recorded marker involving " + ", ".join(x["name"] for x in known) + ".") if known else " No named counterpart is established by the blocking marker."
+        return "Your character has an existing recorded relationship; this invitation cannot start a second partnership." + detail
+    if _legacy_commitment(world, target,p if organic else None):
         return "This contact has an existing recorded relationship; a new invitation is unavailable."
     return None
 
@@ -291,7 +385,8 @@ def preview(world: WorldState,target_id: str,action: str)->dict[str,Any]:
     if action=="withdraw":
         response,reason,evidence="withdraw","player_choice",j.steps[-1].event_index
     else:
-        evidence=_evidence(world,p,n,after)
+        organic_source = _organic_evidence(world,p,n) if action=="invite_date" else None
+        evidence=organic_source if organic_source is not None else _evidence(world,p,n,after)
         if evidence is None:
             response,reason="refuse","missing_positive_contact"
         else:
@@ -307,6 +402,9 @@ def preview(world: WorldState,target_id: str,action: str)->dict[str,Any]:
             else:response,reason="accept","recorded_readiness"
     offer={"target_id":n,"protagonist_id":p,"action":action,"year":world.current_year,"journey_digest":j.digest() if j else None,
            "evidence_index":evidence,"response":response,"reason":reason}
+    if action=="invite_date" and organic_source is not None:
+        offer["existing_recorded_romance"]=True
+        offer["acknowledgment_note"]="Existing recorded relationship; this asks the same partner for an independent acknowledgment, not a second relationship."
     # Same-year change of attitudes invalidates even a coincidentally identical
     # answer; financial status intentionally excluded.
     incoming=world.graph.get(n,p);outgoing=world.graph.get(p,n)
@@ -327,10 +425,12 @@ def _install(world,new,events):
     trial=world.model_copy(deep=False);trial.graph=world.graph.model_copy(deep=True)
     trial.event_log=[*world.event_log,*events];trial.relationship_journey=new
     step=new.steps[-1];event=trial.event_log[step.event_index]
+    closure=_organic_closure_marker(trial,new,step)
     for a,b in ((new.protagonist_id,new.participant_id),(new.participant_id,new.protagonist_id)):
         edge=trial.graph.get(a,b)
         if edge is None:raise ValueError("Missing reciprocal relationship")
         edge.history.append(_marker(new,step,event))
+        if closure is not None:edge.history.append(dict(closure))
     validate_world(trial)
     world.graph,world.event_log,world.relationship_journey=trial.graph,trial.event_log,new
     return event
@@ -345,11 +445,14 @@ def decide(world: WorldState,target_id: str,action: str,offer_digest: str)->Even
     if action=="withdraw":
         desc="The player ended the fictional relationship. No blame or payment is inferred.";status_value="withdrawn";actor=p;cause=evidence
     else:
-        proposal=_append(world,events,jid,p,n,action,"request",offer_digest,reason,p,evidence,"Player explicitly asked about a fictional relationship step.")
+        proposal=_append(world,events,jid,p,n,action,"request",offer_digest,reason,p,evidence,
+            "Player explicitly asked the existing fictional partner to acknowledge their recorded relationship."
+            if offer.get("existing_recorded_romance") else "Player explicitly asked about a fictional relationship step.")
         actor=n;cause=proposal
         if action=="invite_date":status_value="dating" if response=="accept" else "declined"
         else:status_value="committed" if response=="accept" else "dating"
-        desc=f"{name} {'accepted' if response=='accept' else 'declined'} the {'dating invitation' if action=='invite_date' else 'relationship commitment'}: {reason.replace('_',' ')}. This is not marriage."
+        subject="existing relationship acknowledgment" if offer.get("existing_recorded_romance") else ("dating invitation" if action=="invite_date" else "relationship commitment")
+        desc=f"{name} {'accepted' if response=='accept' else 'declined'} the {subject}: {reason.replace('_',' ')}. This is not marriage."
     idx=_append(world,events,jid,p,n,action,response,offer_digest,reason,actor,cause,desc)
     step=JourneyStep(action=action,response=response,reason=reason,year=year,evidence_index=evidence,proposal_event_index=proposal,event_index=idx,offer_digest=offer_digest)
     updated=RelationshipJourney(journey_id=jid,protagonist_id=p,participant_id=n,start_year=j.start_year if j else year,status=status_value,steps=[*(j.steps if j else []),step])
@@ -407,10 +510,17 @@ def verify_journey_transition(before: WorldState,after: WorldState,action: str)-
     if action=="relationship_journey_decide":
         if before.current_year!=after.current_year:raise ValueError("Relationship invitation changed time")
         expected=before.graph.model_copy(deep=True);step=new.steps[-1];event=after.event_log[step.event_index]
+        closure=_organic_closure_marker(after,new,step)
         for a,b in ((new.protagonist_id,new.participant_id),(new.participant_id,new.protagonist_id)):
             expected.get(a,b).history.append(_marker(new,step,event))
+            if closure is not None:expected.get(a,b).history.append(dict(closure))
         if after.graph!=expected or before.model_dump(exclude={"relationship_journey","event_log","graph"})!=after.model_dump(exclude={"relationship_journey","event_log","graph"}):raise ValueError("Explicit invitation changed unrelated state")
         if len(after.event_log)-len(before.event_log)!=(2 if step.action in {"invite_date","commit_relationship"} else 1):raise ValueError("Unexpected invitation event count")
+        # Explicit transition can be checked against the authoritative current
+        # preview, including whether the legacy exception was justified.
+        trial=before.model_copy(deep=True)
+        decide(trial,new.participant_id,step.action,step.offer_digest)
+        if trial.model_dump()!=after.model_dump():raise ValueError("Journey response differs from exact replay")
 
 
 def verify_journey_persistence(before: WorldState,after: WorldState)->None:

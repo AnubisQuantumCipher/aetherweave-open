@@ -6,11 +6,12 @@ PetsAgent: GriefAgent already accumulates the emotional weight of a
 bonded NPC's death, but it does not represent the social ritual of
 showing up to a funeral. FuneralAgent fills that gap.
 
-Scan contract: at each tick, look at events in ``world.event_log`` whose
-``year == current tick year`` AND whose ``tags`` contain ``loss`` but
-NOT ``pet``. If at least one such event exists AND no ``Funeral
-attended`` event has already been emitted for the same year, emit
-exactly one Funeral event tagged ``funeral`` + ``ritual`` with a
+Corrected schema-2 scan: require a current-year, specifically involved
+GriefAgent loss with a known human's recorded death in the prior year.
+The funeral links the exact grief event index, protagonist and deceased.
+The historical schema-1 scan is retained solely for frozen replay: it accepts
+a same-year non-pet loss tag. In either version no second funeral is emitted
+for the same year; the funeral event is tagged ``funeral`` + ``ritual`` with a
 one-year ripple horizon and a small negative ``mental_stability``
 impact (the day-of dip — not the long grief tail, which GriefAgent
 owns separately).
@@ -51,6 +52,34 @@ class FuneralAgent(AgentBase):
     def tick(self, world: WorldState, year: int, rng_factory: RngFactory) -> list[Event]:
         _ = rng_factory("funeral")  # reserved — keeps determinism contract honest
 
+        if world.schema_version >= 2:
+            # A loss label alone could mean money, a breakup, or generic
+            # narration. Only a concrete recorded grief reaction to the death
+            # of a known human supplies a legitimate funeral cause.
+            if any(ev.year == year and "funeral" in ev.tags for ev in world.event_log):
+                return []
+            actor = world.protagonist_id
+            for index, ev in enumerate(world.event_log):
+                if (ev.year != year or ev.origin != "agent:grief"
+                        or "loss" not in ev.tags or "grief" not in ev.tags
+                        or "pet" in ev.tags or len(ev.involved) != 1):
+                    continue
+                person = world.characters.get(ev.involved[0])
+                if person is None or person.id == actor or person.death_year != year - 1:
+                    continue
+                if world.graph.get(actor, person.id) is None and world.graph.get(person.id, actor) is None:
+                    continue
+                return [Event(
+                    year=year, category="family", title="Funeral attended",
+                    description=f"Attended the funeral of {person.name}.",
+                    impacts={"mental_stability": _FUNERAL_MENTAL_DELTA},
+                    tags=["funeral", "ritual"],
+                    involved=[actor, person.id], actor_id=actor, cause_id=index,
+                    ripple_horizon=_FUNERAL_RIPPLE_HORIZON, origin="agent:funeral",
+                )]
+            return []
+
+        # Historical schema-1 replay: preserve the original ungrounded tag path.
         has_human_loss = False
         already_held = False
         for ev in world.event_log:

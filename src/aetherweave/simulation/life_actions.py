@@ -1,0 +1,92 @@
+"""Structured, composable player intentions; bounded authority, not free-text edits."""
+from __future__ import annotations
+from typing import Literal
+from aetherweave.simulation import everyday_agency, shared_journeys
+
+Kind = Literal["everyday", "journey", "proposal"]
+ACTION = "life_action_decide"
+_KEYS = {
+    "everyday": {"actions", "budget_cents"},
+    "journey": {"target_id", "days", "scope", "mode", "budget_cents"},
+    "proposal": {"target_id"},
+}
+_ACTIONS = {"everyday": "everyday_agency_decide", "journey": "shared_journey_decide",
+            "proposal": "marriage_proposal_decide"}
+
+
+def _check(kind, parameters):
+    if type(kind) is not str or kind not in _KEYS or type(parameters) is not dict or set(parameters) != _KEYS[kind]:
+        raise ValueError("Choose a supported action kind and its exact documented parameters.")
+
+
+def catalog(world):
+    """Discover available mechanics, including previously supported entry points."""
+    return {
+        "year": world.current_year,
+        "read_only": True,
+        "kinds": [
+            {"kind": "everyday", "parameters": sorted(_KEYS["everyday"]),
+             "description": "Compose ordered self-directed actions across health, leisure, study, work and finances.",
+             "availability": everyday_agency.status(world),
+             "example": {"actions": [{"kind":"rest","subject":"","minutes":60,"amount_cents":0}], "budget_cents":0},
+             "step_contract":"Every step has exactly kind, subject, integer minutes and integer amount_cents. Use the catalog IDs or an allowed plain recreation label; amount_cents is nonzero only for debt or exact gift."},
+            {"kind": "journey", "parameters": sorted(_KEYS["journey"]),
+             "description": "Preview a fictional trip of 1–30 days, leave, independent participant preferences and exact expenses.",
+             "availability": shared_journeys.status(world),
+             "parameter_contract":{"target_id":"Exact existing person ID (own ID for solo)", "days":"integer 1–30", "scope":["local","domestic","international"], "mode":["solo","social","date"], "budget_cents":"integer 0–10000000"},
+             "example":{"target_id":world.protagonist_id,"days":7,"scope":"international","mode":"solo","budget_cents":500000}},
+            {"kind": "proposal", "parameters": sorted(_KEYS["proposal"]),
+             "description": "Ask an eligible adult partner to marry; acceptance records engagement, not a wedding.",
+             "parameter_contract":{"target_id":"Exact recorded adult partner ID"}},
+        ],
+        "existing_routes": [
+            {"intent":"annual change or education/career progression","preview":"year_plan or voice_plan","commit":"play_planned_year"},
+            {"intent":"specific relationship or family interaction","preview":"relationship_scene","commit":"relationship_interact"},
+            {"intent":"specific local outing with known contact","preview":"preview_living_moment","commit":"living_moment_decide"},
+            {"intent":"dating invitation or serious commitment","preview":"preview_relationship_journey","commit":"relationship_journey_decide"},
+            {"intent":"shared home-readiness agreement","preview":"preview_shared_ambition","commit":"shared_ambition_propose / shared_ambition_decide"},
+        ],
+        "instruction": "Translate natural-language intentions into one or more actual eligible mechanics. Explain the exact result and ask confirmation before every write. If none directly meets the intent, explain the missing mechanic and offer only genuine alternatives; do not invent outcomes, silently substitute, or advance a year.",
+    }
+
+
+def preferences(world, target_id, scope):
+    return shared_journeys.preferences(world, target_id, scope)
+
+
+def preview(world, kind, parameters):
+    _check(kind, parameters)
+    if kind == "everyday":
+        result = everyday_agency.preview(world, **parameters)
+    elif kind == "journey":
+        result = shared_journeys.preview(world, **parameters)
+    else:
+        result = shared_journeys.preview_proposal(world, **parameters)
+    return {**result, "kind": kind, "parameters": parameters, "read_only": True,
+            "instruction":"Ask for explicit confirmation of this exact outcome, budget, participant and digest. No fictional year advances."}
+
+
+def decide(world, kind, parameters, offer_digest):
+    _check(kind, parameters)
+    if kind == "everyday":
+        return everyday_agency.decide(world, **parameters, offer_digest=offer_digest)
+    if kind == "journey":
+        return shared_journeys.decide(world, **parameters, offer_digest=offer_digest)
+    return shared_journeys.decide_proposal(world, **parameters, offer_digest=offer_digest)
+
+
+def validate_committed_world(world):
+    everyday_agency.validate_committed_world(world)
+    shared_journeys.validate_committed_world(world)
+
+
+def verify_transition(before, after, action, args):
+    if action == ACTION:
+        k, p = args["kind"], args["parameters"]
+        _check(k, p)
+        actual = _ACTIONS[k]
+        actual_args = {**p, "offer_digest": args["offer_digest"]}
+    else:
+        actual, actual_args = action, args
+    everyday_agency.verify_transition(before, after, actual, actual_args)
+    shared_journeys.verify_transition(before, after, actual, actual_args)

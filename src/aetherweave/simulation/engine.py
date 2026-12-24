@@ -678,6 +678,12 @@ class Director:
         #    ``templated_narrate`` when ``self.llm`` is None / NullLLM /
         #    raises — so determinism + offline mode keep working while a
         #    real client lights up LLM prose with zero extra wiring.
+        if corrected:
+            # Select the canonical template beat on every corrected annual
+            # commit, even with an optional LLM or no narrative weaver. The
+            # receipt belongs to the staged life, not to a presentation call.
+            from aetherweave.agents.inner_voice import record_annual_voice
+            record_annual_voice(ws,year)
         if self.weaver is not None:
             narrative = self.weaver.narrate_with_llm(
                 world=ws,
@@ -1202,7 +1208,8 @@ def living_children_of_protagonist(world: WorldState) -> list[Character]:
     out: list[Character] = []
     for cid in tree.children_of(world.protagonist_id):
         child = world.characters.get(cid)
-        if child is None or child.death_year is not None:
+        if (child is None or child.death_year is not None
+                or (world.schema_version >= 2 and child.birth_year > world.current_year)):
             continue
         out.append(child)
     out.sort(key=lambda c: (c.birth_year, c.id))

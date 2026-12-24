@@ -254,6 +254,63 @@ def rotate_line(
     return pool[base]
 
 
+VOICE_PROSE_FLOOR = 0.5
+
+
+def record_annual_voice(world: WorldState, year: int) -> None:
+    """Commit the annual perception receipt once, inside the staged year.
+
+    A rendered beat uses the final perceived council, not the truth tally.
+    Exclude the last five selected beats (not five calendar years), then
+    retain the current receipt plus those five. Silence does not age the
+    window. Optional LLM prose cannot modify this deterministic template.
+    """
+    if world.schema_version != 2:
+        return
+    from aetherweave.agents.fog_of_self import compute_self_fog
+    from aetherweave.models.state import InnerVoiceBeat, InnerVoiceRotation
+
+    previous=world.inner_voice_rotation
+    recent=[]
+    if previous is not None and previous.owner_id==world.protagonist_id:
+        if previous.last_year>=year:
+            raise ValueError("Inner-voice annual receipt is not strictly advancing")
+        recent=list(previous.recent[-5:])
+    council=summon_council(world,year,fog=compute_self_fog(world.protagonist()))
+    if council and council[0].intensity>=VOICE_PROSE_FLOOR:
+        top=council[0]
+        avoid={_VOICE_LINES[beat.voice_id][2][beat.line_index].lower() for beat in recent}
+        line=rotate_line(world,year,top.voice_id,avoid)
+        recent.append(InnerVoiceBeat(year=year,voice_id=top.voice_id,
+                                    line_index=_VOICE_LINES[top.voice_id][2].index(line)))
+    elif previous is not None and previous.owner_id==world.protagonist_id:
+        # Preserve all six available historical receipts on a silent year;
+        # next voiced year still excludes the last five.
+        recent=list(previous.recent)
+    world.inner_voice_rotation=InnerVoiceRotation(
+        owner_id=world.protagonist_id,last_year=year,recent=recent)
+
+
+def annual_voice_sentence(world: WorldState, year: int) -> tuple[bool, str | None]:
+    """Read the committed template beat, including a silent year.
+
+    The current year increments immediately after the annual turn. A replay
+    using that incremented year still reads the just-completed receipt. An
+    older beat that was evicted cannot be reconstructed from current traits.
+    """
+    receipt=world.inner_voice_rotation
+    if receipt is None or receipt.owner_id!=world.protagonist_id:
+        return False,None
+    actual=receipt.last_year if (year==world.current_year and year==receipt.last_year+1) else year
+    if actual>receipt.last_year:
+        return False,None
+    beat=next((x for x in receipt.recent if x.year==actual),None)
+    if beat is None:
+        return True,None
+    name,_,pool=_VOICE_LINES[beat.voice_id]
+    return True,f"“{pool[beat.line_index]}” — {name}, from somewhere underneath."
+
+
 def _voice(world: WorldState, year: int, voice_id: str, intensity: float) -> InnerVoice:
     name, stance, _pool = _VOICE_LINES[voice_id]
     return InnerVoice(

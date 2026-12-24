@@ -1,10 +1,38 @@
 # AetherWeave: Sovereign Life Simulator
 
-> **v0.23.0 · Living Moments.** Plan specific fictional outings, negotiate independent responses and experience measured within-year activities with the people in your life. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.23.0) · [Player quickstart](docs/player-quickstart.md).
+> **v0.24.0 · Living Intentions.** Compose meaningful everyday decisions, arrange shared journeys and propose marriage through exact, consent-aware fictional actions. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.24.0) · [Player quickstart](docs/player-quickstart.md).
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
+
+## v0.24.0 — Living Intentions
+
+- Discover actual game capabilities with `life_action_catalog`, preview an exact
+  structured plan with `preview_life_action`, and confirm it with
+  `life_action_decide`. Combine one to four everyday actions: exercise, rest,
+  practice skills, hobbies, study, work, budget, apply for catalog jobs, repay
+  fictional debt, give an exact player-specified amount to a known eligible contact, buy modeled aggregate assets, or choose a named generic recreational activity (bounded stress effect, not invented specialist achievement).
+- Ask a known adult contact for travel preferences, derived from their current
+  personality and stress, rather than an invented lifelong dream. Plan a
+  1–30-day shared or solo fictional journey with measured duration, leave,
+  synthetic destination and expense quote; the partner makes an independent
+  response and may offer a shorter eligible trip. No real bookings.
+- Separately preview a marriage proposal. An independent acceptance after
+  recorded serious commitment and positive shared journey evidence is
+  engagement, not marriage. Decline is a valid modeled outcome.
+- Confirmed same-year plans record causal evidence and measured effects without
+  advancing the annual clock. Unknown transport arguments are rejected rather
+  than silently ignored. Existing annual plans and local outings remain.
+- Corrected newly generated family-loss narration and funeral attribution;
+  organically recorded actual adult/non-kin romances can be acknowledged
+  through a fresh independently decided invitation rather than being stranded.
+- Not unrestricted roleplay: choices require implemented mechanics. The
+  catalog distinguishes available routes and contextual refusals and describes
+  genuine alternatives without pretending unsupported outcomes occurred.
+  Existing finite revision and activity limits still apply.
+
+See [Living Intentions acceptance scope](reports/living_intentions_v0.24.0.md).
 
 ## v0.23.0 — Living Moments
 

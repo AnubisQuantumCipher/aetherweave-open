@@ -32,8 +32,12 @@ def test_curator_respects_age_gate():
         picked = curator.pick(ws, age=age, rng=r)
         if picked is None:
             continue
-        # Find the template by title (titles are unique in the catalog).
-        tpl = next(t for t in curator.catalog() if t.title == picked.title)
+        # Resolve the version-specific rendered title against the full
+        # catalog, not the eligible subset. This independently tests the
+        # age gate even when corrected rules reframe a template's prose.
+        matches = [t for t in curator.catalog() if curator._render(ws, age, t).title == picked.title]
+        assert len(matches) == 1
+        tpl = matches[0]
         assert tpl.age_min <= age <= tpl.age_max
 
 

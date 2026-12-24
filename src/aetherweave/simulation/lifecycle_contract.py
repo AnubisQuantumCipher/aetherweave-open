@@ -45,6 +45,19 @@ def verify_lifecycle_transition(before: WorldState, after: WorldState, action: s
         return
     annual = action in {"play_one_year", "play_planned_year"}
     succession = action == "continue_as_heir"
+    # Receipt is a pure, annual-only perception projection over the final
+    # simulation state. Every same-year action (including succession) must
+    # preserve it exactly. A new protagonist starts their sequence at their
+    # next completed annual turn, never by rewriting an earlier receipt.
+    if annual:
+        from aetherweave.agents.inner_voice import record_annual_voice
+        expected=after.model_copy(deep=False)
+        expected.inner_voice_rotation=before.inner_voice_rotation
+        record_annual_voice(expected,before.current_year)
+        if expected.inner_voice_rotation!=after.inner_voice_rotation:
+            raise ValueError("Annual inner-voice receipt does not match final-state projection")
+    elif after.inner_voice_rotation!=before.inner_voice_rotation:
+        raise ValueError("Same-year action changed the annual inner-voice receipt")
     if not annual and not succession:
         return
     pid = before.protagonist_id

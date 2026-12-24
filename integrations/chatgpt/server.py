@@ -19,8 +19,9 @@ from aetherweave.simulation import conversational as conversation
 from aetherweave.simulation import life_journal as journal
 
 from continuity import MAX_PAUSED, Life, Session, SessionStore, advance_favor, offer_card, resolve_favor, schedule_favor
-from decisions import execute as _execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for, npc_agency_status_for, living_moment_status_for, living_moment_preview_for
+from decisions import execute as _execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for, npc_agency_status_for, living_moment_status_for, living_moment_preview_for, life_action_catalog_for, life_action_preview_for, travel_preferences_for
 from aetherweave.simulation.living_moments import Activity, Mode
+from aetherweave.simulation.life_actions import Kind
 
 URI = "ui://aetherweave/turn.html"
 CHRONICLE_URI = "ui://aetherweave/chronicle.html"
@@ -29,7 +30,7 @@ _ALPHA_READ_TOOLS = frozenset({
     "relationship_scene", "family_tree", "world_updates", "year_plan",
     "voice_plan", "inspect_contact", "life_recap", "life_journal",
     "shared_ambition_status", "preview_shared_ambition", "relationship_journey_status",
-    "preview_relationship_journey", "npc_agency_status", "recorded_event_evidence", "living_moment_status", "preview_living_moment",
+    "preview_relationship_journey", "npc_agency_status", "recorded_event_evidence", "living_moment_status", "preview_living_moment", "life_action_catalog", "preview_life_action", "travel_preferences",
 })
 
 
@@ -44,6 +45,14 @@ class AlphaMCP(FastMCP):
     async def call_tool(self, name, arguments):
         if os.environ.get("AETHERWEAVE_MCP_READ_ONLY") not in (None, "0") and name not in _ALPHA_READ_TOOLS:
             raise ValueError("Local MCP read-only mode; no game operation applied.")
+        # FastMCP can otherwise silently discard extra keyword arguments.
+        # The player must never commit an action differing from their terms.
+        definitions = {t.name: t for t in await super().list_tools()}
+        tool = definitions.get(name)
+        if tool is not None:
+            allowed = set(tool.inputSchema.get("properties", {}))
+            if type(arguments) is not dict or set(arguments) - allowed:
+                raise ValueError("Unexpected action arguments; nothing committed.")
         return await super().call_tool(name, arguments)
 
 
@@ -94,7 +103,7 @@ def _conversation_card(card: dict[str, Any]) -> dict[str, Any]:
         "all_plans_tool": "year_plan", "commit_tool": "play_planned_year",
         "instruction": "Do not offer the classic categories as the next-year menu. "
         "Call voice_plan for contextual suggestions (goal objective and constraint, or focus/contact), "
-        "year_plan for all actual offers. Commit only the exact selected plan and revision.",
+        "year_plan for all actual offers. For a specific action instead of an entire year, call life_action_catalog first; never advance a year merely because a player requests an ordinary activity. Commit only the exact selected plan and revision.",
     }}
 
 
@@ -493,6 +502,34 @@ def living_moment_decide(revision:Revision,target_id:Annotated[str,Field(min_len
     """Only after explicit confirmation commit the exact previewed outing and NPC response. Accepted outings have measured fictional costs/effects; decline or alternative costs nothing. No year advances. Never invent an outing."""
     with _session(write=True) as state:
         return execute(state,"living_moment_decide",dict(revision=revision,target_id=target_id,activities=activities,mode=mode,budget_cents=budget_cents,offer_digest=offer_digest))
+
+
+@app.tool(annotations=READ)
+def life_action_catalog() -> dict[str, Any]:
+    """Discover canonical intent mechanics, exact parameters and real alternatives. Read only; never invent actions."""
+    with _session() as state:
+        return life_action_catalog_for(state)
+
+
+@app.tool(annotations=READ)
+def travel_preferences(target_id: Annotated[str,Field(min_length=1,max_length=128)], scope: Literal["local","domestic","international"]) -> dict[str, Any]:
+    """Read a contact's model-derived fictional destination and activity preferences, not consent or invented memories."""
+    with _session() as state:
+        return travel_preferences_for(state,target_id,scope)
+
+
+@app.tool(annotations=READ)
+def preview_life_action(kind: Kind, parameters: dict[str, Any]) -> dict[str, Any]:
+    """Preview structured everyday actions, shared journeys or proposals using exactly the parameters from life_action_catalog. No write."""
+    with _session() as state:
+        return life_action_preview_for(state,kind,parameters)
+
+
+@app.tool(annotations=COMMIT_WRITE)
+def life_action_decide(revision: Revision,kind:Kind,parameters:dict[str,Any],offer_digest:GoalDigest) -> dict[str, Any]:
+    """Only after explicit player confirmation commit the exact preview. Never invent acceptance, spend real money or advance a year."""
+    with _session(write=True) as state:
+        return execute(state,"life_action_decide",dict(revision=revision,kind=kind,parameters=parameters,offer_digest=offer_digest))
 
 
 if __name__ == "__main__":

@@ -37,7 +37,7 @@
       "name": "Alex Rivera",
       "year": 2001,
       "age": 6,
-      "story": "Year 2000. Alex Rivera is 5. Vitality 98. That year, two things stood out: Achievement: Peak Vigor, and Achievement: Old Blood. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “They survived worse than this without flinching. So will you.” — The Blood, from somewhere underneath.",
+      "story": "Year 2000. Alex Rivera is 5. Vitality 95. That year, two things stood out: Achievement: Peak Vigor, and Achievement: Old Blood. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “Soft is a thing your line could never afford.” — The Blood, from somewhere underneath.",
       "ruleset_version": 2,
       "next_year_ruleset": 2,
       "ruleset_notice": "Corrected rules v2.",
@@ -59,7 +59,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "b487a9f8fc2a12f0093c379c00705512157cc7970b5612919ebbaf08b1e869ba"
+    "checkpoint_sha256": "74d4a1d5bd74d4a316a08f0123f44ed5c1336462e33799521a7786658a931d49"
   },
   {
     "card": {
@@ -68,7 +68,7 @@
       "name": "Alex Rivera",
       "year": 2002,
       "age": 7,
-      "story": "Year 2001. Alex Rivera is 6. Vitality 99. It came in pieces: two things stood out: Pandemic year 2, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “There's an old hunger in you. Stop pretending it isn't yours.” — The Blood, from somewhere underneath. Older threads kept tugging: Achievement: Peak Vigor. Hit a vitality apex few ever reach, and also, Achievement: Old Blood. The family name opened doors long before they did.",
+      "story": "Year 2001. Alex Rivera is 6. Vitality 98. It came in pieces: two things stood out: Pandemic year 2, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “They survived worse than this without flinching. So will you.” — The Blood, from somewhere underneath. Older threads kept tugging: Achievement: Peak Vigor. Hit a vitality apex few ever reach, and also, Achievement: Old Blood. The family name opened doors long before they did.",
       "ruleset_version": 2,
       "next_year_ruleset": 2,
       "ruleset_notice": "Corrected rules v2.",
@@ -90,7 +90,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "0426fbefea14486b0c4af021dedcf064172177b76ebbc2cc72f7a9b7a781269f"
+    "checkpoint_sha256": "8166723a235fcd6d6945e566c0609ec7afec6af5cbd30dfd6abfb8e2c5d3089e"
   },
   {
     "card": {
@@ -99,131 +99,7 @@
       "name": "Alex Rivera",
       "year": 2003,
       "age": 8,
-      "story": "Year 2002. Alex Rivera is 7. Vitality 98. Through the slow turning of seasons, two things stood out: Pandemic year 3, and A reckoning with themselves. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “You come from people who took what they wanted. So take it.” — The Blood, from somewhere underneath. Older threads kept tugging: Achievement: Peak Vigor. Hit a vitality apex few ever reach, and also, Achievement: Old Blood. The family name opened doors long before they did.",
-      "ruleset_version": 2,
-      "next_year_ruleset": 2,
-      "ruleset_notice": "Corrected rules v2.",
-      "can_start_new": true,
-      "paused": [],
-      "legacy": null,
-      "favor": null,
-      "choices": [
-        {
-          "id": "family",
-          "label": "Invest in family",
-          "intensity": 1.0
-        },
-        {
-          "id": "social",
-          "label": "Spend time with friends and family",
-          "intensity": 1.0
-        }
-      ],
-      "heirs": []
-    },
-    "checkpoint_sha256": "af29adfc5e7c09c506230eddd3181aad75af8ad14e7de8a3f0a34f90032bcf9b"
-  },
-  {
-    "card": {
-      "stage": "playing",
-      "revision": 5,
-      "name": "Alex Rivera",
-      "year": 2004,
-      "age": 9,
-      "story": "Year 2003. Alex Rivera is 8. Vitality 97. By the time the year had finished with them, two things stood out: A parent showed up, and Pandemic year 4. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “The name in your veins was never gentle. Why are you?” — The Blood, from somewhere underneath. Older threads kept tugging: Achievement: The Haunted. Ruled from the inside by blood and ghosts they never chose, and also, A stranger's kindness. Someone Alex Rivera would never see again changed a Tuesday.",
-      "ruleset_version": 2,
-      "next_year_ruleset": 2,
-      "ruleset_notice": "Corrected rules v2.",
-      "can_start_new": true,
-      "paused": [],
-      "legacy": null,
-      "favor": null,
-      "choices": [
-        {
-          "id": "family",
-          "label": "Invest in family",
-          "intensity": 1.0
-        },
-        {
-          "id": "social",
-          "label": "Spend time with friends and family",
-          "intensity": 1.0
-        }
-      ],
-      "heirs": []
-    },
-    "checkpoint_sha256": "1399e84046c13f8779be0595b5127f99a1b2b06733b9d399c1a171fdf59a8e38"
-  },
-  {
-    "card": {
-      "stage": "playing",
-      "revision": 6,
-      "name": "Alex Rivera",
-      "year": 2005,
-      "age": 10,
-      "story": "Year 2004. Alex Rivera is 9. Vitality 95. Looking back, the year would later seem two things stood out: Family decision, and Pandemic ends. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “Your blood remembers things you were never told.” — The Blood, from somewhere underneath. Older threads kept tugging: Pandemic year 4. A worldwide pandemic enters year 4. Severity 0.45 grinds against work, travel, and trust, and earlier still, A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won.",
-      "ruleset_version": 2,
-      "next_year_ruleset": 2,
-      "ruleset_notice": "Corrected rules v2.",
-      "can_start_new": true,
-      "paused": [],
-      "legacy": null,
-      "favor": null,
-      "choices": [
-        {
-          "id": "family",
-          "label": "Invest in family",
-          "intensity": 1.0
-        },
-        {
-          "id": "social",
-          "label": "Spend time with friends and family",
-          "intensity": 1.0
-        }
-      ],
-      "heirs": []
-    },
-    "checkpoint_sha256": "a621556dd79e4f28edf2b5a6d70adae357189d15cc37f0430576206fd6216ebc"
-  },
-  {
-    "card": {
-      "stage": "playing",
-      "revision": 7,
-      "name": "Alex Rivera",
-      "year": 2006,
-      "age": 11,
-      "story": "Year 2005. Alex Rivera is 10. Vitality 95. Things turned, as they always do — the standout was: Invest in family\nFamily priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “Soft is a thing your line could never afford.” — The Blood, from somewhere underneath. Older threads kept tugging: Pandemic year 4. A worldwide pandemic enters year 4. Severity 0.45 grinds against work, travel, and trust, and also, Reflection: [social] Achievement: Peak Vigor. Hit a vitality apex few ever reach. | [social] Achievement: Old Blood. The family name opened doors long before they did. | [social] Achievement: The Haunted. Ruled from the inside by blood and ghosts they never chose.",
-      "ruleset_version": 2,
-      "next_year_ruleset": 2,
-      "ruleset_notice": "Corrected rules v2.",
-      "can_start_new": true,
-      "paused": [],
-      "legacy": null,
-      "favor": null,
-      "choices": [
-        {
-          "id": "family",
-          "label": "Invest in family",
-          "intensity": 1.0
-        },
-        {
-          "id": "social",
-          "label": "Spend time with friends and family",
-          "intensity": 1.0
-        }
-      ],
-      "heirs": []
-    },
-    "checkpoint_sha256": "b99b76b32c629e198709cf50e5c1c792e8c2f0dd8288d550c2e9f3eaeb9439d9"
-  },
-  {
-    "card": {
-      "stage": "playing",
-      "revision": 8,
-      "name": "Alex Rivera",
-      "year": 2007,
-      "age": 12,
-      "story": "Year 2006. Alex Rivera is 11. Vitality 96. The months unfolded unevenly. two things stood out: A reckoning with themselves, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “They survived worse than this without flinching. So will you.” — The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [social] Achievement: Peak Vigor. Hit a vitality apex few ever reach. | [social] Achievement: Old Blood. The family name opened doors long before they did. | [social] Achievement: The Haunted. Ruled from the inside by blood and ghosts they never chose, and earlier still, Achievement: Peak Vigor. Hit a vitality apex few ever reach.",
+      "story": "Year 2002. Alex Rivera is 7. Vitality 98. Through the slow turning of seasons, two things stood out: Pandemic year 3, and A reckoning with themselves. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “Your blood remembers things you were never told.” — The Blood, from somewhere underneath. Older threads kept tugging: Achievement: Peak Vigor. Hit a vitality apex few ever reach, and also, Achievement: Old Blood. The family name opened doors long before they did.",
       "ruleset_version": 2,
       "next_year_ruleset": 2,
       "ruleset_notice": "Corrected rules v2.",
@@ -250,7 +126,151 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "65dff2a1082941e1c923febdf3866b93c2386d9d48b8bf1c0e07b061649f9801"
+    "checkpoint_sha256": "c33a2dec735339a9858e294a04eb64eb6e6ea8759c161f64bd7ed206dd330afe"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 5,
+      "name": "Alex Rivera",
+      "year": 2004,
+      "age": 9,
+      "story": "Year 2003. Alex Rivera is 8. Vitality 96. By the time the year had finished with them, two things stood out: Public-health worries, and Pandemic year 4. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “There's an old hunger in you. Stop pretending it isn't yours.” — The Blood, from somewhere underneath. Older threads kept tugging: Achievement: Old Blood. The family name opened doors long before they did, and also, Achievement: The Haunted. Ruled from the inside by blood and ghosts they never chose.",
+      "ruleset_version": 2,
+      "next_year_ruleset": 2,
+      "ruleset_notice": "Corrected rules v2.",
+      "can_start_new": true,
+      "paused": [],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "health",
+          "label": "Tend to health",
+          "intensity": 1.2
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "bea954fc70a68759f1defc735f406ec980c652ef70c9acb1298239577d82380e"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 6,
+      "name": "Alex Rivera",
+      "year": 2005,
+      "age": 10,
+      "story": "Year 2004. Alex Rivera is 9. Vitality 92. Looking back, the year would later seem two things stood out: Family decision, and Pandemic ends. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “You come from people who took what they wanted. So take it.” — The Blood, from somewhere underneath. Older threads kept tugging: Pandemic year 4. A worldwide pandemic enters year 4. Severity 0.45 grinds against work, travel, and trust, and earlier still, Pandemic year 3. A worldwide pandemic enters year 3. Severity 0.45 grinds against work, travel, and trust.",
+      "ruleset_version": 2,
+      "next_year_ruleset": 2,
+      "ruleset_notice": "Corrected rules v2.",
+      "can_start_new": true,
+      "paused": [],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "health",
+          "label": "Tend to health",
+          "intensity": 1.2
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "410d4c8474b402986ca6d48a86f9118a342d19916fd9765a78eeb0503536ebc5"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 7,
+      "name": "Alex Rivera",
+      "year": 2006,
+      "age": 11,
+      "story": "Year 2005. Alex Rivera is 10. Vitality 92. Things turned, as they always do — two things stood out: Started therapy, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “The name in your veins was never gentle. Why are you?” — The Blood, from somewhere underneath. Older threads kept tugging: Pandemic year 4. A worldwide pandemic enters year 4. Severity 0.45 grinds against work, travel, and trust, and earlier still, Achievement: Peak Vigor. Hit a vitality apex few ever reach.",
+      "ruleset_version": 2,
+      "next_year_ruleset": 2,
+      "ruleset_notice": "Corrected rules v2.",
+      "can_start_new": true,
+      "paused": [],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "health",
+          "label": "Tend to health",
+          "intensity": 1.2
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "22a64a3aba32d5cbf7af5ec2b5e6ca55bc51a3921091481c893695afa9da4290"
+  },
+  {
+    "card": {
+      "stage": "playing",
+      "revision": 8,
+      "name": "Alex Rivera",
+      "year": 2007,
+      "age": 12,
+      "story": "Year 2006. Alex Rivera is 11. Vitality 94. The months unfolded unevenly. two things stood out: A reckoning with themselves, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “Soft is a thing your line could never afford.” — The Blood, from somewhere underneath. Older threads kept tugging: Achievement: Peak Vigor. Hit a vitality apex few ever reach, and also, Achievement: Old Blood. The family name opened doors long before they did.",
+      "ruleset_version": 2,
+      "next_year_ruleset": 2,
+      "ruleset_notice": "Corrected rules v2.",
+      "can_start_new": true,
+      "paused": [],
+      "legacy": null,
+      "favor": null,
+      "choices": [
+        {
+          "id": "family",
+          "label": "Invest in family",
+          "intensity": 1.0
+        },
+        {
+          "id": "health",
+          "label": "Tend to health",
+          "intensity": 1.2
+        },
+        {
+          "id": "social",
+          "label": "Spend time with friends and family",
+          "intensity": 1.0
+        }
+      ],
+      "heirs": []
+    },
+    "checkpoint_sha256": "5bee4205929ae51659a187ec33f673be9a1fb2fca7ce1ec322646dd45ce35bc7"
   },
   {
     "card": {
@@ -287,7 +307,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "a330ca1a41ef963e247a3101a059559310c77a2e1e686b50aab1f71614fadb1d"
+    "checkpoint_sha256": "377ba65e90b77e2d8ee32619ae55e335268fb4d49a5ff8c2d3106a01609a5e47"
   },
   {
     "card": {
@@ -324,7 +344,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "cd3c181aab2b41c060c4a14b2d4470ff51253a9d398160796f8673bc64513363"
+    "checkpoint_sha256": "47a5df0daa9661e95e60ace76a3f900fab9eeed32ebb26fdc1338a11812e74f5"
   },
   {
     "card": {
@@ -333,7 +353,7 @@
       "name": "Alex Rivera",
       "year": 2002,
       "age": 7,
-      "story": "Year 2001. Alex Rivera is 6. Vitality 96. It came in pieces: two things stood out: Fell off the bike, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Adaeze Rivera: affection +3.5, trust +2.0. Spent time with Lucia Rivera: affection +3.5, trust +2.0. Spent time with Ravi Rivera: affection +3.5, trust +2.0. The shadow of 1 year(s) ago still moved them — Achievement: Peak Vigor. Hit a vitality apex few ever reach.",
+      "story": "Year 2001. Alex Rivera is 6. Vitality 100. It came in pieces: two things stood out: Found a passion, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Adaeze Rivera: affection +3.5, trust +2.0. Spent time with Lucia Rivera: affection +3.5, trust +2.0. Spent time with Ravi Rivera: affection +3.5, trust +2.0. The shadow of 1 year(s) ago still moved them — Achievement: Peak Vigor. Hit a vitality apex few ever reach.",
       "ruleset_version": 2,
       "next_year_ruleset": 2,
       "ruleset_notice": "Corrected rules v2.",
@@ -361,7 +381,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "a5a87cd29ff924ee594c2502a1d70cefed1a728a73131ddde1d641218b735f24"
+    "checkpoint_sha256": "5e0c6cc47feb43c58e7e3deff16c2de375071739354a4ec9c20dbaf4008b37f1"
   },
   {
     "card": {
@@ -370,7 +390,7 @@
       "name": "Alex Rivera",
       "year": 2007,
       "age": 12,
-      "story": "Year 2006. Alex Rivera is 11. Vitality 96. The months unfolded unevenly. two things stood out: A reckoning with themselves, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “They survived worse than this without flinching. So will you.” — The Blood, from somewhere underneath. Older threads kept tugging: Reflection: [social] Achievement: Peak Vigor. Hit a vitality apex few ever reach. | [social] Achievement: Old Blood. The family name opened doors long before they did. | [social] Achievement: The Haunted. Ruled from the inside by blood and ghosts they never chose, and earlier still, Achievement: Peak Vigor. Hit a vitality apex few ever reach.",
+      "story": "Year 2006. Alex Rivera is 11. Vitality 94. The months unfolded unevenly. two things stood out: A reckoning with themselves, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “Soft is a thing your line could never afford.” — The Blood, from somewhere underneath. Older threads kept tugging: Achievement: Peak Vigor. Hit a vitality apex few ever reach, and also, Achievement: Old Blood. The family name opened doors long before they did.",
       "ruleset_version": 2,
       "next_year_ruleset": 2,
       "ruleset_notice": "Corrected rules v2.",
@@ -403,7 +423,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "f5b5ac4e26d4277ab5464cf976b0adc73b61baf0b79d1ca6b03e07d291f26cb2"
+    "checkpoint_sha256": "b5d52396e1857d440ece452a484c295df0bb88087d96d69e53ca52a8fc6e1f33"
   },
   {
     "card": {
@@ -412,7 +432,7 @@
       "name": "Alex Rivera",
       "year": 2008,
       "age": 13,
-      "story": "Year 2007. Alex Rivera is 12. Vitality 94. Across the long arc of the year, two things stood out: Crossed general skill 5, and Family decision. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “There's an old hunger in you. Stop pretending it isn't yours.” — The Blood, from somewhere underneath. Older threads kept tugging: Achievement: Peak Vigor. Hit a vitality apex few ever reach, and also, Achievement: Old Blood. The family name opened doors long before they did.",
+      "story": "Year 2007. Alex Rivera is 12. Vitality 92. Across the long arc of the year, two things stood out: Started therapy, and Crossed general skill 5. They chose to invest in family. Family priorities strengthened by 6 points. Spent time with Arjun Rivera: affection +3.5, trust +2.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “They survived worse than this without flinching. So will you.” — The Blood, from somewhere underneath. Older threads kept tugging: Public-health worries. Concern about illness and uncertainty weighed on Alex Rivera, and earlier still, Achievement: Peak Vigor. Hit a vitality apex few ever reach.",
       "ruleset_version": 2,
       "next_year_ruleset": 2,
       "ruleset_notice": "Corrected rules v2.",
@@ -445,7 +465,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "d523102471ad75bf223a700d3bf5b92cdcfa04a6185a5cb86d463a0de1902627"
+    "checkpoint_sha256": "66fb31a6a32df8d2a9c96ffea477b00cbfc5215a9b6f894fc9884863c299542b"
   },
   {
     "card": {
@@ -454,7 +474,7 @@
       "name": "Alex Rivera",
       "year": 2009,
       "age": 14,
-      "story": "Year 2008. Alex Rivera is 13. Vitality 92. That year, two things stood out: A week of being sick, and Family decision. They chose to invest in family. Family priorities strengthened by 2 points. Spent time with Arjun Rivera: affection +3.5, trust +1.6. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “You come from people who took what they wanted. So take it.” — The Blood, from somewhere underneath. Older threads kept tugging: Achievement: Old Blood. The family name opened doors long before they did, and also, Achievement: The Haunted. Ruled from the inside by blood and ghosts they never chose.",
+      "story": "Year 2008. Alex Rivera is 13. Vitality 93. That year, two things stood out: A quietly social year, and Family decision. They chose to invest in family. Family priorities strengthened by 2 points. Spent time with Arjun Rivera: affection +3.5, trust +1.6. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “Your blood remembers things you were never told.” — The Blood, from somewhere underneath. Older threads kept tugging: Achievement: Peak Vigor. Hit a vitality apex few ever reach, and also, Achievement: Old Blood. The family name opened doors long before they did.",
       "ruleset_version": 2,
       "next_year_ruleset": 2,
       "ruleset_notice": "Corrected rules v2.",
@@ -487,7 +507,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "9677ac19314f40db5bf89da910e68ccfd43781c0695240712b4cacbc1c0b511e"
+    "checkpoint_sha256": "584894c6803343fa4afb1d9e18fc027f47b47357251ccb939a48e2039d0c0b76"
   },
   {
     "card": {
@@ -496,7 +516,7 @@
       "name": "Alex Rivera",
       "year": 2010,
       "age": 15,
-      "story": "Year 2009. Alex Rivera is 14. Vitality 95. It came in pieces: two things stood out: Crossed music skill 3, and Crossed chess skill 3. They chose to invest in family. Family priorities strengthened by 0 points. Spent time with Arjun Rivera: affection +3.5, trust +0.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “The name in your veins was never gentle. Why are you?” — The Blood, from somewhere underneath. Older threads kept tugging: Crossed general skill 5. Years of practice pay off — general hits level 5, and earlier still, A reckoning with themselves. The Blood and Dread pulled Alex Rivera in two directions, and for a while neither won.",
+      "story": "Year 2009. Alex Rivera is 14. Vitality 94. It came in pieces: two things stood out: Crossed music skill 3, and Crossed chess skill 3. They chose to invest in family. Family priorities strengthened by 0 points. Spent time with Arjun Rivera: affection +3.5, trust +0.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “There's an old hunger in you. Stop pretending it isn't yours.” — The Blood, from somewhere underneath. Older threads kept tugging: Started therapy. Alex Rivera starts therapy — weekly sessions to ease the load, and earlier still, Public-health worries. Concern about illness and uncertainty weighed on Alex Rivera.",
       "ruleset_version": 2,
       "next_year_ruleset": 2,
       "ruleset_notice": "Corrected rules v2.",
@@ -529,7 +549,7 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "d98970bf90dc3fa5c20b4ee70dcf936655532a60abfe3e9c0900965e337f90bf"
+    "checkpoint_sha256": "b7202f17932734ff03b6858e8761f2bcd89a4b39b21b0c75b4496e4bd82b9226"
   },
   {
     "card": {
@@ -538,7 +558,7 @@
       "name": "Alex Rivera",
       "year": 2011,
       "age": 16,
-      "story": "Year 2010. Alex Rivera is 15. Vitality 93. Through the slow turning of seasons, the standout was: Invest in family\nFamily priorities strengthened by 0 points. Spent time with Arjun Rivera: affection +0.4, trust +0.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. They chose to invest in family. Family priorities strengthened by 0 points. Spent time with Arjun Rivera: affection +0.4, trust +0.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “Your blood remembers things you were never told.” — The Blood, from somewhere underneath. Older threads kept tugging: Crossed chess skill 3. Years of practice pay off — chess hits level 3, and also, Crossed craft skill 3. Years of practice pay off — craft hits level 3.",
+      "story": "Year 2010. Alex Rivera is 15. Vitality 93. Through the slow turning of seasons, the standout was: Invest in family\nFamily priorities strengthened by 0 points. Spent time with Arjun Rivera: affection +0.4, trust +0.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. They chose to invest in family. Family priorities strengthened by 0 points. Spent time with Arjun Rivera: affection +0.4, trust +0.0. Spent time with Talia Rivera: affection +3.5, trust +2.0. Spent time with Marcus Rivera: affection +3.5, trust +2.0. “You come from people who took what they wanted. So take it.” — The Blood, from somewhere underneath. Older threads kept tugging: A quietly social year. Dinners, walks, a few good conversations — that was enough, and earlier still, Crossed general skill 5. Years of practice pay off — general hits level 5.",
       "ruleset_version": 2,
       "next_year_ruleset": 2,
       "ruleset_notice": "Corrected rules v2.",
@@ -576,6 +596,6 @@
       ],
       "heirs": []
     },
-    "checkpoint_sha256": "da75944df37ae9024aeaf7c9ad26385a9a428af4727f5ddc984accecdac5524c"
+    "checkpoint_sha256": "78eea3a0b29cab842c394100126863f48a31c05c84bb6728b58a3179f2c6ad9d"
   }
 ]

@@ -333,6 +333,8 @@ def save_world(world: WorldState, life_id: str | None = None) -> Path:
             validate_journey(candidate)
             from aetherweave.simulation.living_moments import validate_committed_world as validate_moments
             validate_moments(candidate)
+            from aetherweave.simulation.life_actions import validate_committed_world as validate_actions
+            validate_actions(candidate)
             if financial_prior is not None:
                 from aetherweave.simulation.relationship_journey import verify_journey_persistence
                 from aetherweave.simulation.shared_ambitions import verify_goal_persistence
@@ -341,12 +343,15 @@ def save_world(world: WorldState, life_id: str | None = None) -> Path:
                 from aetherweave.simulation.npc_agency import verify_agency_persistence
                 verify_agency_persistence(financial_prior, candidate)
                 from aetherweave.simulation.living_moments import ORIGIN as MOMENT_ORIGIN
+                from aetherweave.simulation.shared_journeys import ORIGIN as JOURNEY_ORIGIN
+                from aetherweave.simulation.everyday_agency import ORIGIN as EVERYDAY_ORIGIN
+                origins={MOMENT_ORIGIN,JOURNEY_ORIGIN,EVERYDAY_ORIGIN}
                 # The legacy full local store has no outing writer. Preserve
                 # historic moment evidence, but refuse new unauthorised records.
-                if any(e.origin==MOMENT_ORIGIN for e in financial_prior.event_log):
+                if any(e.origin in origins for e in financial_prior.event_log):
                     if candidate.event_log[:len(financial_prior.event_log)]!=financial_prior.event_log:
                         raise ValueError("Persisted moment history changed")
-                if any(e.origin==MOMENT_ORIGIN for e in candidate.event_log[len(financial_prior.event_log):]):
+                if any(e.origin in origins for e in candidate.event_log[len(financial_prior.event_log):]):
                     raise ValueError("Use the revision-checked conversational outing path")
 
             candidate._local_year_span = world._local_year_span
@@ -381,6 +386,8 @@ def load_world(life_id: str, *, acquire: bool = False) -> WorldState:
         validate_journey(world)
         from aetherweave.simulation.living_moments import validate_committed_world as validate_moments
         validate_moments(world)
+        from aetherweave.simulation.life_actions import validate_committed_world as validate_actions
+        validate_actions(world)
         world._local_save_token = (str(path.resolve()), hashlib.sha256(payload).hexdigest())
         from aetherweave import authority
         authority.seal(world)
@@ -413,6 +420,8 @@ def list_lives() -> list[dict[str, Any]]:
             validate_journey(world)
             from aetherweave.simulation.living_moments import validate_committed_world as validate_moments
             validate_moments(world)
+            from aetherweave.simulation.life_actions import validate_committed_world as validate_actions
+            validate_actions(world)
             result.append({"id": path.stem, "seed": world.seed, "current_year": world.current_year,
                            "protagonist": world.protagonist().name, "updated": updated})
         except (OSError, ValueError, KeyError) as exc:

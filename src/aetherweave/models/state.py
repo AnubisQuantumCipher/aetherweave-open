@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_serializer
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationInfo, field_validator, model_serializer, model_validator
 
 from .aspirations import Aspiration
 from .career import CareerState
@@ -208,6 +208,40 @@ class YearResult(BaseModel):
     death_occurred: bool = False
 
 
+class InnerVoiceBeat(BaseModel):
+    """An exact canonical template beat; not a recorded real-person action."""
+    model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
+
+    year: int = Field(ge=1800, le=5000)
+    voice_id: Literal["climber", "engine", "seeker", "worrier", "dread", "wildfire",
+                      "gambler", "ember", "bottle", "open_hand", "light", "hermit",
+                      "undertow", "root", "blood", "ghost"]
+    line_index: int = Field(ge=0, le=5)
+
+
+class InnerVoiceRotation(BaseModel):
+    """Bounded annual receipt for the last six template beats.
+
+    Silent years advance last_year but do not consume the displayed window.
+    Read-only presentation never writes this state.
+    """
+    model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
+
+    # Descendant IDs include their parent's ID. Retain the full identity
+    # through long bounded campaigns; 4096 fits the 1000-revision horizon.
+    owner_id: str = Field(min_length=1, max_length=4096)
+    last_year: int = Field(ge=1800, le=5000)
+    recent: list[InnerVoiceBeat] = Field(default_factory=list, max_length=6)
+
+    @model_validator(mode="after")
+    def ordered_unique(self):
+        years=[beat.year for beat in self.recent]
+        keys=[(beat.voice_id, beat.line_index) for beat in self.recent]
+        if years!=sorted(set(years)) or any(y>self.last_year for y in years) or len(set(keys))!=len(keys):
+            raise ValueError("Invalid annual inner-voice rotation evidence")
+        return self
+
+
 class WorldState(BaseModel):
     """The single source of truth passed around (or snapshotted)."""
 
@@ -267,6 +301,7 @@ class WorldState(BaseModel):
     shared_ambition: SharedAmbition | None = None
     relationship_journey: RelationshipJourney | None = None
     npc_agency: NpcAgency | None = None
+    inner_voice_rotation: InnerVoiceRotation | None = None
 
     @model_serializer(mode="wrap")
     def _serialize(self, handler):
@@ -277,7 +312,24 @@ class WorldState(BaseModel):
             out.pop("relationship_journey", None)
         if self.npc_agency is None:
             out.pop("npc_agency", None)
+        if self.inner_voice_rotation is None:
+            out.pop("inner_voice_rotation", None)
         return out
+
+    @model_validator(mode="after")
+    def _check_voice_rotation(self, info: ValidationInfo):
+        receipt=self.inner_voice_rotation
+        if receipt is not None:
+            owner=self.characters.get(receipt.owner_id)
+            if (self.schema_version!=2 or owner is None or owner.id!=receipt.owner_id
+                    or not owner.birth_year<=receipt.last_year<=self.current_year
+                    # Assignment during a staged annual turn can temporarily
+                    # equal current_year. Committed JSON never can.
+                    or (info.mode=="json" and receipt.last_year>=self.current_year)
+                    or (owner.death_year is not None and owner.death_year<receipt.last_year)
+                    or any(beat.year<owner.birth_year for beat in receipt.recent)):
+                raise ValueError("Invalid inner-voice receipt owner or year")
+        return self
 
     @field_validator("schema_version", mode="before")
     @classmethod

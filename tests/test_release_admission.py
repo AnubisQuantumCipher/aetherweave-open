@@ -3,6 +3,7 @@
 from copy import deepcopy
 import io
 import json
+import tomllib
 from pathlib import Path
 import zipfile
 
@@ -13,8 +14,8 @@ from scripts import release_admission as gate
 
 SHA = "1" * 40
 OTHER = "2" * 40
-TAG = "v0.23.0"
-VERSION = "0.23.0"
+VERSION = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+TAG = "v" + VERSION
 
 
 class Fake:

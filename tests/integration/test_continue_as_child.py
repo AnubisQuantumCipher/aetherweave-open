@@ -90,6 +90,9 @@ def _force_birth_a_child(ws: WorldState) -> str:
         events = agent.tick(ws, year, _rng_factory)
         for ev in events:
             if "birth" in ev.tags and ev.involved:
+                # This synthetic agent sweep reaches the recorded birth year;
+                # the child cannot exist in an earlier fictional year.
+                ws.current_year = year
                 return ev.involved[0]
     raise AssertionError("FamilyAgent did not birth a child in 30 ticks")
 
@@ -243,3 +246,16 @@ def test_director_runs_a_year_after_continue() -> None:
     assert res.year == ws.current_year - 1  # engine advances after
     # YearResult still well-formed.
     assert "vitality" in res.deltas
+
+
+@pytest.mark.integration
+def test_future_child_is_not_an_eligible_heir():
+    ws = create_initial_world(seed=7)
+    child_id = _force_birth_a_child(ws)
+    ws.characters[child_id].birth_year = ws.current_year + 1
+    ws.protagonist().death_year = ws.current_year
+    before = ws.model_dump_json()
+    assert child_id not in {c.id for c in living_children_of_protagonist(ws)}
+    with pytest.raises(ValueError, match="not a living child"):
+        continue_as_child(ws, child_id)
+    assert ws.model_dump_json() == before

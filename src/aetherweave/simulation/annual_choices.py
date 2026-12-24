@@ -25,7 +25,7 @@ def family_ids(world) -> set[str]:
         if src != actor:
             continue
         markers = [h.get("kind") for h in rel.history
-                   if h.get("kind") in {"marriage", "romantic_start", "divorce", "breakup"}]
+                   if h.get("kind") in {"marriage", "romantic_start", "divorce", "breakup", "romantic_end", "dating_end"}]
         if markers and markers[-1] in {"marriage", "romantic_start"}:
             family.add(dst)
     j = world.relationship_journey

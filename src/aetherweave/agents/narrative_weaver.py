@@ -745,7 +745,12 @@ class NarrativeWeaver:
         (InnerVoiceAgent, fog=0) is unaffected.
         """
         from aetherweave.agents.fog_of_self import compute_self_fog
-        from aetherweave.agents.inner_voice import _VOICE_LINES, rotate_line, summon_council
+        from aetherweave.agents.inner_voice import _VOICE_LINES, annual_voice_sentence, rotate_line, summon_council
+
+        if world.schema_version >= 2:
+            known, receipt_sentence=annual_voice_sentence(world,year)
+            if known:
+                return receipt_sentence
 
         council = summon_council(
             world, year, fog=compute_self_fog(world.protagonist())
@@ -758,9 +763,9 @@ class NarrativeWeaver:
         # Rotate past any line this voice used in the recent window so a
         # long-dominant (or fog-concentrated) voice doesn't echo itself.
         if world.schema_version >= 2:
-            # Seeded calendar rotation does not depend on presentation calls,
-            # process lifetime, interrupted playback or another life's view.
-            # A continuously dominant voice cycles the real finite line pool.
+            # Backward-compatible pure preview for an old snapshot without a
+            # matching annual receipt. The actual staged annual path records
+            # its beat before narration; no read can consume that sequence.
             pool = _VOICE_LINES[top.voice_id][2]
             offset = stable_hash16(f"{world.seed}:{world.protagonist_id}:{top.voice_id}")
             line = pool[(year + offset) % len(pool)]

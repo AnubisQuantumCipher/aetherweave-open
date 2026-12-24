@@ -487,7 +487,19 @@ def known_union_partners(world: WorldState, person_id: str) -> set[str]:
         if other == person_id or other not in world.characters:
             continue
         kinds = [str(entry.get("kind", "")) for entry in edge.history]
-        if "marriage" in kinds or ("romantic_start" in kinds and "romantic_end" not in kinds):
+        if "marriage" in kinds:
+            partners.add(other)
+        elif world.schema_version >= 2:
+            # Dating and organic deepened romance are also existing unions.
+            # Use the latest marker so a recorded ending genuinely closes
+            # eligibility; do not let NPC background or social auto-seeding
+            # create a competing, anonymous relationship.
+            markers=[k for k in kinds if k in {"dating","romance","romantic_start",
+                     "dating_end","romantic_end","breakup","divorce"}]
+            if (markers and markers[-1] in {"dating","romance","romantic_start"}
+                    and world.characters[other].death_year is None):
+                partners.add(other)
+        elif "romantic_start" in kinds and "romantic_end" not in kinds:
             partners.add(other)
     return partners
 

@@ -216,3 +216,117 @@ def test_inner_voice_beats_do_not_stutter() -> None:
         for i in range(len(beats)):
             window = beats[i + 1 : i + 6]
             assert beats[i] not in window, f"seed={seed}: stutter at beat {i}: {beats[i]!r}"
+
+
+def test_corrected_sparse_voice_receipts_never_stutter_or_mutate_on_reads():
+    from aetherweave.agents.inner_voice import annual_voice_sentence, record_annual_voice
+    from aetherweave.agents.narrative_weaver import NarrativeWeaver
+    w=_world(seed=42,ambition=2.0);w.schema_version=2
+    before=w.model_dump_json()
+    assert "inner_voice_rotation" not in before
+    assert WorldState.model_validate_json(before).model_dump_json()==before
+    # Calendar differences are deliberately multiples of six: old calendar
+    # rotation repeats the exact same line whenever the voice comes back.
+    heard=[]
+    for year in range(2025,2062):
+        w.current_year=year
+        audible=(year-2025)%6==0
+        w.protagonist().traits.ambition=2.0 if audible else 0.0
+        record_annual_voice(w,year)
+        known,text=annual_voice_sentence(w,year)
+        assert known and bool(text)==audible
+        if text:heard.append(text)
+        w.current_year=year+1
+        raw=w.model_dump_json()
+        # The post-turn read often supplies the already incremented year;
+        # it must render the just-committed beat, not skip ahead.
+        for _ in range(3):
+            assert NarrativeWeaver()._inner_voice_sentence(w,w.current_year)==text
+        assert w.model_dump_json()==raw
+        w=WorldState.model_validate_json(raw)
+        assert NarrativeWeaver()._inner_voice_sentence(w,w.current_year)==text
+        assert len(w.inner_voice_rotation.recent)<=6
+    assert len(heard)==7
+    assert len(set(heard[:6]))==6 and len(set(heard[1:]))==6
+
+
+def test_corrected_director_recreation_preserves_actual_voice_and_checkpoint():
+    from aetherweave.agents.narrative_weaver import NarrativeWeaver
+    from aetherweave.simulation import create_initial_world,default_director
+    import re
+    first=create_initial_world(seed=42,canonical_money=True)
+    second=WorldState.model_validate_json(first.model_dump_json())
+    uninterrupted=default_director(first)
+    for _ in range(15):
+        r1=uninterrupted.run_year()
+        r2=default_director(second).run_year()
+        assert re.findall(r"“([^”]+)”",r1.narrative)==re.findall(r"“([^”]+)”",r2.narrative)
+        assert first.model_dump_json()==second.model_dump_json()
+        assert NarrativeWeaver()._inner_voice_sentence(first,first.current_year)==NarrativeWeaver()._inner_voice_sentence(second,second.current_year)
+        if r1.death_occurred:
+            break
+        second=WorldState.model_validate_json(second.model_dump_json())
+
+
+def test_inner_voice_rotation_snapshot_rejects_forged_owner_duplicate_future_and_bad_index():
+    import json
+    import pytest
+    from aetherweave.agents.inner_voice import record_annual_voice
+    w=_world(ambition=2.0);w.schema_version=2
+    record_annual_voice(w,w.current_year)
+    w.current_year+=1
+    raw=w.model_dump_json()
+    for defect in ("owner","duplicate","future","current_year","index","schema","unknown_voice"):
+        payload=json.loads(raw)
+        receipt=payload["inner_voice_rotation"]
+        if defect=="owner":receipt["owner_id"]="unknown"
+        elif defect=="duplicate":
+            receipt["recent"].append(dict(receipt["recent"][0]))
+        elif defect=="future":receipt["last_year"]=w.current_year+1
+        elif defect=="current_year":receipt["last_year"]=w.current_year
+        elif defect=="index":receipt["recent"][0]["line_index"]=6
+        elif defect=="schema":payload["schema_version"]=1
+        else:receipt["recent"][0]["voice_id"]="forged"
+        with pytest.raises(ValueError):WorldState.model_validate_json(json.dumps(payload))
+
+
+def test_voice_receipt_is_annual_only_and_exact_candidate_replay():
+    import pytest
+    from aetherweave.agents.inner_voice import record_annual_voice
+    from aetherweave.simulation.lifecycle_contract import verify_lifecycle_transition
+    before=_world(ambition=2.0);before.schema_version=2
+    after=before.model_copy(deep=True)
+    record_annual_voice(after,before.current_year)
+    after.current_year+=1
+    verify_lifecycle_transition(before,after,"play_one_year")
+    bad=after.model_copy(deep=True)
+    bad.inner_voice_rotation=None
+    with pytest.raises(ValueError,match="Annual inner-voice"):
+        verify_lifecycle_transition(before,bad,"play_one_year")
+    tampered=after.model_copy(deep=True)
+    receipt=tampered.inner_voice_rotation
+    beat=receipt.recent[0]
+    wrong=beat.model_copy(update={"line_index":(beat.line_index+1)%6})
+    tampered.inner_voice_rotation=receipt.model_copy(update={"recent":[wrong]})
+    with pytest.raises(ValueError,match="Annual inner-voice"):
+        verify_lifecycle_transition(before,tampered,"play_one_year")
+    with pytest.raises(ValueError,match="Same-year action changed"):
+        verify_lifecycle_transition(after,tampered,"relationship_interact")
+    verify_lifecycle_transition(after,after.model_copy(deep=True),"relationship_interact")
+
+
+
+def test_voice_receipt_retains_long_real_lineage_identifier():
+    from aetherweave.agents.inner_voice import record_annual_voice
+    # Child IDs carry ancestor IDs recursively. The receipt must not introduce
+    # a lower independent identity limit than long bounded generations.
+    cid="prot_42"
+    for year in range(2010,2410,40):
+        cid=f"child_{year}_0_{cid}"
+    assert len(cid)>128
+    p=Character(id=cid,name="Heir",birth_year=2400,is_protagonist=True,
+                traits=TraitVector(ambition=2.0))
+    w=WorldState(seed=42,current_year=2420,protagonist_id=cid,characters={cid:p},schema_version=2)
+    record_annual_voice(w,2420)
+    w.current_year+=1
+    assert WorldState.model_validate_json(w.model_dump_json()).inner_voice_rotation.owner_id==cid

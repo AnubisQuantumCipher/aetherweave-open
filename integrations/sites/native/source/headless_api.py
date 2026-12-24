@@ -12,8 +12,9 @@ from aetherweave.simulation import conversational as conversation
 from aetherweave.simulation import life_journal as journal
 from aetherweave.simulation import ambient_life as ambient
 from continuity import MAX_PAUSED, Life, Session, SessionStore, advance_favor, offer_card, resolve_favor, schedule_favor
-from decisions import execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for, npc_agency_status_for, living_moment_status_for, living_moment_preview_for
+from decisions import execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for, npc_agency_status_for, living_moment_status_for, living_moment_preview_for, life_action_catalog_for, life_action_preview_for, travel_preferences_for
 from aetherweave.simulation.living_moments import Activity, Mode
+from aetherweave.simulation.life_actions import Kind
 Revision = Annotated[int, Field(strict=True, ge=1, le=1000)]
 Seed = Annotated[int, Field(strict=True, ge=0, le=999_999)]
 current = ContextVar('aetherweave_request_state')
@@ -296,4 +297,29 @@ def living_moment_decide(revision:Revision,target_id:Annotated[str,Field(min_len
     """Only after explicit confirmation commit the exact previewed outing and NPC response. Accepted outings have measured fictional costs/effects; decline or alternative costs nothing. No year advances. Never invent an outing."""
     with _session(write=True) as state:
         return execute(state,"living_moment_decide",dict(revision=revision,target_id=target_id,activities=activities,mode=mode,budget_cents=budget_cents,offer_digest=offer_digest))
+
+
+def life_action_catalog() -> dict[str, Any]:
+    """Discover canonical intent mechanics, exact parameters and real alternatives. Read only; never invent actions."""
+    with _session() as state:
+        return life_action_catalog_for(state)
+
+
+def travel_preferences(target_id: Annotated[str,Field(min_length=1,max_length=128)], scope: Literal["local","domestic","international"]) -> dict[str, Any]:
+    """Read a contact's model-derived fictional destination and activity preferences, not consent or invented memories."""
+    with _session() as state:
+        return travel_preferences_for(state,target_id,scope)
+
+
+def preview_life_action(kind: Kind, parameters: dict[str, Any]) -> dict[str, Any]:
+    """Preview structured everyday actions, shared journeys or proposals using exactly the parameters from life_action_catalog. No write."""
+    with _session() as state:
+        return life_action_preview_for(state,kind,parameters)
+
+
+def life_action_decide(revision: Revision,kind:Kind,parameters:dict[str,Any],offer_digest:GoalDigest) -> dict[str, Any]:
+    """Only after explicit player confirmation commit the exact preview. Never invent acceptance, spend real money or advance a year."""
+    with _session(write=True) as state:
+        return execute(state,"life_action_decide",dict(revision=revision,kind=kind,parameters=parameters,offer_digest=offer_digest))
+
 

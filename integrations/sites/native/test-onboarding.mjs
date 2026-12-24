@@ -154,6 +154,21 @@ const momentButton=flatten($('choices')).find(x=>x.textContent==='Confirm exact 
 next.push({result:{status:'completed'}},{result:{...journeyCard,card:{...journeyCard.card,revision:52}}},{result:{revision:52,remaining_proposals:7,recent:[{year:2013,event_index:13,description:'Recorded outing',impacts:{spent_cents:8900,minutes:255}}]}});momentButton.click();await settle();
 assert.deepEqual(requests.at(-3).body,{name:'living_moment_decide',args:{revision:51,target_id:journeyTarget,activities:moment.activities,mode:'date',budget_cents:10000,offer_digest:moment.offer_digest,epoch:GAME_EPOCH}});
 assert.match($('story').textContent,/Recorded outing/);assert.equal(next.length,0);console.log('PASS browser ordered moment, exact fictional cost, cancel and digest-bound confirmation');
+// Structured life-action browser: exact partner-chosen trip, cancel, confirmation.
+next.push({result:{...journeyCard,card:{...journeyCard.card,revision:52}}});$('refresh').click();await settle();
+next.push({result:{revision:52,contacts:[{id:journeyTarget,name:'Known contact',alive:true}]}});$('contacts').click();await settle();
+next.push({result:{revision:52,contact_id:journeyTarget,name:'Known contact',alive:true,year:2013,reply:'Recorded contact',choices:[]}});flatten($('choices')).find(x=>x.textContent==='Known contact').click();await settle();
+flatten($('choices')).find(x=>x.textContent==='Plan a journey together').click();
+const travelParams={target_id:journeyTarget,days:30,scope:'international',mode:'date',budget_cents:1000000};
+const travelOffer={kind:'journey',parameters:travelParams,revision:52,destination_name:'Lisbon, Portugal',experiences:['Art walk'],days:30,quoted_cents:974500,response:'alternative',reason:'companion_leave_denied',offer_digest:'f'.repeat(64)};
+next.push({result:travelOffer});flatten($('choices')).find(x=>x.textContent==='Preview exact journey').click();await settle();
+assert.deepEqual(requests.at(-1).body,{name:'preview_life_action',args:{kind:'journey',parameters:travelParams}});
+assert.match($('story').textContent,/Lisbon/);assert.match($('story').textContent,/9745.00/);
+const exactTravel=flatten($('choices')).find(x=>x.textContent==='Confirm exact displayed action');
+confirms=false;const nTravel=requests.length;exactTravel.click();await settle();assert.equal(requests.length,nTravel);confirms=true;
+next.push({result:{status:'completed'}},{result:{...journeyCard,card:{...journeyCard.card,revision:53}}});exactTravel.click();await settle();
+assert.deepEqual(requests.at(-2).body,{name:'life_action_decide',args:{revision:52,kind:'journey',parameters:travelParams,offer_digest:travelOffer.offer_digest,epoch:GAME_EPOCH}});
+assert.equal(next.length,0);console.log('PASS browser shared journey exact quote, independent alternative, cancellation and confirmation');
 // Exercise the generated browser handler, including a declined confirmation.
 next.push({result:{...played,card:{...played.card,revision:1000}}});
 $('refresh').click();await settle();

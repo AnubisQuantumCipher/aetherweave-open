@@ -1,4 +1,4 @@
-# Start your own life (v0.23.0 prerelease)
+# Start your own life (v0.24.0 prerelease)
 
 For a compound goal, say “Help me save for a home without making stress worse.”
 Ask for the actual comparison and then explicitly choose one offered plan if
@@ -52,16 +52,16 @@ Once the chosen prerelease is published, in an empty directory with Python
 3.11 or newer, download its exact versioned wheel and qualification manifest:
 
 ```sh
-base=https://github.com/AnubisQuantumCipher/aetherweave-open/releases/download/v0.23.0
-curl --fail --location --output aetherweave-0.23.0-py3-none-any.whl "$base/aetherweave-0.23.0-py3-none-any.whl"
+base=https://github.com/AnubisQuantumCipher/aetherweave-open/releases/download/v0.24.0
+curl --fail --location --output aetherweave-0.24.0-py3-none-any.whl "$base/aetherweave-0.24.0-py3-none-any.whl"
 curl --fail --location --output qualification-manifest.json "$base/qualification-manifest.json"
 python3 - <<'PY'
 import hashlib, json, pathlib
-wheel = pathlib.Path("aetherweave-0.23.0-py3-none-any.whl")
+wheel = pathlib.Path("aetherweave-0.24.0-py3-none-any.whl")
 manifest = json.loads(pathlib.Path("qualification-manifest.json").read_text())
 entry = manifest["artifacts"][wheel.name]
 if (manifest["repository"] != "AnubisQuantumCipher/aetherweave-open"
-        or manifest["tag"] != "v0.23.0"
+        or manifest["tag"] != "v0.24.0"
         or entry["bytes"] != wheel.stat().st_size
         or entry["digest"] != "sha256:" + hashlib.sha256(wheel.read_bytes()).hexdigest()):
     raise SystemExit("Wheel verification failed: do not install")
@@ -69,7 +69,7 @@ print("Verified release wheel bytes")
 PY
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install './aetherweave-0.23.0-py3-none-any.whl[mcp,web]'
+python -m pip install './aetherweave-0.24.0-py3-none-any.whl[mcp,web]'
 aetherweave --help
 ```
 
@@ -149,3 +149,38 @@ A refusal or alternate suggestion does not spend money or complete the outing.
 A new alternate agenda requires its own preview and confirmation. No age/year
 advances; never invent a venue, meal, activity, feeling, or relationship
 status. Read the committed receipt and living_moment_status for actual results.
+
+
+### Living Intentions (v0.24.0)
+
+Say what you want to accomplish naturally. The client should call
+`life_action_catalog` to discover real mechanics and context, then use
+`preview_life_action(kind, parameters)` to preview a supported structured
+request. For example:
+
+- Everyday: `{"kind":"everyday","parameters":{"actions":[{"kind":"exercise","subject":"","minutes":45,"amount_cents":0},{"kind":"rest","subject":"","minutes":60,"amount_cents":0}],"budget_cents":0}}`.
+  Catalog subjects apply to practice, hobbies, asset purchases, job
+  applications and exact gifts. For `gift_support`, subject is the known
+  adult contact ID and amount_cents is the exact fictional amount (max $10,000);
+  both balances post to the identity-linked journal. A gift does not buy affection.
+  For `recreation`, use a plain activity label such as tennis or knitting in
+  subject, 15–480 minutes and amount_cents=0; the engine records a generic
+  recreational session with bounded stress effects, not specialist skill,
+  equipment access, achievements or interpersonal results. The engine records actual measured effects, not a new degree,
+  an extra year's salary, a legal property title or automatic relocation.
+- Journey: first ask `travel_preferences(target_id, scope)` for the contact's
+  current model-derived choice, then preview kind `journey` with
+  `target_id`, `days` (1–30), `scope` (local/domestic/international),
+  `mode` (solo/social/date), and exact `budget_cents`. Solo uses your own ID.
+  Work leave, study, health, finances and consent can affect the result.
+- Proposal: preview kind `proposal` with the known adult `target_id`. The
+  NPC can decline; acceptance establishes engagement evidence, not marriage
+  or joint ownership.
+
+Present actual conditions, quotes and tradeoffs. Only after explicit
+confirmation call `life_action_decide` with the exact kind, parameters, offer
+digest, revision and hosted epoch where required. Read the receipt after
+commitment; never assume a preview is a completed event. A new or alternative
+plan requires a fresh preview. For other requests, use existing offered
+annual plans, relationship interactions, outings and shared-goal tools.
+Do not silently substitute a different action or invent unsupported facts.

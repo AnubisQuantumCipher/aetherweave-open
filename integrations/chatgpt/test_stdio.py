@@ -25,7 +25,7 @@ async def smoke() -> None:
 
             tools = {tool.name: tool for tool in (await session.list_tools()).tools}
             assert set(tools) == {"show_life_card", "open_dashboard", "chronicle_summary", "render_chronicle", "start_life", "play_one_year", "continue_as_heir", "choose_legacy",
-                                  "new_life", "resume_life", "recap_life", "answer_family_offer", "read_life_history", "relationship_contacts", "relationship_scene", "relationship_interact", "family_tree", "world_updates", "year_plan", "play_planned_year", "voice_plan", "inspect_contact", "life_recap", "life_journal", "shared_ambition_status", "preview_shared_ambition", "shared_ambition_propose", "shared_ambition_decide", "relationship_journey_status", "preview_relationship_journey", "relationship_journey_decide", "npc_agency_status", "npc_agency_enable", "recorded_event_evidence", "living_moment_status", "preview_living_moment", "living_moment_decide"}
+                                  "new_life", "resume_life", "recap_life", "answer_family_offer", "read_life_history", "relationship_contacts", "relationship_scene", "relationship_interact", "family_tree", "world_updates", "year_plan", "play_planned_year", "voice_plan", "inspect_contact", "life_recap", "life_journal", "shared_ambition_status", "preview_shared_ambition", "shared_ambition_propose", "shared_ambition_decide", "relationship_journey_status", "preview_relationship_journey", "relationship_journey_decide", "npc_agency_status", "npc_agency_enable", "recorded_event_evidence", "living_moment_status", "preview_living_moment", "living_moment_decide","life_action_catalog","travel_preferences","preview_life_action","life_action_decide"}
             assert not tools["show_life_card"].meta
             assert not tools["chronicle_summary"].meta
             uri = tools["open_dashboard"].meta["ui"]["resourceUri"]
@@ -122,7 +122,7 @@ async def smoke() -> None:
             tracked = await call("voice_plan", objective="career", constraint="protect_stress")
             assert tracked["last_outcome"] == committed["plan_receipt"]["path_evidence"]
             assert (await call("show_life_card"))["revision"] == committed["revision"]
-            print(f"PASS: 37 MCP tools, {years} years, handoff to {heir['name']}, "
+            print(f"PASS: 41 MCP tools, {years} years, handoff to {heir['name']}, "
                   "share decision and rejected duplicate; heir continued another year.")
             assert tools["preview_living_moment"].annotations.readOnlyHint is True
             assert tools["living_moment_decide"].annotations.destructiveHint is True

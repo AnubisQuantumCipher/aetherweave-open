@@ -96,7 +96,29 @@ conversationTools.add("living_moment_status");conversationTools.add("preview_liv
 tools.push({name:"living_moment_status",description:"Read fictional outing catalog, remaining proposals and recent recorded moments. No save or year changes.",inputSchema:schema(),annotations:readHints},
 {name:"preview_living_moment",description:"For a specific fictional outing (e.g. gym, healthy_dinner, movie), resolve the exact contact ID and preview the ordered agenda, total fictional cost, duration and independent response. Read only. Confirm the exact preview before committing.",inputSchema:schema(momentFields,momentKeys),annotations:readHints},
 {name:"living_moment_decide",description:"Only after explicit confirmation commit the exact fictional outing and NPC response. Accepted outings have measured costs and consequences; decline or alternative costs nothing. No year advances. Never invent a date.",inputSchema:schema({revision:rev,...momentFields,offer_digest:job},["revision",...momentKeys,"offer_digest"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
-const MCP_READ_ALLOWLIST=new Set(['show_life_card','open_dashboard','chronicle_summary','render_chronicle','poll_turn','recap_life','read_life_history','relationship_contacts','relationship_scene','family_tree','world_updates','year_plan','voice_plan','inspect_contact','life_recap','life_journal','ambient_status','shared_ambition_status','preview_shared_ambition','relationship_journey_status','preview_relationship_journey','recorded_event_evidence','npc_agency_status','living_moment_status','preview_living_moment']);
+
+const agencyKinds=["everyday","journey","proposal"];
+const agencyStepKinds=["exercise","rest","practice","hobby","study","buy_asset","repay_debt","apply_job","work","budget","gift_support","recreation"];
+const scopes=["local","domestic","international"];
+const agencyFields={kind:{type:"string",enum:agencyKinds},parameters:{type:"object"}};
+const agencyKeys=Object.keys(agencyFields);
+const travelFields={target_id:{type:"string",minLength:1,maxLength:128},scope:{type:"string",enum:scopes}};
+const travelKeys=Object.keys(travelFields);
+const travelArgs=a=>validText(a.target_id,128)&&scopes.includes(a.scope);
+function agencyArgs(a){
+ if(!agencyKinds.includes(a.kind)||!obj(a.parameters))return false;
+ const p=a.parameters;
+ if(a.kind==="proposal")return keys(p,["target_id"])&&validText(p.target_id,128);
+ if(a.kind==="journey")return keys(p,["target_id","days","scope","mode","budget_cents"])&&travelArgs(p)&&int(p.days,1,30)&&["solo","social","date"].includes(p.mode)&&int(p.budget_cents,0,10000000);
+ return keys(p,["actions","budget_cents"])&&int(p.budget_cents,0,100000000)&&Array.isArray(p.actions)&&p.actions.length>=1&&p.actions.length<=4&&p.actions.every(x=>keys(x,["kind","subject","minutes","amount_cents"])&&agencyStepKinds.includes(x.kind)&&typeof x.subject==="string"&&x.subject.length<=128&&int(x.minutes,15,480)&&int(x.amount_cents,0,100000000));
+}
+for(const name of ["life_action_catalog","travel_preferences","preview_life_action"])conversationTools.add(name);
+tools.push({name:"life_action_catalog",description:"Discover structured player-directed everyday actions, shared journeys and proposals, exact parameters, and existing routes. Read only. Never invent a missing outcome.",inputSchema:schema(),annotations:readHints},
+{name:"travel_preferences",description:"Read the contact's model-derived fictional travel preferences from actual state. Not consent, not invented history.",inputSchema:schema(travelFields,travelKeys),annotations:readHints},
+{name:"preview_life_action",description:"Read-only exact preview: everyday parameters actions and budget_cents; journey parameters target_id, days, scope, mode and budget_cents; proposal parameters target_id. Call life_action_catalog first. Show actual quote, effects and independent responses.",inputSchema:schema(agencyFields,agencyKeys),annotations:readHints},
+{name:"life_action_decide",description:"Only after explicit confirmation commit one exact life action preview including parameters, digest, revision and epoch. No annual advancement or real spending.",inputSchema:schema({revision:rev,...agencyFields,offer_digest:job},["revision",...agencyKeys,"offer_digest"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
+
+const MCP_READ_ALLOWLIST=new Set(['show_life_card','open_dashboard','chronicle_summary','render_chronicle','poll_turn','recap_life','read_life_history','relationship_contacts','relationship_scene','family_tree','world_updates','year_plan','voice_plan','inspect_contact','life_recap','life_journal','ambient_status','shared_ambition_status','preview_shared_ambition','relationship_journey_status','preview_relationship_journey','recorded_event_evidence','npc_agency_status','living_moment_status','preview_living_moment','life_action_catalog','travel_preferences','preview_life_action']);
 const strictMcp=env=>env?.AETHERWEAVE_MCP_READ_ONLY!==undefined&&env.AETHERWEAVE_MCP_READ_ONLY!=='0';
 const mutations=new Set(tools.filter(t=>!t.annotations.readOnlyHint).map(t=>t.name));
 for(const tool of tools)if(mutations.has(tool.name)){
@@ -104,7 +126,7 @@ for(const tool of tools)if(mutations.has(tool.name)){
  tool.inputSchema.required.push("epoch");
  tool.description+=" Use the exact epoch from the offered read or pending result. Missing/stale epoch: refresh, reassess and confirm again; never replay automatically.";
 }
-const actionNames = new Set([...tools.slice(1,8).map(x=>x.name),"relationship_interact","play_planned_year","shared_ambition_propose","shared_ambition_decide","relationship_journey_decide","npc_agency_enable","living_moment_decide"]);
+const actionNames = new Set([...tools.slice(1,8).map(x=>x.name),"relationship_interact","play_planned_year","shared_ambition_propose","shared_ambition_decide","relationship_journey_decide","npc_agency_enable","living_moment_decide","life_action_decide"]);
 const enc = new TextEncoder();
 const json = (x,status=200)=>Response.json(x,{status,headers:{"Cache-Control":"no-store"}});
 const hash = async x=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(x)))).map(b=>b.toString(16).padStart(2,"0")).join("");
@@ -185,6 +207,7 @@ function validateAction(action,a,card){
  if(action==="start_life"){requireTrue(keys(a,["seed"])&&int(a.seed,0,999999),"Invalid seed");return;}
  if(action==="shared_ambition_propose"){requireTrue(keys(a,["revision",...goalKeys,"offer_digest"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&goalArgs(a)&&ID.test(a.offer_digest),"Invalid or stale shared goal proposal");return;}
  if(action==="npc_agency_enable"){requireTrue(keys(a,["revision"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing","Invalid or stale NPC agency activation");return;}
+ if(action==="life_action_decide"){requireTrue(keys(a,["revision",...agencyKeys,"offer_digest"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&agencyArgs(a)&&ID.test(a.offer_digest),"Invalid or stale life action");return;}
  if(action==="living_moment_decide"){requireTrue(keys(a,["revision",...momentKeys,"offer_digest"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&momentArgs(a)&&ID.test(a.offer_digest),"Invalid or stale outing choice");return;}
  if(action==="relationship_journey_decide"){requireTrue(keys(a,["revision",...journeyKeys,"offer_digest"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&journeyArgs(a)&&ID.test(a.offer_digest),"Invalid or stale relationship journey choice");return;}
  if(action==="shared_ambition_decide"){requireTrue(keys(a,["revision","decision","terms_digest"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&["confirm_counter","withdraw"].includes(a.decision)&&ID.test(a.terms_digest),"Invalid or stale shared goal decision");return;}
@@ -288,7 +311,7 @@ async function commitTrusted(db,owner,result,epoch){
     snapshot.world.protagonist_id===(j.action==="continue_as_heir"?args.heir_id:before.world.protagonist_id),"Wrong active life");
  }
  if(["play_one_year","play_planned_year"].includes(j.action))requireTrue(result.card.year===prev.year+1,"Year did not advance exactly once");
- else if(["choose_legacy","answer_family_offer","continue_as_heir","relationship_interact","ambient_transition","shared_ambition_propose","shared_ambition_decide","relationship_journey_decide","npc_agency_enable","living_moment_decide"].includes(j.action))requireTrue(result.card.year===prev.year,"Non-year action changed game year");
+ else if(["choose_legacy","answer_family_offer","continue_as_heir","relationship_interact","ambient_transition","shared_ambition_propose","shared_ambition_decide","relationship_journey_decide","npc_agency_enable","living_moment_decide","life_action_decide"].includes(j.action))requireTrue(result.card.year===prev.year,"Non-year action changed game year");
  requireTrue(enc.encode(JSON.stringify({format:"aetherweave-save",version:1,revision:next,checkpoint:result.checkpoint,checkpoint_sha256:digest})).length<=MAX_REQUEST,"Save would exceed backup limit");
  const cardJson=JSON.stringify(result.card);
  const q1=db.prepare("INSERT INTO players(owner,revision,card_json,checkpoint,checkpoint_sha256,last_job) SELECT ?,?,?,?,?,? WHERE COALESCE((SELECT revision FROM players WHERE owner=?),0)=? AND COALESCE((SELECT checkpoint_sha256 FROM players WHERE owner=?),'')=? AND EXISTS(SELECT 1 FROM jobs WHERE owner=? AND job_id=? AND status='pending') AND EXISTS(SELECT 1 FROM owner_incarnations WHERE owner=? AND epoch=?) ON CONFLICT(owner) DO UPDATE SET revision=excluded.revision,card_json=excluded.card_json,checkpoint=excluded.checkpoint,checkpoint_sha256=excluded.checkpoint_sha256,last_job=excluded.last_job WHERE players.revision=?").bind(owner,next,cardJson,result.checkpoint,digest,id,owner,base,owner,old?.checkpoint_sha256??"",owner,id,owner,epoch,base);
@@ -377,6 +400,9 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
  if(conversationTools.has(name)){
   if(name==="npc_agency_status")requireTrue(keys(a,["target_id"],[])&&(a.target_id===undefined||validText(a.target_id,128)),"Invalid NPC agency query");
   if(name==='recorded_event_evidence')requireTrue(keys(a,evidenceKeys,evidenceRequired)&&int(a.revision,1,1000)&&validText(a.protagonist_id)&&int(a.event_index,0,20000)&&int(a.event_year,1800,5000)&&(!Object.hasOwn(a,'expected_title')||validText(a.expected_title,120))&&(!Object.hasOwn(a,'actor_id')||validText(a.actor_id))&&(!Object.hasOwn(a,'participant_id')||validText(a.participant_id)),'Invalid evidence query');
+  if(name==="life_action_catalog")requireTrue(keys(a,[]),"Unexpected action catalog arguments");
+  if(name==="travel_preferences")requireTrue(keys(a,travelKeys)&&travelArgs(a),"Invalid travel preference query");
+  if(name==="preview_life_action")requireTrue(keys(a,agencyKeys)&&agencyArgs(a),"Invalid life action preview");
   if(name==="living_moment_status")requireTrue(keys(a,[]),"Unexpected outing status arguments");
   if(name==="preview_living_moment")requireTrue(keys(a,momentKeys)&&momentArgs(a),"Invalid outing preview");
   if(name==="relationship_journey_status")requireTrue(keys(a,[]),"Unexpected relationship journey arguments");
@@ -389,13 +415,13 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
   if(name==="life_recap")requireTrue(keys(a,["cursor","opt_in"],["opt_in"])&&typeof a.opt_in==="boolean"&&(a.cursor===undefined||bounded(a.cursor,100)),"Invalid recap query");
   if(name==="life_journal")requireTrue(keys(a,["cursor","limit"],[])&&(a.cursor===undefined||bounded(a.cursor,100))&&(a.limit===undefined||int(a.limit,1,12)),"Invalid journal query");
   const state=await getState(db,owner);
-  if(!state){if(["inspect_contact","preview_shared_ambition","preview_relationship_journey","recorded_event_evidence","preview_living_moment"].includes(name))throw Error("Start a life first");return {stage:"start",revision:0,events:[],choices:[]};}
+  if(!state){if(["inspect_contact","preview_shared_ambition","preview_relationship_journey","recorded_event_evidence","preview_living_moment","travel_preferences","preview_life_action"].includes(name))throw Error("Start a life first");return {stage:"start",revision:0,events:[],choices:[]};}
   await admitPlayer(db,owner);await allowPilotRequest(db,owner);
   const j=await pending(db,owner);
   // Pending work must never be translated into another offered action.
-  if(j&&["voice_plan","inspect_contact","preview_shared_ambition","preview_relationship_journey","preview_living_moment"].includes(name))return {stage:"pending",revision:state.revision,choices:[],pending:publicJob(j),notice:"Read the committed life or retry the pending decision; no new choice is available."};
+  if(j&&["voice_plan","inspect_contact","preview_shared_ambition","preview_relationship_journey","preview_living_moment","preview_life_action"].includes(name))return {stage:"pending",revision:state.revision,choices:[],pending:publicJob(j),notice:"Read the committed life or retry the pending decision; no new choice is available."};
   const projection=await inspectNative(state.checkpoint,null,"",name,-1,a);
-  return j&&["shared_ambition_status","relationship_journey_status","npc_agency_status","living_moment_status"].includes(name)?{...projection,choices:[],can_enable:false,pending:publicJob(j)}:projection;
+  return j&&["shared_ambition_status","relationship_journey_status","npc_agency_status","living_moment_status","life_action_catalog"].includes(name)?{...projection,choices:[],can_enable:false,pending:publicJob(j)}:projection;
  }
  // Pilot bounds cover all actual engine execution and heavy model reads.
  // A signed-in visitor merely reading an empty card doesn't reserve a seat.
@@ -563,9 +589,9 @@ async function boundedJSON(request,portable=false){
 }
 // Only conversational MCP presentation changes; no authoritative card, receipt,
  // recovery record, or browser compatibility payload is modified.
-const conversationCardTools=new Set(["show_life_card","open_dashboard","start_life","new_life","resume_life","play_one_year","play_planned_year","continue_as_heir","choose_legacy","answer_family_offer","relationship_interact","shared_ambition_propose","shared_ambition_decide","relationship_journey_decide","npc_agency_enable","living_moment_decide","retry_pending","poll_turn","configure_ambient","collect_ambient"]);
+const conversationCardTools=new Set(["show_life_card","open_dashboard","start_life","new_life","resume_life","play_one_year","play_planned_year","continue_as_heir","choose_legacy","answer_family_offer","relationship_interact","shared_ambition_propose","shared_ambition_decide","relationship_journey_decide","npc_agency_enable","living_moment_decide","life_action_decide","retry_pending","poll_turn","configure_ambient","collect_ambient"]);
 function conversationResult(name,result){
- const next_year={mode:"contextual",shortlist_tool:"voice_plan",all_plans_tool:"year_plan",commit_tool:"play_planned_year",instruction:"Do not offer classic categories as the next-year menu. Call voice_plan for contextual suggestions (goal objective and constraint, or focus/contact), year_plan for all actual offers. Commit only an explicitly selected exact plan and revision."};
+ const next_year={mode:"contextual",shortlist_tool:"voice_plan",all_plans_tool:"year_plan",commit_tool:"play_planned_year",instruction:"Do not offer classic categories as the next-year menu. Call voice_plan for contextual suggestions (goal objective and constraint, or focus/contact), year_plan for all actual offers. For specific within-year actions call life_action_catalog first; never advance the year merely because a player asks to do something ordinary. Commit only an explicitly selected exact plan and revision."};
  if(name==="recap_life"&&result.stage==="playing")return {...result,options:[],next_year:result.pending||result.revision>=1000?{mode:"blocked",instruction:"Resolve the pending decision or capacity limit first."}:next_year};
  if(conversationCardTools.has(name)&&result.card?.stage==="playing")return {...result,card:{...result.card,choices:[],next_year:result.pending||result.status==="pending"||result.card.revision>=1000?{mode:"blocked",instruction:"Resolve the pending decision or capacity limit first."}:next_year}};
  return result;

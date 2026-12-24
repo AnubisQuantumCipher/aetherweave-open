@@ -32,6 +32,74 @@ EVENT_FIRE_PROBABILITY = 0.30
 # Default catalog location relative to repo root.
 _DEFAULT_CATALOG_PATH = catalog_path("event_catalog.yaml")
 
+
+# Corrected-v2 event authority audit. Structural milestones can only come
+# from their canonical domain writer. Do not re-label severe bereavement,
+# household/person changes or diagnoses as flavor with their old big impacts.
+# The original catalog remains untouched so schema-1 recordings replay exactly.
+_V2_DOMAIN_ONLY = frozenset({
+    "childhood_pet_arrived", "childhood_parent_attention",
+    "teen_first_heartbreak", "teen_lost_grandparent",
+    "ya_lost_parent", "ya_friend_betrayal",
+    "mid_marriage", "mid_divorce", "mid_parent_ill", "mid_mentor_arrived",
+    "late_grandchild", "late_chronic_diagnosis", "late_lost_partner",
+    "decision_quit_smoking", "decision_therapy_start",
+})
+
+# Other templates have valid measured scalar effects (stress, learning,
+# mood) even when their original prose falsely asserts a permanent change.
+# Retain the draw and effects as bounded experiences or reflections; remove
+# tags for the uncommitted milestone/transaction/relationship. The old title
+# and description remain available only in schema 1. Storylet qualities are
+# real state: an introduction can grow that arc without asserting a grift.
+_V2_REFRASES: dict[str, tuple[str, str, tuple[str, ...]]] = {
+    "childhood_first_friend": ("A friendly moment", "A shared laugh made {name}'s day brighter.", ("social", "childhood")),
+    "childhood_moved_schools": ("An unfamiliar routine", "Changes to the usual routine felt unsettling.", ("world", "childhood")),
+    "childhood_won_contest": ("Proud of schoolwork", "Something {name} worked on gave them a sense of pride.", ("childhood", "growth")),
+    "teen_grew_clique": ("A feeling of belonging", "A few good conversations helped {name} feel less alone.", ("social", "identity")),
+    "teen_academic_breakthrough": ("Learning felt clearer", "Something finally clicked in {name}'s studies.", ("career", "education", "growth")),
+    "teen_minor_brush_law": ("Worried about a risky choice", "The possibility of a bad decision left {name} uneasy.", ("chaos", "reflection")),
+    "teen_creative_project": ("Explored a creative idea", "{name} enjoyed making progress on something creative.", ("creative", "identity", "growth")),
+    "ya_college_acceptance": ("Explored options for further education", "Time spent learning and exploring possible study paths gave {name} hope.", ("career", "education", "growth")),
+    "ya_college_rejection": ("Uncertain about further education", "Worry about possible study paths weighed on {name}.", ("career", "education", "reflection")),
+    "ya_first_real_job": ("Considered future work", "{name} spent time learning practical skills for possible future work.", ("career", "growth")),
+    "ya_first_apartment": ("Imagined independent living", "{name} thought about what a place of their own might mean.", ("world", "independence")),
+    "ya_big_move": ("Imagined a different place", "The idea of a new skyline both energized and unsettled {name}.", ("world", "growth")),
+    "ya_serious_relationship": ("Reflected on lasting relationships", "{name} thought about what a shared future could mean.", ("social", "reflection")),
+    "ya_traveled_abroad": ("Curiosity about other places", "Learning about unfamiliar places broadened {name}'s horizons.", ("decision", "growth")),
+    "mid_promotion": ("Reflected on career progress", "{name} worked on building further skills and confidence.", ("career", "growth")),
+    "mid_laid_off": ("Felt uncertain about work", "Worry about employment weighed on {name}.", ("career", "reflection")),
+    "mid_started_business": ("Explored business ideas", "Researching business ideas brought {name} both learning and pressure.", ("career", "identity")),
+    "mid_career_pivot": ("Considered a new career", "{name} practiced unfamiliar skills while considering a different kind of work.", ("career", "growth")),
+    "mid_published_work": ("Explored a meaningful project", "Working through an idea felt worthwhile to {name}.", ("career", "identity", "growth")),
+    "mid_close_friend_left": ("Worried about growing apart", "{name} thought about how easily connections can fade.", ("social", "reflection")),
+    "late_recognition": ("Reflected on being appreciated", "{name} found satisfaction in thinking about the value of their work.", ("career", "identity")),
+    "late_returned_to_hobby": ("Nostalgic for pastimes", "Thinking about enjoyable pastimes brightened {name}'s mood.", ("decision", "identity", "joy")),
+    "chaos_lottery_win": ("A hopeful daydream", "{name} imagined what a lucky break could mean.", ("chaos", "reflection")),
+    "chaos_car_accident": ("A sudden accident", "A frightening accident left {name} shaken and sore.", ("chaos", "health", "accident", "trauma")),
+    "chaos_scandal": ("Worried about criticism", "The possibility of harsh public judgment weighed on {name}.", ("chaos", "social", "reflection")),
+    "chaos_war_local": ("Worried about distant conflict", "The thought of instability and conflict weighed on {name}.", ("world", "reflection", "stress")),
+    "chaos_natural_disaster": ("Disruptive weather", "Frightening severe weather left {name} shaken and sore.", ("world", "chaos", "stress")),
+    "chaos_market_crash": ("Worried about economic uncertainty", "{name} felt anxious about what changing markets might mean.", ("world", "reflection")),
+    "chaos_unexpected_inheritance": ("Thought about family legacies", "{name} reflected on what family history can leave behind.", ("family", "reflection")),
+    "chaos_pandemic_year": ("Public-health worries", "Concern about illness and uncertainty weighed on {name}.", ("world", "reflection")),
+    "decision_started_exercising": ("Found a little energy", "Ordinary movement and gentle activity helped {name} feel physically better.", ("health", "growth")),
+    "decision_made_amends": ("Reflected on forgiveness", "Thinking about forgiveness helped {name} feel a little lighter.", ("social", "growth")),
+    "decision_set_a_boundary": ("Reflected on personal boundaries", "{name} considered what they needed from their own life.", ("social", "growth", "identity")),
+    "career_steady_raise": ("Thought about financial stability", "Practicing a useful skill helped {name} feel more secure about the future.", ("career", "growth")),
+    "world_featured_in_forbes": ("Reflected on financial visibility", "{name} considered how visible wealth can create both opportunities and pressure.", ("world", "reflection")),
+    "storylet_first_hustle": ("An underworld introduction", "An introduction exposed {name} to the underworld; no crime or payment was recorded.", ("storylet", "underworld", "opportunity")),
+}
+# Reflections cannot manufacture skill gains/losses or trauma that the
+# old title implied arose from an actual relocation, dismissal, public
+# profile, or local violence. These fields are deliberately omitted.
+_V2_OMIT_IMPACTS: dict[str, frozenset[str]] = {
+    "ya_big_move": frozenset({"human_capital"}),
+    "mid_laid_off": frozenset({"human_capital"}),
+    "chaos_war_local": frozenset({"trauma_load"}),
+    "world_featured_in_forbes": frozenset({"human_capital"}),
+}
+
 # wealth_proxy is a 0-10 scalar derived from liquid savings: every $1M
 # of liquid savings adds 1 unit, capped at 10 (so $10M+ all map to the
 # maximum band). Catalog events expose `wealth_gate_min` as a floor —
@@ -155,6 +223,8 @@ class EventCurator:
         context = getattr(world, "_life_context", None)
         from aetherweave.simulation.relationship_annual import allows_catalog_template
         for tpl in self.catalog():
+            if world.schema_version >= 2 and tpl.id in _V2_DOMAIN_ONLY:
+                continue
             if not allows_catalog_template(world, tpl.id):
                 continue
             if context is not None and tpl.category not in context.allowed_event_categories:
@@ -196,6 +266,8 @@ class EventCurator:
 
     def _fire(self, world: WorldState, age: int, tpl: EventTemplate) -> Event:
         """Shared commit path for plain and storyteller-weighted selection."""
+        if world.schema_version >= 2 and tpl.id in _V2_DOMAIN_ONLY:
+            raise ValueError("Domain-owned milestone cannot be fired by the event curator")
         event = self._render(world, age, tpl)
         self._apply_grants(world, tpl)
         return event
@@ -216,19 +288,23 @@ class EventCurator:
     @staticmethod
     def _render(world: WorldState, age: int, tpl: EventTemplate) -> Event:
         prot = world.protagonist()
+        title, prose, tags = tpl.title, tpl.description, tuple(tpl.tags)
+        if world.schema_version >= 2 and tpl.id in _V2_REFRASES:
+            title, prose, tags = _V2_REFRASES[tpl.id]
         try:
-            description = tpl.description.format(name=prot.name, age=age)
+            description = prose.format(name=prot.name, age=age)
         except (KeyError, IndexError):
             # An unknown placeholder shouldn't crash the year; fall back to raw.
-            description = tpl.description
-        impacts: dict[str, float] = {k: float(v) for k, v in tpl.impacts.items()}
+            description = prose
+        omit = _V2_OMIT_IMPACTS.get(tpl.id, frozenset()) if world.schema_version >= 2 else frozenset()
+        impacts: dict[str, float] = {k: float(v) for k, v in tpl.impacts.items() if k not in omit}
         return Event(
             year=world.current_year,
             category=tpl.category,
-            title=tpl.title,
+            title=title,
             description=description,
             impacts=impacts,
-            tags=list(tpl.tags),
+            tags=list(tags),
             ripple_horizon=tpl.ripple_horizon, origin="rule:curator",
         )
 

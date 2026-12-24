@@ -29,7 +29,7 @@ const mutations=new Set(["start_life","play_one_year","new_life","resume_life","
 const goalNL=String.fromCharCode(10);
 const goalWrites=new Set(['shared_ambition_propose','shared_ambition_decide']);
 for(const n of goalWrites)mutations.add(n);
-const journeyWrites=new Set(["relationship_journey_decide"]);mutations.add("npc_agency_enable");mutations.add("living_moment_decide");for(const n of journeyWrites)mutations.add(n);
+const journeyWrites=new Set(["relationship_journey_decide"]);mutations.add("npc_agency_enable");mutations.add("living_moment_decide");mutations.add("life_action_decide");for(const n of journeyWrites)mutations.add(n);
 function goalCents(text){
  if(typeof text!=='string'||!/^[0-9]{1,11}([.][0-9]{1,2})?$/.test(text))throw Error('Use fictional dollars with up to two decimal places.');
  const [whole,fraction='']=text.split('.');const cents=BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));
@@ -88,6 +88,7 @@ function render(result){
  else if(current.stage==='playing'){
   button('Choose a plan for the next year',()=>read('year_plan',{},renderPlan));
   button('Living moments and outings',()=>read('living_moment_status',{},renderMomentStatus),true);
+  button('Choose what to do today',()=>read('life_action_catalog',{},renderLifeActionCatalog),true);
   if(opts.length)button('Show classic choices (compatibility)',()=>{ $('choices').replaceChildren(); for(const c of opts)if(typeof c.id==='string')action(c.label??c.id,kind,{revision:current.revision,choice_id:c.id}); button('Back to current life',()=>render(result),true);},true);
  }else for(const c of opts)if(typeof c.id==='string')action(c.label??c.id,kind,{revision:current.revision,choice_id:c.id});
  for(const p of current.paused??[])action('Resume '+p.name,'resume_life',{revision:current.revision,slot:p.slot});
@@ -109,9 +110,61 @@ function renderScene(x,id){
   if(x.shared_goal_participant_blocker===null)button('Check eligibility and preview shared goal',()=>renderGoalForm(x),true);
   else if(typeof x.shared_goal_participant_blocker==='string')$('story').textContent+=goalNL+goalNL+'Shared goal unavailable: '+x.shared_goal_participant_blocker;
   button('Plan a shared outing',()=>renderMomentForm(x),true);
+  button('Plan a journey together',()=>renderJourneyForm(x),true);
+  button('Preview a marriage proposal',()=>read('preview_life_action',{kind:'proposal',parameters:{target_id:x.contact_id}},renderLifeActionPreview),true);
   if(x.invitation_blocker===null)button('Preview inviting '+x.name+' on a date',()=>read('preview_relationship_journey',{target_id:x.contact_id,step:'invite_date'},renderJourneyPreview),true);
   else if(typeof x.invitation_blocker==='string')$('story').textContent+=goalNL+goalNL+'Invitation unavailable: '+x.invitation_blocker;
  }
+}
+function lifeInput(label,type,value,opts={}){
+ const el=document.createElement(type==='select'?'select':'input');
+ if(type==='select'){for(const v of opts.values??[]){const o=document.createElement('option');o.value=v;o.textContent=v.replaceAll('_',' ');el.append(o);}}
+ else{el.type=type;for(const [k,v] of Object.entries(opts))el[k]=v;}
+ el.value=value;const l=document.createElement('label');l.textContent=label+' ';l.append(el);$('choices').append(l);return el;
+}
+function renderLifeActionCatalog(x){
+ if(x.pending){resetSection('A decision is pending','Refresh your committed world.');return;}
+ goalFresh(x);resetSection('What would you like to do?', 'Plan specific activities, trips or proposals. Only a confirmed action changes your fictional world. No year advances.');
+ button('Compose everyday actions',()=>renderEverydayPlan(x),true);
+ button('Plan a journey or proposal with someone',()=>read('relationship_contacts',{},renderContacts),true);
+ const ownId=x.kinds?.find(k=>k.kind==='everyday')?.availability?.actor_id;
+ if(ownId)button('Plan a solo journey',()=>renderJourneyForm({revision:x.revision,epoch:x.epoch,contact_id:ownId,name:'yourself'},true),true);
+}
+function renderEverydayPlan(x){
+ goalFresh(x);let available=x.kinds?.find(k=>k.kind==='everyday')?.availability??{};
+ resetSection('Compose everyday actions','Choose 1–4 activities from the simulation catalog. Subjects come from the game catalog. Costs and effects are previewed before confirmation.'+goalNL+'Remaining activity minutes: '+(available.remaining_activity_minutes??'unknown'));
+ const kinds=['exercise','rest','practice','hobby','study','buy_asset','repay_debt','apply_job','work','budget','gift_support','recreation'];
+ const rows=[];for(let i=0;i<4;i++){
+  const row={kind:lifeInput('Activity '+(i+1),'select',i===0?'rest':'none',{values:['none',...kinds]}),
+   subject:lifeInput('Catalog subject '+(i+1),'select','',{values:['']}),
+   label:lifeInput('Generic recreational activity label '+(i+1),'text','',{maxLength:60}),
+   minutes:lifeInput('Minutes '+(i+1),'number','60',{min:15,max:480,step:15}),
+   amount:lifeInput('Debt repayment / gift dollars '+(i+1),'number','0',{min:0,step:0.01})};
+  const options=()=>{const catalog=({practice:available.skills,hobby:available.hobbies,buy_asset:available.assets,apply_job:available.jobs,gift_support:available.gift_recipients})[row.kind.value]??[];
+   row.subject.replaceChildren();const empty=document.createElement('option');empty.value='';empty.textContent=catalog.length?'Choose subject':'Not required';row.subject.append(empty);
+   for(const entry of catalog){const o=document.createElement('option');o.value=entry.id;o.textContent=(entry.label??entry.name??entry.id)+(entry.blocker?' · '+entry.blocker:entry.cost_cents!==undefined?' · '+goalMoney(entry.cost_cents):'');row.subject.append(o);}
+   row.label.disabled=row.kind.value!=='recreation';row.subject.disabled=row.kind.value==='recreation';if(row.label.disabled)row.label.value='';
+   row.amount.disabled=!['repay_debt','gift_support'].includes(row.kind.value);if(row.amount.disabled)row.amount.value='0';
+  };row.kind.onchange=options;options();rows.push(row);
+ }
+ const budget=lifeInput('Maximum fictional dollars','number','100',{min:0,step:0.01});
+ button('Preview exact activities',()=>{try{goalFresh(x);const actions=rows.filter(r=>r.kind.value!=='none').map(r=>({kind:r.kind.value,subject:r.kind.value==='recreation'?r.label.value:r.subject.value,minutes:Number(r.minutes.value),amount_cents:goalCents(r.amount.value)}));read('preview_life_action',{kind:'everyday',parameters:{actions,budget_cents:goalCents(budget.value)}},renderLifeActionPreview);}catch(e){$('status').textContent=e.message;}},true);
+}
+function renderJourneyForm(scene,solo=false){
+ goalFresh(scene);resetSection('Plan a fictional journey with '+scene.name,'A partner selects their preferred destination from a modeled catalog. Leave, spending and their response are independently evaluated.');
+ const scope=lifeInput('Destination scope','select','international',{values:['local','domestic','international']});
+ const mode=lifeInput('Journey type','select',solo?'solo':'date',{values:solo?['solo']:['date','social']});
+ const days=lifeInput('Days (1–30)','number','30',{min:1,max:30,step:1});
+ const budget=lifeInput('Maximum fictional dollars','number','10000',{min:0,step:0.01});
+ button('Ask their travel preferences',()=>read('travel_preferences',{target_id:scene.contact_id,scope:scope.value},r=>{$('story').textContent=r.error??[r.destination_name,(r.experiences??[]).join(', '),r.note].filter(Boolean).join(goalNL);}),true);
+ button('Preview exact journey',()=>{try{goalFresh(scene);read('preview_life_action',{kind:'journey',parameters:{target_id:scene.contact_id,days:Number(days.value),scope:scope.value,mode:mode.value,budget_cents:goalCents(budget.value)}},renderLifeActionPreview);}catch(e){$('status').textContent=e.message;}},true);
+}
+function renderLifeActionPreview(x){
+ if(x.pending||x.error){resetSection('Action unavailable',x.error??'A decision is pending. Refresh your life.');return;}
+ goalFresh(x);const text=[x.participant_name,x.destination_name,x.days!==undefined?'Duration: '+x.days+' day(s)':null,x.minutes!==undefined?'Duration: '+x.minutes+' minutes':null,(x.experiences??[]).join(', '),x.response?'Independent response: '+x.response:null,x.reason?String(x.reason).replaceAll('_',' '):null,x.quoted_cents!==undefined?'Fictional quote: '+goalMoney(x.quoted_cents):null,x.leave?JSON.stringify(x.leave,null,1):null,x.outcomes?JSON.stringify(x.outcomes,null,1):null,x.note,x.instruction].filter(Boolean).join(goalNL);
+ resetSection('Exact action preview',text);
+ if(x.offer_digest)button('Confirm exact displayed action',()=>{try{goalFresh(x);if(confirm('Commit this exact fictional action and response? No real money or year moves.'))run('life_action_decide',{revision:x.revision,kind:x.kind,parameters:x.parameters,offer_digest:x.offer_digest});}catch(e){$('status').textContent=e.message;}},false);
+ button('Cancel and return to life',()=>run('show_life_card'),true);
 }
 function renderMomentForm(scene){
  try{goalFresh(scene);resetSection('Plan an outing with '+scene.name,'Choose up to three different activities in order. Fictional prices cover both participants; no calendar year advances.');

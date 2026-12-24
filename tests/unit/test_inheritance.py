@@ -185,6 +185,9 @@ def _attach_child(ws: WorldState, child_id: str, child_traits: TraitVector) -> C
         birth_year=prot.birth_year + 25,
         traits=child_traits,
     )
+    # Fixture represents a child who has actually been born, not an
+    # unborn future heir. Keep the recorded birth and world clock aligned.
+    ws.current_year = max(ws.current_year, child.birth_year)
     ws.characters[child_id] = child
     # Bidirectional parent_child edges so FamilyTree picks the
     # kinship up via from_graph.

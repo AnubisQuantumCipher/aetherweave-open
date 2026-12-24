@@ -4,7 +4,7 @@ from pydantic import validate_call
 from continuity import Session, Paused
 from decisions import DecisionRefused
 import headless_api as api
-ACTIONS={'start_life','play_one_year','new_life','resume_life','continue_as_heir','choose_legacy','answer_family_offer','relationship_interact','play_planned_year','ambient_transition','shared_ambition_propose','shared_ambition_decide','relationship_journey_decide','npc_agency_enable','living_moment_decide'}
+ACTIONS={'start_life','play_one_year','new_life','resume_life','continue_as_heir','choose_legacy','answer_family_offer','relationship_interact','play_planned_year','ambient_transition','shared_ambition_propose','shared_ambition_decide','relationship_journey_decide','npc_agency_enable','living_moment_decide','life_action_decide'}
 def apply(job, *, report_refusal=False):
     if type(job) is not dict or set(job)!={'job_id','action','args','base_revision','checkpoint','checkpoint_sha256'} or type(job['args']) is not dict or job['action'] not in ACTIONS or type(job['base_revision']) is not int or not 0 <= job['base_revision'] <= 999: raise ValueError('invalid job')
     old=None; cp=job['checkpoint']
@@ -32,7 +32,7 @@ def apply(job, *, report_refusal=False):
             raise
         if card['revision']!=job['base_revision']+1: raise ValueError('revision mismatch')
         if job['action'] in {'play_one_year','play_planned_year'} and card['year']!=before['year']+1: raise ValueError('year mismatch')
-        if job['action'] in {'relationship_interact','ambient_transition','shared_ambition_propose','shared_ambition_decide','relationship_journey_decide','npc_agency_enable','living_moment_decide'} and card['year']!=before['year']: raise ValueError('non-year action advanced time')
+        if job['action'] in {'relationship_interact','ambient_transition','shared_ambition_propose','shared_ambition_decide','relationship_journey_decide','npc_agency_enable','living_moment_decide','life_action_decide'} and card['year']!=before['year']: raise ValueError('non-year action advanced time')
         current=api.current.get(); a,p=current.payloads()
         if current.revision != card["revision"] or current.world.current_year != card["year"]:
             raise ValueError("Serialized session and card disagree")
@@ -121,11 +121,11 @@ def validate_portable(checkpoint, revision):
         api.current.reset(token)
 
 def inspect(checkpoint, target=None, topic="", operation="contacts", after=-1, args=None):
-    if operation in {"chronicle_summary","voice_plan","inspect_contact","life_recap","life_journal","ambient_status","shared_ambition_status","preview_shared_ambition","relationship_journey_status","preview_relationship_journey","recorded_event_evidence","npc_agency_status","living_moment_status","preview_living_moment"}:
+    if operation in {"chronicle_summary","voice_plan","inspect_contact","life_recap","life_journal","ambient_status","shared_ambition_status","preview_shared_ambition","relationship_journey_status","preview_relationship_journey","recorded_event_evidence","npc_agency_status","living_moment_status","preview_living_moment","life_action_catalog","preview_life_action","travel_preferences"}:
         if checkpoint is None:
             if operation == "chronicle_summary":
                 return api.journal.chronicle(None, 0, (args or {}).get("view", "life"))
-            if operation in {"inspect_contact","preview_relationship_journey","recorded_event_evidence","preview_living_moment"}: raise ValueError("Start a life first")
+            if operation in {"inspect_contact","preview_relationship_journey","recorded_event_evidence","preview_living_moment","preview_life_action","travel_preferences"}: raise ValueError("Start a life first")
             return {"stage":"start","revision":0,"events":[],"choices":[]}
         old=json.loads(unpack(checkpoint))
         state=Session.model_validate_json(old["active"])
@@ -133,7 +133,9 @@ def inspect(checkpoint, target=None, topic="", operation="contacts", after=-1, a
         try:
             fn=validate_call(getattr(api,operation),config={"strict":True})
             return fn(**(args or {}))
-        except (DecisionRefused, ValueError):
+        except DecisionRefused as exc:
+            return {"error":str(exc)[:500],"read_only":True,"status":"refused"}
+        except ValueError:
             return {"error":"Read refused. Refresh your committed life and choose a current offered action. No decision was queued by this read."}
         finally: api.current.reset(token)
     if checkpoint is None:
