@@ -85,7 +85,10 @@ function render(result){
  const opts=current.legacy?.choices??current.favor?.choices??current.choices??[];
  const kind=current.stage==='legacy'?'choose_legacy':current.stage==='favor'?'answer_family_offer':'play_one_year';
  if(current.stage==='ended'){for(const h of current.heirs??[])action('Continue as '+(h.name??h.id),'continue_as_heir',{revision:current.revision,heir_id:h.id});}
- else for(const c of opts)if(typeof c.id==='string')action(c.label??c.id,kind,{revision:current.revision,choice_id:c.id});
+ else if(current.stage==='playing'){
+  button('Choose a plan for the next year',()=>read('year_plan',{},renderPlan));
+  if(opts.length)button('Show classic choices (compatibility)',()=>{ $('choices').replaceChildren(); for(const c of opts)if(typeof c.id==='string')action(c.label??c.id,kind,{revision:current.revision,choice_id:c.id}); button('Back to current life',()=>render(result),true);},true);
+ }else for(const c of opts)if(typeof c.id==='string')action(c.label??c.id,kind,{revision:current.revision,choice_id:c.id});
  for(const p of current.paused??[])action('Resume '+p.name,'resume_life',{revision:current.revision,slot:p.slot});
  if(current.can_start_new)button('Pause and start a new life',()=>{if(busy)return;if(confirm('Pause this fictional life and begin a different one? You can resume the paused life later.'))run('new_life',{revision:current.revision,seed:randomSeed()});},true);
 }

@@ -1,10 +1,35 @@
 # AetherWeave: Sovereign Life Simulator
 
-> **v0.20.0 · The Living Chronicle.** Conversation first; optional grounded views of a fictional life, family, finances and story threads. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.20.0) · [Player quickstart](docs/player-quickstart.md).
+> **v0.21.0 · Living Choices.** Decision guidance that responds to the committed life, with recorded contact ages and clear eligibility. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.21.0) · [Player quickstart](docs/player-quickstart.md).
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
+
+## v0.21.0 — Living Choices
+
+- Ordinary ChatGPT/Dot MCP life and recap responses no longer expose the
+  classic four-category year menu. Ask for contextual choices via
+  `voice_plan`, choose a focus (health, finances, career, relationships,
+  education, skills or family), or ask for all eligible `year_plan` offers.
+  Only `play_planned_year` with an explicitly selected offered ID and current
+  revision advances a planned year. The classic call remains compatibility
+  only; the browser offers it through a separate deliberate control.
+- The default shortlist accounts for measured stress, health, finances,
+  active shared goals, due commitments and the previous recorded plan.
+  A focus only returns actually eligible matching offers. The number and
+  contents vary by life; none are guaranteed future outcomes.
+- Contact lists and scenes display recorded age and concrete eligibility
+  blockers for dating and shared financial ambitions. Existing birthdays,
+  family records, memories and saves are not rewritten. Underage, deceased
+  or kin-excluded contacts remain unavailable for dating.
+- The previous Chronicle visuals remain optional. The new decision
+  projection does not alter the authoritative card stored in the database,
+  annual rules, save schema or bounded Ada/SPARK authority.
+
+See [Living Choices scope and verification](reports/living_choices_v0.21.0.md).
+The current source candidate is not a claim of publication, physical-device
+rendering or human retention; consult the exact prerelease and CI evidence.
 
 ## v0.20.0 — The Living Chronicle
 
@@ -540,7 +565,7 @@ Drive the TUI from a browser tab instead of a terminal. AetherWeave exposes a pa
 
 ```bash
 uv sync --extra web                    # if you're using uv
-python -m pip install './aetherweave-0.20.0-py3-none-any.whl[web]'  # exact downloaded GitHub wheel
+python -m pip install './aetherweave-0.21.0-py3-none-any.whl[web]'  # exact downloaded GitHub wheel
 pip install textual-serve              # direct install
 ```
 
@@ -570,7 +595,7 @@ Install the optional MCP dependencies from the official source checkout or [veri
 
 ```bash
 uv sync --extra mcp
-# or install the exact GitHub wheel: python -m pip install './aetherweave-0.20.0-py3-none-any.whl[mcp]'
+# or install the exact GitHub wheel: python -m pip install './aetherweave-0.21.0-py3-none-any.whl[mcp]'
 ```
 
 Configure a local MCP-compatible client to launch `aetherweave-mcp` over stdio:

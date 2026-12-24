@@ -53,7 +53,7 @@ def _attitudes(world: WorldState, target_id: str) -> dict[str, Any]:
 
 
 def voice_plan(world: WorldState, revision: int, plan_id: str = "",
-               target_id: str = "", blocked: bool = False) -> dict[str, Any]:
+               target_id: str = "", blocked: bool = False, focus: str = "") -> dict[str, Any]:
     """Offer at most three actual plans, or explain one exact offered ID.
 
     A contact supplied for context is never treated as a target of a plan
@@ -62,6 +62,14 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
     _validate(revision, blocked)
     _identifier(plan_id, optional=True, limit=80)
     _identifier(target_id, optional=True)
+    focuses = {"": (), "career": ("career_push", "education_study", "education_work", "practice:programming"),
+                "finances": ("financial_focus", "career_push", "education_work"),
+                "health": ("restore_balance", "health_focus", "practice:fitness"),
+                "relationships": ("bond:", "social_time", "family_time"),
+                "education": ("education_study", "education_work", "learn:"),
+                "skills": ("practice:", "learn:"), "family": ("family_time", "bond:")}
+    if type(focus) is not str or focus not in focuses:
+        raise ValueError("Choose an offered focus, or request all plans with year_plan.")
     p = year_plan.describe(world)
     choices = [] if blocked or revision >= 1000 else [
         {**item, "label": _clip(item["label"], 200), "reason": _clip(item["reason"], 500),
@@ -82,6 +90,14 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
         priority=["financial_focus", "bond:"+goal.current_terms.participant_id, "restore_balance"]
         keys=list(dict.fromkeys([k for k in priority if k in by_id]+[x["id"] for x in recommended]))
         recommended=[by_id[k] for k in keys]
+    if focus or target_id:
+        keys = list(dict.fromkeys(
+            ([f"bond:{target_id}"] if target_id and focus in ("", "relationships", "family") else []) +
+            [c["id"] for prefix in focuses[focus] for c in choices
+             if c["id"] == prefix or (prefix.endswith(":") and c["id"].startswith(prefix))]))
+        relevant = [by_id[key] for key in keys if key in by_id]
+        # An empty focus is explicit rather than silently substituting unrelated options.
+        recommended = relevant
     spoken = recommended[:MAX_SPOKEN_CHOICES]
     context = None
     if not target_id and selected and selected["target_id"]:
@@ -97,9 +113,11 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
         # exact offered choice and can be explained on request.
         summary = guide["moment"]["headline"] + " " + " ".join(
             f"{i}. {c['label']}." for i, c in enumerate(spoken, start=1))
-        summary += " Ask for the tradeoffs or choose one explicitly."
+        summary += f" {len(choices)} plans are available; ask for all plans or a tradeoff, or choose one explicitly."
     else:
-        summary = "There is no available annual plan. Review the current life card first."
+        summary = ("No offered annual plan matches this focus or contact. Ask for all plans."
+                   if choices and (focus or target_id) else
+                   "There is no available annual plan. Review the current life card first.")
     if goal is not None and goal.status == "active" and goal.current_terms.protagonist_id == world.protagonist_id:
         summary = "An independent shared home-readiness agreement is active. Read its recorded terms and actual progress; no plan guarantees readiness. " + summary
     if p["ruleset_version"] == 1:
@@ -109,6 +127,8 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
             "ruleset_notice": p["ruleset_notice"],
             "read_only": True, "spoken_summary": summary, "status": p["status"],
             "choices": spoken, "total_choices": len(choices), "selected": selected,
+            "focus": focus or None, "all_plans_tool": "year_plan",
+            "focus_note": "Only currently eligible plans matching this focus or named contact; not a predicted outcome." if focus or target_id else None,
             "contact_context": context, "moment": guide["moment"],
             "commit_instruction": "Do not commit from discussion alone. Only after the player "
                                   "explicitly chooses one plan, call play_planned_year with its "

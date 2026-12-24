@@ -234,8 +234,10 @@ function draw() {
   if (current.stage==="start") button("Start a life","start_life",{seed:Math.floor(Math.random()*1000000)});
   if (current.stage==="playing") {
     byId("guideHint").textContent="Your game is saved. Open Plan the year for guided choices and measured evidence. Reading never advances time.";
-    for (const c of current.choices) button(c.label,"play_one_year",{revision:current.revision,choice_id:c.id});
-    button("Let a year pass","play_one_year",{revision:current.revision,choice_id:"drift"});
+    if (!current.next_year) {
+      for (const c of current.choices) button(c.label,"play_one_year",{revision:current.revision,choice_id:c.id});
+      button("Let a year pass","play_one_year",{revision:current.revision,choice_id:"drift"});
+    }
   }
   if (current.stage==="ended") for (const h of current.heirs) {
     button(`Continue as ${h.name}`,"continue_as_heir",{revision:current.revision,heir_id:h.id});

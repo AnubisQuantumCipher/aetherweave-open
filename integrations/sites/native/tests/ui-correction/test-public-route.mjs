@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-// v0.19 adds standalone dashboard recovery and conservative contact eligibility.
+// v0.21 intentionally hides classic choices on contextual MCP cards.
 // Both metadata variants must serve the exact independently hashed new dashboard.
 // The former v0.16-v0.17 dashboard blob was c9b6ead48ed2709508010d37ab360670161dc86e.
-const expected='8cbf84daa0a2a27b64e3d0f705a3a717349a81de';
+const expected='e024dcf6896073c5c44cf8c0ac10130590c5cf4f';
 const strict=r=>r?.resultType==="complete"&&r.ttlMs===0&&r.cacheScope==="private";
 let count=0;
 for(const kind of ["public"]){

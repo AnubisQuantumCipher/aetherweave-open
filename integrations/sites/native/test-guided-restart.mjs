@@ -94,7 +94,7 @@ try {
   console.log('Synthetic first-session API milliseconds:',Date.now()-start);
   await mf.dispose();mf=null;
   const restart=Date.now();await boot();
-  assert.deepEqual((await web('show_life_card')).card,made.card);
+  const rawReload=(await web('show_life_card')).card;const {next_year,...projection}=made.card;assert.equal(next_year.commit_tool,'play_planned_year');assert.deepEqual(rawReload,{...projection,choices:rawReload.choices});
   assert.deepEqual(await web('year_plan'),returned);
   assert.deepEqual(await checkpoint(made.revision),committed);
   const journalReload=await mcp('life_journal',{limit:1});

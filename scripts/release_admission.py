@@ -49,7 +49,7 @@ REQUIRED = {
         "Run node test-financial-hosted.mjs", "Run node test-capacity.mjs",
         "Run node test-shared-ambition-hosted.mjs",
         "Run node test-relationship-journey-hosted.mjs",
-        "Run node test-review-remediation.mjs", "Enduring Generations hosted campaign",
+        "Run node test-review-remediation.mjs", "Run node test-chronicle.mjs", "Run node test-living-choices.mjs", "Enduring Generations hosted campaign",
         "Run FAULT_MODE=wrong-successor node test-financial-hosted.mjs",
         "Run FAULT_MODE=trap node test-financial-hosted.mjs",
         "Run python3 tests/ui-correction/run.py", "Real Chromium mobile and dashboard readiness",
@@ -243,6 +243,9 @@ def release_body(receipt: dict, notes: str) -> str:
     """Render verified hosted CI evidence, not prewritten deployment claims."""
     repo = receipt["repository"]
     sha = receipt["commit"]
+    tag = receipt["tag"]
+    heading = notes.splitlines()[0] if notes else ""
+    require(bool(TAG.fullmatch(tag)) and bool(re.match(r"^# AetherWeave " + re.escape(tag) + r"(?:\s|$)", heading)), "release notes version mismatch")
     run = ident(receipt["ci"]["run_id"])
     require(bool(REPO.fullmatch(repo)) and bool(SHA.fullmatch(sha)), "invalid release notes evidence")
     names = sorted(REQUIRED)
@@ -257,6 +260,7 @@ def release_body(receipt: dict, notes: str) -> str:
 
 def release(api: GitHub, sha: str, tag: str, version: str, directory: Path) -> None:
     receipt = qualify(api, sha, tag, version)
+    notes_body = release_body(receipt, Path(".github/RELEASE_NOTES.md").read_text(encoding="utf-8"))
     wheel_receipt = receipt["qualified_wheel_archive"]
     wheel = extract_wheel(api.raw(f"actions/artifacts/{wheel_receipt['artifact_id']}/zip"),
                           wheel_receipt, version, directory)
@@ -282,7 +286,7 @@ def release(api: GitHub, sha: str, tag: str, version: str, directory: Path) -> N
     require(qualify(api, sha, tag, version) == baseline, "qualification changed before creation")
     draft = api.write("releases", "POST", {
         "tag_name": tag, "target_commitish": sha, "name": f"AetherWeave {tag}",
-        "body": release_body(receipt, Path(".github/RELEASE_NOTES.md").read_text(encoding="utf-8")),
+        "body": notes_body,
         "draft": True, "prerelease": True,
     })
     release_id = ident(draft["id"])

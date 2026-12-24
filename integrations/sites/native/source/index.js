@@ -12,9 +12,9 @@ const text = {type:"string",minLength:1,maxLength:200};
 const job = {type:"string",pattern:"^[0-9a-f]{64}$"};
 const schema = (properties={},required=[])=>({type:"object",properties,required,additionalProperties:false});
 const tools = [
- {name:"show_life_card",description:"Read the current committed life, pending turn and measured finite save capacity; never advances the game.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
+ {name:"show_life_card",description:"Read committed status and capacity. Next-year choices require voice_plan or year_plan. Never advances the game.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
  {name:"start_life",description:"On explicit player request, start a new seed if no life exists. The hosted engine commits the result; if pending, use only the existing retry path.",inputSchema:schema({seed},["seed"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
- {name:"play_one_year",description:"Only after explicit player selection, execute one year against the current revision. A pending result is not a completed turn. A v1 save uses corrected v2 rules on its next explicit year; prior history is retained.",inputSchema:schema({revision:rev,choice_id:text},["revision","choice_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}},
+ {name:"play_one_year",description:"Legacy compatibility only; do not use for ordinary conversation. Use voice_plan/year_plan then play_planned_year. Only an explicitly requested classic choice may use this tool.",inputSchema:schema({revision:rev,choice_id:text},["revision","choice_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}},
  {name:"new_life",description:"On explicit player request queue pausing the current life and creating another.",inputSchema:schema({revision:rev,seed},["revision"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
  {name:"resume_life",description:"On explicit player request queue resuming a paused life.",inputSchema:schema({revision:rev,slot:rev},["revision","slot"]),annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
  {name:"continue_as_heir",description:"On explicit player request queue continuing as a selected heir.",inputSchema:schema({revision:rev,heir_id:text},["revision","heir_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}},
@@ -23,7 +23,7 @@ const tools = [
  {name:"poll_turn",description:"Read the actual status of a queued turn; pending means not yet simulated.",inputSchema:schema({job_id:job},["job_id"]),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
 ];
 tools.push({name:"retry_pending",description:"Retry only the current pending job after an explicit player request. Cannot create an additional action.",inputSchema:schema({job_id:job},["job_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
-tools.push({name:"recap_life",description:"Read the committed fictional life and available choices, without advancing time.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
+tools.push({name:"recap_life",description:"Read the committed fictional life; for next-year choices call voice_plan or year_plan. No time advances.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
  {name:"read_life_history",description:"Read up to six recorded fictional events from the latest 256 records or the full specified year; does not advance the game. No recorded event is not evidence one occurred.",inputSchema:schema({year:{type:"integer",minimum:0,maximum:9999},person:{type:"string",maxLength:80}}),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}});
 tools.push(
  {name:"relationship_contacts",description:"List known fictional contacts; no state change.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
@@ -50,7 +50,7 @@ const conversationTools = new Set(["voice_plan","inspect_contact","life_recap","
 const readHints = {readOnlyHint:true,destructiveHint:false,openWorldHint:false};
 const cursorSchema = {type:"string",maxLength:100};
 tools.push(
- {name:"voice_plan",description:"Read a voice-friendly shortlist of actual plans, or inspect one exact offered plan and optional contact context. Do not commit or predict outcomes.",inputSchema:schema({plan_id:{type:"string",maxLength:80},target_id:{type:"string",maxLength:200}}),annotations:readHints},
+ {name:"voice_plan",description:"Default next-year suggestions: read contextual actual plans by focus or contact, or inspect one exact offered plan. Use year_plan for all offers; no commit or prediction.",inputSchema:schema({plan_id:{type:"string",maxLength:80},target_id:{type:"string",maxLength:200},focus:{type:"string",enum:["","career","finances","health","relationships","education","skills","family"]}}),annotations:readHints},
  {name:"inspect_contact",description:"Read a fictional contact's recorded beliefs, memories and commitments; optionally filter memory evidence by exact year. No mutation.",inputSchema:schema({target_id:text,topic:{type:"string",maxLength:200},memory_year:{type:"integer",minimum:1800,maximum:5000}},["target_id"]),annotations:readHints},
  {name:"life_recap",description:"Read cursor-bound committed fictional updates only after the player opts in. No automatic time advance or schedule.",inputSchema:schema({opt_in:{type:"boolean"},cursor:cursorSchema},["opt_in"]),annotations:readHints},
  {name:"life_journal",description:"Read one bounded portable journal page of real recorded fictional events and causal evidence. Use cursor only on the same revision.",inputSchema:schema({cursor:cursorSchema,limit:{type:"integer",minimum:1,maximum:12}}),annotations:readHints}
@@ -373,7 +373,7 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
   if(name==="shared_ambition_status")requireTrue(keys(a,[]),"Unexpected shared goal arguments");
   if(name==="preview_shared_ambition")requireTrue(keys(a,goalKeys)&&goalArgs(a),"Invalid shared goal preview");
   const bounded=(v,n)=>typeof v==="string"&&v.length<=n;
-  if(name==="voice_plan")requireTrue(keys(a,["plan_id","target_id"],[])&&(a.plan_id===undefined||bounded(a.plan_id,80))&&(a.target_id===undefined||bounded(a.target_id,200)),"Invalid voice plan query");
+  if(name==="voice_plan")requireTrue(keys(a,["plan_id","target_id","focus"],[])&&(a.plan_id===undefined||bounded(a.plan_id,80))&&(a.target_id===undefined||bounded(a.target_id,200))&&(a.focus===undefined||["","career","finances","health","relationships","education","skills","family"].includes(a.focus)),"Invalid voice plan query");
   if(name==="inspect_contact")requireTrue(keys(a,["target_id","topic","memory_year"],["target_id"])&&validText(a.target_id)&&(a.topic===undefined||bounded(a.topic,200))&&(a.memory_year===undefined||int(a.memory_year,1800,5000)),"Invalid contact query");
   if(name==="life_recap")requireTrue(keys(a,["cursor","opt_in"],["opt_in"])&&typeof a.opt_in==="boolean"&&(a.cursor===undefined||bounded(a.cursor,100)),"Invalid recap query");
   if(name==="life_journal")requireTrue(keys(a,["cursor","limit"],[])&&(a.cursor===undefined||bounded(a.cursor,100))&&(a.limit===undefined||int(a.limit,1,12)),"Invalid journal query");
@@ -550,6 +550,15 @@ async function boundedJSON(request,portable=false){
  const bytes=new Uint8Array(n);let p=0;for(const x of chunks){bytes.set(x,p);p+=x.length;}
  const raw=new TextDecoder("utf-8",{fatal:true}).decode(bytes);return portable?flatSaveJSON(raw):JSON.parse(raw);
 }
+// Only conversational MCP presentation changes; no authoritative card, receipt,
+ // recovery record, or browser compatibility payload is modified.
+const conversationCardTools=new Set(["show_life_card","open_dashboard","start_life","new_life","resume_life","play_one_year","play_planned_year","continue_as_heir","choose_legacy","answer_family_offer","relationship_interact","shared_ambition_propose","shared_ambition_decide","relationship_journey_decide","npc_agency_enable","retry_pending","poll_turn","configure_ambient","collect_ambient"]);
+function conversationResult(name,result){
+ const next_year={mode:"contextual",shortlist_tool:"voice_plan",all_plans_tool:"year_plan",commit_tool:"play_planned_year",instruction:"Do not offer classic categories as the next-year menu. Call voice_plan for contextual suggestions (optional focus/contact), year_plan for all actual offers. Commit only an explicitly selected exact plan and revision."};
+ if(name==="recap_life"&&result.stage==="playing")return {...result,options:[],next_year:result.pending||result.revision>=1000?{mode:"blocked",instruction:"Resolve the pending decision or capacity limit first."}:next_year};
+ if(conversationCardTools.has(name)&&result.card?.stage==="playing")return {...result,card:{...result.card,choices:[],next_year:result.pending||result.status==="pending"||result.card.revision>=1000?{mode:"blocked",instruction:"Resolve the pending decision or capacity limit first."}:next_year}};
+ return result;
+}
 export {callTool,tools};
 export default {async fetch(request,env){
  const u=new URL(request.url);
@@ -581,6 +590,6 @@ export default {async fetch(request,env){
  }
  if(method!=="tools/call")return json({jsonrpc:"2.0",id,error:{code:-32601,message:"Unknown method"}});
  const owner=request.headers.get("oai-authenticated-user-id");if(!validText(owner,256)||owner.startsWith("fixture:"))return json({jsonrpc:"2.0",id,error:{code:-32001,message:"Authentication required"}},401);
- try{requireTrue(obj(params)&&validText(params.name),"Invalid tool request");requireTrue(!strictMcp(env)||MCP_READ_ALLOWLIST.has(params.name),"Browser review required. This deployment blocks all MCP writes and unknown actions; no game operation was queued. Open the same signed-in Site in your browser, read the current life and choose the exact offered action.");const r=await callTool(env.DB,owner,params.name,params.arguments??{});if(strictMcp(env))r.mcp_write_policy="browser_review_only";return json({jsonrpc:"2.0",id,result:{resultType:"complete",content:[{type:"text",text:JSON.stringify(r)}],structuredContent:r,isError:false}});}
+ try{requireTrue(obj(params)&&validText(params.name),"Invalid tool request");requireTrue(!strictMcp(env)||MCP_READ_ALLOWLIST.has(params.name),"Browser review required. This deployment blocks all MCP writes and unknown actions; no game operation was queued. Open the same signed-in Site in your browser, read the current life and choose the exact offered action.");const r=conversationResult(params.name,await callTool(env.DB,owner,params.name,params.arguments??{}));if(strictMcp(env))r.mcp_write_policy="browser_review_only";return json({jsonrpc:"2.0",id,result:{resultType:"complete",content:[{type:"text",text:JSON.stringify(r)}],structuredContent:r,isError:false}});}
  catch(e){return json({jsonrpc:"2.0",id,result:{resultType:"complete",content:[{type:"text",text: e instanceof Error ? e.message : "Bridge refused request"}],isError:true}});}
 }};

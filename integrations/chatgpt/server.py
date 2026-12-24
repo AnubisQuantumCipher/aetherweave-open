@@ -19,7 +19,7 @@ from aetherweave.simulation import conversational as conversation
 from aetherweave.simulation import life_journal as journal
 
 from continuity import MAX_PAUSED, Life, Session, SessionStore, advance_favor, offer_card, resolve_favor, schedule_favor
-from decisions import execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for, npc_agency_status_for
+from decisions import execute as _execute, _card, _current, GoalCents, GoalYear, GoalDigest, shared_ambition_status_for, shared_ambition_preview_for, relationship_journey_status_for, relationship_journey_preview_for, npc_agency_status_for
 
 URI = "ui://aetherweave/turn.html"
 CHRONICLE_URI = "ui://aetherweave/chronicle.html"
@@ -79,6 +79,28 @@ def _session(*, write: bool = False):
 
 
 
+def _conversation_card(card: dict[str, Any]) -> dict[str, Any]:
+    # The stored card and compatibility action authority remain unchanged.
+    # Ordinary conversational clients must not mistake legacy options for all plans.
+    if card.get("stage") != "playing" or os.environ.get("AETHERWEAVE_MCP_LEGACY_CARD") == "1":
+        # Only the explicitly configured trusted local compatibility runner
+        # needs the historical canonical card; no MCP argument switches this.
+        return card
+    if card.get("revision", 0) >= 1000:
+        return {**card, "choices": [], "next_year": {"mode": "blocked", "instruction": "Resolve the capacity limit first."}}
+    return {**card, "choices": [], "next_year": {
+        "mode": "contextual", "shortlist_tool": "voice_plan",
+        "all_plans_tool": "year_plan", "commit_tool": "play_planned_year",
+        "instruction": "Do not offer the classic categories as the next-year menu. "
+        "Call voice_plan for contextual suggestions (optional focus or contact), "
+        "year_plan for all actual offers. Commit only the exact selected plan and revision.",
+    }}
+
+
+def execute(state, operation, arguments):
+    return _conversation_card(_execute(state, operation, arguments))
+
+
 @app.resource(URI, mime_type="text/html;profile=mcp-app",
               meta={"ui": {"csp": {"connectDomains": [], "resourceDomains": []}}})
 def turn_card() -> str:
@@ -87,9 +109,9 @@ def turn_card() -> str:
 
 @app.tool(annotations=READ)
 def show_life_card() -> dict[str, Any]:
-    """Read committed life in plain structured text, without a widget or time advance."""
+    """Read committed status in plain text. For next-year choices, call voice_plan or year_plan; never offer legacy categories."""
     with _session() as state:
-        card = _card(state)
+        card = _conversation_card(_card(state))
         if os.environ.get("AETHERWEAVE_MCP_READ_ONLY") not in (None, "0"):
             card["mcp_write_policy"] = "private_read_only"
         return card
@@ -129,13 +151,14 @@ def recap_life() -> dict[str, Any]:
         card = _card(state)
         if card["stage"] == "start":
             return {"stage": "start", "recap": "No fictional life has been started."}
+        card = _conversation_card(card)
         options = (card["legacy"] or card["favor"] or card)["choices"]
         return {"stage": card["stage"], "revision": card["revision"], "year": card["year"],
                 "name": card["name"], "age": card["age"], "options": options,
                 "heirs": card["heirs"], "legacy": card["legacy"], "offer": card["favor"],
                 "reason": card["favor"]["reason"] if card["favor"] else None,
                 "paused": card["paused"], "can_start_new": card["can_start_new"],
-                "recap": card["story"]}
+                "recap": card["story"], **({"next_year": card["next_year"]} if "next_year" in card else {})}
 
 
 @app.tool(annotations=READ)
@@ -208,7 +231,7 @@ def resume_life(revision: Revision, slot: Revision) -> dict[str, Any]:
 
 @app.tool(annotations=COMMIT_WRITE)
 def play_one_year(revision: Revision, choice_id: str) -> dict[str, Any]:
-    """On explicit request, advance exactly one fictional year using a listed choice or 'drift'."""
+    """Legacy compatibility only: do not select from this tool for ordinary play. Use voice_plan/year_plan then play_planned_year. An expressly requested classic choice or drift retains its historical behavior."""
     with _session(write=True) as state:
         return execute(state, "play_one_year", dict(revision=revision, choice_id=choice_id))
 
@@ -319,12 +342,12 @@ def _conversation_blocked(state: Session) -> bool:
     return state.revision >= 1000 or state.legacy is not None or (state.favor is not None and state.favor.offered)
 
 @app.tool(annotations=READ)
-def voice_plan(plan_id: Annotated[str, Field(max_length=80)] = "", target_id: Annotated[str, Field(max_length=200)] = "") -> dict[str, Any]:
-    """Read up to three eligible fictional plans or inspect one exact plan. Discuss actual tradeoffs; never estimate a specific future outcome. Ask the player to explicitly choose before committing a year."""
+def voice_plan(plan_id: Annotated[str, Field(max_length=80)] = "", target_id: Annotated[str, Field(max_length=200)] = "", focus: Literal["", "career", "finances", "health", "relationships", "education", "skills", "family"] = "") -> dict[str, Any]:
+    """Default next-year choice tool: read up to three eligible contextual plans, filter by focus/contact, or inspect an exact offered ID. Use year_plan for all choices. Never estimate a specific future outcome."""
     with _session() as state:
         if state.world is None:
             return {"stage":"start","revision":0,"choices":[]}
-        return conversation.voice_plan(state.world,state.revision,plan_id,target_id,blocked=_conversation_blocked(state))
+        return conversation.voice_plan(state.world,state.revision,plan_id,target_id,blocked=_conversation_blocked(state),focus=focus)
 
 
 @app.tool(annotations=READ)

@@ -74,6 +74,16 @@ Install the supported MCP 1.x transport using the declared extras or lockfile. T
 
 Use the [player quickstart](../../docs/player-quickstart.md) and official GitHub wheel; bare package-name installation resolves a different PyPI project. If the dashboard is missing or unsupported, ask the same plugin for the committed card in plain text. A standalone dashboard can explicitly load a saved life after host initialization; no year advances. Do not retry a potentially committed action without reading the current revision. Contact eligibility is drawn from actual engine prerequisites. The local fixture and browser emulation do not prove phone voice or another account installation.
 
+## v0.21.0 — Living Choices
+
+Normal MCP status, recap and returned playing cards hide the old generic
+year-choice menu. Use `voice_plan` for up to three actual offers, optionally
+filtered by focus or contact, and `year_plan` for all offers. Confirm the
+exact plan via `play_planned_year`. No read advances the simulation.
+Contact eligibility includes recorded ages and specific reasons. The stored
+classic cards and old explicitly selected compatibility actions remain
+unchanged. This is a presentation change, not a new financial/family schema.
+
 ## v0.20.0 — The Living Chronicle
 
 show_life_card, family_tree, relationship_contacts and

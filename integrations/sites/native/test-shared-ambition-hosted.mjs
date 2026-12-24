@@ -21,7 +21,7 @@ try{
  const db=await mf.getD1Database('DB');for(const f of ['0000_players.sql','0001_pilot_limits.sql','0002_owner_incarnations.sql'])for(const q of fs.readFileSync('source/'+f,'utf8').split('--> statement-breakpoint'))if(q.trim())await db.prepare(q.trim()).run();
  const state=o=>db.prepare('SELECT revision,checkpoint,checkpoint_sha256,last_job,card_json FROM players WHERE owner=?').bind(o).first();
  let card=ok(await call(owner,'start_life',{seed:42})).card;
- for(let i=0;i<23;i++){const r=ok(await call(owner,'play_one_year',{revision:card.revision,choice_id:card.choices.some(c=>c.id==='career')?'career':'drift'})); assert.equal(r.status,'completed');card=r.card;}
+ for(let i=0;i<23;i++){const r=ok(await call(owner,'play_one_year',{revision:card.revision,choice_id:JSON.parse((await db.prepare('SELECT card_json FROM players WHERE owner=?').bind(owner).first()).card_json).choices.some(c=>c.id==='career')?'career':'drift'})); assert.equal(r.status,'completed');card=r.card;}
  assert.equal(card.year,2023);assert.equal(card.age,28);
  const beforeContact=await state(owner);deny(await call(owner,'preview_shared_ambition',terms));assert.deepEqual(await state(owner),beforeContact);
  card=ok(await call(owner,'relationship_interact',{revision:card.revision,target_id:terms.target_id,action:'appreciate',evidence:null})).card;

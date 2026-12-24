@@ -31,7 +31,7 @@ async def run(root,job):
             require(hashlib.sha256(job["checkpoint"].encode()).hexdigest()==job["checkpoint_sha256"],"Checkpoint digest mismatch")
             restore_checkpoint(db,job["checkpoint"])
         else:require(job["base_revision"]==0 and job["action"]=="start_life","Only start may omit a checkpoint")
-        env={**os.environ,"PYTHONPATH":str(root/"src"),"AETHERWEAVE_ALPHA_DB":str(db),"PYTHONDONTWRITEBYTECODE":"1"}
+        env={**os.environ,"PYTHONPATH":str(root/"src"),"AETHERWEAVE_ALPHA_DB":str(db),"AETHERWEAVE_MCP_LEGACY_CARD":"1","PYTHONDONTWRITEBYTECODE":"1"}
         args=StdioServerParameters(command=sys.executable,args=[str(root/"integrations/chatgpt/server.py")],env=env)
         async with stdio_client(args) as (r,s):
             async with ClientSession(r,s) as session:
