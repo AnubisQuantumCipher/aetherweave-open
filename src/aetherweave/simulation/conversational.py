@@ -193,6 +193,8 @@ def contact_brief(world: WorldState, revision: int, target_id: str, topic: str =
         memory_note = f"Up to {MAX_EXACT_MEMORIES} shared or parent-generation records from {memory_year} are shown; exact year takes priority over topic."
     else:
         memory_note = f"No qualifying shared or parent-generation event is recorded for {memory_year}."
+    if view.get("topic_evidence"):
+        memory_note = "Only records matching this search are shown."
     if view["topic_note"]:
         memory_note = f"{view['topic_note']} Simulated reply — {view['reply']} {memory_note}"
     # Directional history can explain recorded changes, but not every cause
@@ -236,7 +238,7 @@ def contact_brief(world: WorldState, revision: int, target_id: str, topic: str =
         trust_note += f" Last recorded interaction: {edge.last_interact_year}. The simulation includes idle relationship decay, but no complete per-year ledger proves why the current score changed."
     offered = [a for a in view["choices"] if a["id"] in {"keep_promise", "apologize", "appreciate", "make_promise"}]
     priority = {"keep_promise": 0, "apologize": 1, "appreciate": 2, "make_promise": 3}
-    if topic.strip() and (view["topic_context"] is None or inward is None
+    if topic.strip() and (view["topic_context"] is None or inward is None or "topic_evidence" in view
                           or inward["trust"] < 30 or inward["affection"] < -15):
         offered = []
     step = min(offered, key=lambda a: priority[a["id"]]) if offered else None

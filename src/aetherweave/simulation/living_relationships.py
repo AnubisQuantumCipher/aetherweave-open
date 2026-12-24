@@ -129,8 +129,16 @@ def _journal_scope(world: WorldState, event: Event, children: set[str]) -> str |
 def _topic_request(topic: str) -> tuple[str, str]:
     """Recognize bounded questions. Never discard an alleged actor or outcome."""
     words = " ".join(re.findall(r"[\w'-]+", topic.casefold()))
+    address = words.partition(" ")[0]
     words = re.sub(r"^(?:mom|dad) ", "", words)
     words = re.sub(r"^(?:can we talk about|tell me about|what about|do you remember|ask about) (?:the )?", "", words)
+    if "coaching" in words.split():
+        parts = words.split(" and ")
+        coaching = {"coaching", "your coaching", "our coaching session", "coaching session", "my coaching"}
+        school = {"bullying", "the bullying", "bullying at school", "the bullying at school",
+                  "being bullied at school", "school bullying", "my school history"}
+        if len(parts) == 2 and coaching.intersection(parts) and school.intersection(parts):
+            return "school_coaching", address if address in {"mom", "dad"} else ""
     if words in {"bullying", "the bullying", "bullying at school", "the bullying at school",
                  "bullied", "bullied at school", "being bullied", "i was bullied", "school bullying"}:
         return "bullying", ""
@@ -170,6 +178,84 @@ def _topic_match(world, event, scope, request, wanted):
     return bool(wanted) and wanted <= _tokens(event.title[:160] + " " + event.description[:500])
 
 
+def _life_start(world: WorldState) -> int:
+    """The two legacy writers omit the pupil ID. Never carry their subjects across a handoff."""
+    events = _ledger(world)
+    for i in range(len(events) - 1, -1, -1):
+        event = events[i]
+        if event.origin == "rule:legacy_playtest":
+            if event.tags == ["family", "inheritance"] and event.involved[:1] == [world.protagonist_id]:
+                return i + 1
+            return len(events)
+    return 0 if world.protagonist_id == f"prot_{world.seed}" else len(events)
+
+
+def _pupil_record(world, target, event, index, start):
+    """Match the existing curator and mentor formats without granting witness status."""
+    child, coach = world.protagonist(), world.characters[target]
+    if index < start or event.cause_id is not None or event.category != "social":
+        return False
+    age = event.year - child.birth_year
+    if event.origin == "rule:curator":
+        return (6 <= age <= 14 and event.tags == ["social", "childhood", "trauma"]
+                and event.actor_id is None and not event.involved
+                and event.description == f"A rough patch at school left {child.name} dreading mornings.")
+    return (age >= 0 and event.actor_id == target and event.involved == [target]
+            and event.tags == ["mentor"] and event.title == f"Coaching session with {coach.name}"
+            and event.year - coach.birth_year >= 18
+            and (coach.death_year is None or event.year <= coach.death_year)
+            and event.description == (f"{coach.name} sits down with {child.name} for a focused "
+                                      "coaching session — sharpening the craft, one nudge at a time."))
+
+
+def _school_context(records):
+    school = records.get("rule:curator")
+    coach = records.get("agent:mentor")
+    if not school and not coach:
+        return None
+    if school and coach:
+        reply = (f"We had a coaching session in {coach['year']}. Your journal mentions bullying "
+                 f"in {school['year']}. What would help most today, talking about school or revisiting coaching?")
+    elif school:
+        reply = "I can find the school entry, but no matching coaching session with me. How did school feel then?"
+    else:
+        reply = "I can find our coaching session, but no matching school entry. What do you remember about that session?"
+    return {"sources": [r for r in (school, coach) if r], "prompt": reply}
+
+
+def _paired_school(world, target, request, parents, year, start):
+    actor = world.protagonist_id
+    role = {"mom": "mother", "dad": "father"}.get(request[1])
+    if target not in parents or (role and target != f"{role}_of_{actor}"):
+        return [], None
+    records = {}
+    edge = world.graph.get(actor, target)
+    markers = [h["year"] for h in edge.history[:128] if h.get("kind") == "mentor_tagged"
+               and type(h.get("year")) is int] if edge else []
+    for i, event in enumerate(_ledger(world)):
+        if event.year > world.current_year or (year is not None and event.year != year):
+            continue
+        if event.origin == "agent:mentor":
+            if len(markers) != 1 or not world.protagonist().birth_year <= markers[0] <= event.year:
+                continue
+        elif event.origin != "rule:curator" or event.title != "Bullied at school":
+            continue
+        if not _pupil_record(world, target, event, i, start):
+            continue
+        prior = records.get(event.origin)
+        if prior and prior["year"] == event.year:
+            return [], None
+        if prior is None or prior["year"] < event.year:
+            records[event.origin] = {
+                "event_index": i, "year": event.year, "title": event.title[:160],
+                "description": event.description[:500], "origin": event.origin, "cause_id": None,
+                "scope": "journal_only" if event.origin == "rule:curator" else "parent_generation_event",
+                "kind": None,
+            }
+    coach = records.get("agent:mentor")
+    return ([coach] if coach else []), _school_context(records)
+
+
 def _memories(world: WorldState, target: str, topic: str,
               year: int | None) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
     actor = world.protagonist_id
@@ -179,10 +265,17 @@ def _memories(world: WorldState, target: str, topic: str,
     tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
     parents = tree.parents.get(actor, set())
     children = tree.children.get(target, set())
+    start = _life_start(world)
+    if request[0] == "school_coaching":
+        return _paired_school(world, target, request, parents, year, start)
     ranked = []
     context = None
     for i, event in enumerate(_ledger(world)):
         if event.year > world.current_year or (year is not None and event.year != year):
+            continue
+        pupil = event.origin == "agent:mentor" or (
+            event.origin == "rule:curator" and event.title == "Bullied at school")
+        if pupil and not _pupil_record(world, target, event, i, start):
             continue
         scope = memory_scope(event, actor, target, parents)
         if scope is None and wanted:
@@ -223,6 +316,14 @@ def _memories(world: WorldState, target: str, topic: str,
 def _topic_note(context: dict[str, Any] | None) -> str:
     if context is None:
         return "No matching scoped record found. Ask for a different topic or year."
+    if "sources" in context:
+        return " ".join(_source_note(record) for record in context["sources"]) + (
+            " These records establish neither a causal link nor who witnessed the school incident."
+            if len(context["sources"]) == 2 else " Only one topic has matching evidence.")
+    return _source_note(context)
+
+
+def _source_note(context):
     scope = {"shared_event": "Shared event", "parent_generation_event": "Parent generation",
              "journal_only": "Journal only, participants unknown",
              "family_record": "Family record, contact linked as parent"}[context["scope"]]
@@ -267,6 +368,8 @@ def _reply(active: bool, trust: float, affection: float, extraversion: float, to
     if active and topic.strip() and trust >= 30 and affection >= -15:
         if context is None:
             reply = "I can’t confirm that from the records we have. Can you give me a name, year or shorter topic?"
+        elif "sources" in context:
+            reply = context["prompt"]
         elif context["origin"] == "agent:mentor" and context["scope"] != "journal_only":
             reply = "What part of that coaching session would you like to revisit?"
         elif context["scope"] == "journal_only" and "bullying" in _tokens(context["title"]):
@@ -308,6 +411,8 @@ def scene(world: WorldState, target: str, topic: str = "", *, memory_year: int |
     trust = rel.trust if rel else 40.0
     affection = rel.affection if rel else 0.0
     reply = _reply(active, trust, affection, npc.traits.extraversion, topic, context)
+    sources = context.get("sources") if context else None
+    primary = sources[0] if sources else context
     direct_commitments = [(i, e) for i, e in enumerate(_ledger(world))
                           if e.involved == [actor, target] and _kind(e) in {"kept", "broken", "missed"}]
     kept = sum(_kind(e) == "kept" for _, e in direct_commitments)
@@ -350,9 +455,11 @@ def scene(world: WorldState, target: str, topic: str = "", *, memory_year: int |
     followup = {}
     if context and active and rel and trust >= 30 and affection >= -10 and rel.conflict < 55:
         activity = {"bullying": "walk", "birth": "park"}.get(_topic_request(topic)[0])
+        if len(context.get("sources", [])) == 2:
+            activity = "walk"
         if activity in outings["activities"] and "social" in outings["modes"]:
             followup["topic_preview"] = {
-                "tool": "preview_living_moment", "event_index": context["event_index"],
+                "tool": "preview_living_moment", "event_index": primary["event_index"],
                 "args": {"target_id": target, "activities": [activity], "mode": "social", "budget_cents": 0},
                 "note": "Optional player invitation. Preview the independent response before confirmation. Nothing agreed.",
             }
@@ -369,7 +476,8 @@ def scene(world: WorldState, target: str, topic: str = "", *, memory_year: int |
         "affection": round(affection, 2), "personality": npc.traits.model_dump(),
         "belief_about_player": dict(rel.read) if rel else {},
         "belief_confidence": rel.read_confidence if rel else 0.0,
-        "memories": memories, "topic_context": context,
+        "memories": memories, "topic_context": primary,
+        **({"topic_evidence": sources} if sources else {}),
         "topic_note": _topic_note(context) if topic.strip() else "",
         "reflection": {"kind": "derived", "evidence_ids": [i for i, _ in direct_commitments][-MAX_MEMORIES:],
                        "summary": summary, "kept": kept, "broken_or_missed": failed},

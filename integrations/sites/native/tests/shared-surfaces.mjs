@@ -116,6 +116,37 @@ async function exercise(){
  await roundTrip(worker,owner,epoch,5);
  await cancelPending(request,state,epoch);
  await roomRace(request,state,epoch,DB,owner);
+ await schoolRead(request,state,epoch);
+}
+
+async function schoolRead(request,state,epoch){
+ const created=(await request(true,'new_life',{epoch,revision:state().revision,seed:3})).result;
+ assert.equal(created.status,'completed');
+ for(let i=0;i<5;i++){
+  const turn=(await request(true,'play_one_year',{epoch,revision:state().revision,choice_id:'drift'})).result;
+  assert.equal(turn.status,'completed');
+ }
+ const before=state();
+ const args={target_id:'father_of_prot_3',topic:'Dad, can we talk about your coaching and the bullying at school?'};
+ const site=(await request(true,'relationship_scene',args)).result;
+ const chat=(await request(false,'inspect_contact',args)).structuredContent;
+ assert.deepEqual(site.topic_evidence,chat.topic_evidence);
+ assert.deepEqual(site.topic_evidence.map(r=>r.event_index),[4,3]);
+ assert.equal(site.topic_preview.tool,'preview_living_moment');
+ assert.deepEqual(state(),before);
+ interruptNext=true;
+ const job=(await request(true,'play_one_year',{epoch,revision:before.revision,choice_id:'drift'})).result;
+ for(const surface of [true,false]){
+  const pending=await request(surface,'relationship_scene',args);
+  const scene=surface?pending.result:pending.structuredContent;
+  assert.equal(scene.pending.job_id,job.job_id);
+  assert.deepEqual(scene.choices,[]);
+  assert.equal(scene.topic_preview,undefined);
+ }
+ const cancel=(await request(true,'cancel_pending',{epoch,job_id:job.job_id,base_revision:before.revision,confirmed:true})).result;
+ assert.equal(cancel.status,'cancelled');
+ assert.deepEqual(state(),before);
+ console.log('PASS separate coaching and school evidence, cross-surface pending and cancellation');
 }
 
 async function cancelPending(request,state,epoch){

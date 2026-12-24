@@ -12,8 +12,20 @@ from tempfile import TemporaryDirectory
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from continuity import SessionStore
+from continuity import SessionStore, resolve_favor
 from decisions import contact_read
+
+
+def refuse_bad_callback(state, sibling):
+    before = state.payloads()
+    assert "npc_offer" not in contact_read(state, sibling, "")
+    try:
+        resolve_favor(state.world, state.favor, "accept")
+    except ValueError as exc:
+        assert "not available" in str(exc)
+    else:
+        raise AssertionError("Invalid callback allowed a transfer")
+    assert state.payloads() == before
 
 
 @asynccontextmanager
@@ -128,10 +140,13 @@ async def main(path, *, stop_at_offer=False):
             assert "npc_offer" not in contact_read(disk, s, "", brief=True, memory_year=state["year"])
             altered = disk.model_copy(deep=True)
             altered.world.event_log[offered["event_index"]].cause_id = None
-            assert "npc_offer" not in contact_read(altered, s, "")
+            refuse_bad_callback(altered, s)
+            forged = event.model_copy(update={"description": "A commitment that was never made."})
+            altered.world.event_log[offered["event_index"]] = forged
+            refuse_bad_callback(altered, s)
             altered.world.event_log[offered["event_index"]] = event
             altered.world.event_log.append(event)
-            assert "npc_offer" not in contact_read(altered, s, "")
+            refuse_bad_callback(altered, s)
             assert before == [disk.world.characters[k].finances.liquid_savings for k in (h,s)]
         result = await d("answer_family_offer", revision=state["revision"], choice_id="accept")
         assert "npc_offer" not in await d("relationship_scene", target_id=s)

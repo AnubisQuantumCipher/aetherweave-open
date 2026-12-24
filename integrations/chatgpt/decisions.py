@@ -3,7 +3,7 @@ from typing import Any, Annotated, Literal
 from pydantic import Field
 from aetherweave import authority
 from aetherweave.authority import require
-from continuity import Paused
+from continuity import Paused, callback_index
 from aetherweave.models import ActionIntent, WorldState
 from aetherweave.simulation.actions import CUSTOM_SENTINEL, derive_options
 from aetherweave.simulation.engine import create_initial_world, default_director
@@ -205,20 +205,7 @@ def _open_sibling_offer(state, target_id):
     if (not favor or not favor.offered or favor.sibling_id != target_id or state.legacy
             or state.revision >= 1000 or not 0 <= favor.cause < len(world.event_log)):
         return None
-    root = world.event_log[favor.cause]
-    if (root.tags != ["family", "inheritance"] or root.year + 3 != favor.ready_year
-            or not favor.ready_year <= world.current_year <= favor.ready_year + 4):
-        return None
-    index = None
-    for i in range(favor.cause + 1, len(world.event_log)):
-        event = world.event_log[i]
-        if event.origin != "rule:family_callback" or event.cause_id != favor.cause:
-            continue
-        if (index is not None or event.tags != ["family", "callback"]
-                or event.title != "A sibling remembers" or event.year != world.current_year
-                or event.involved != [target_id, world.protagonist_id]):
-            return None
-        index = i
+    index = callback_index(world, favor)
     if index is None:
         return None
     card = offer_card(world, favor)

@@ -162,3 +162,60 @@ def test_multiple_births_require_name_or_year(family):
     dated = living_relationships.scene(world, target, "baby", memory_year=first)
     assert named["topic_context"] == dated["topic_context"]
     assert named["topic_context"]["year"] == first
+
+
+PAIR = "Can we talk about your coaching and the bullying at school?"
+
+
+def test_school_sources_remain_independent_and_year_scoped(family):
+    world, mother, _ = family
+    world.current_year += 1
+    coach, = MentorAgent().tick(world, world.current_year, lambda _: Random(31))
+    world.event_log.append(coach)
+    father = coach.actor_id
+    before = world.model_dump_json()
+    view = conversational.contact_brief(world, 9, father, PAIR)
+    school, session = view["topic_evidence"]
+    assert school["scope"] == "journal_only" and school["year"] == 2003
+    assert session["year"] == 2004 and session["description"] == coach.description
+    assert all(record["cause_id"] is None for record in (school, session))
+    assert view["topic_preview"]["args"]["activities"] == ["walk"]
+    assert "npc_offer" not in view and view["next_step"] is None
+    for year, expected in ((2003, school), (2004, session)):
+        single = conversational.contact_brief(world, 9, father, PAIR, year)
+        assert single["topic_evidence"] == [expected]
+        assert "no matching" in single["reply"] and "topic_preview" not in single
+        assert single["next_step"] is None
+    other = conversational.contact_brief(world, 9, mother, PAIR)
+    assert other["topic_evidence"] == [school] and coach.description not in other["spoken_summary"]
+    for target, text, year in ((mother, "Dad, " + PAIR, None), (father, PAIR, 2002),
+                               (father, "Zara, " + PAIR, None), ("friend_0_of_prot_42", PAIR, None),
+                               (father, "Did your coaching cause the bullying?", None)):
+        unknown = conversational.contact_brief(world, 9, target, text, year)
+        assert unknown["topic_context"] is None and "topic_evidence" not in unknown
+        assert "topic_preview" not in unknown and unknown["next_step"] is None
+    blocked = conversational.contact_brief(world, 9, father, PAIR, blocked=True)
+    assert not blocked["choices"] and "topic_preview" not in blocked
+    assert before == world.model_dump_json()
+
+
+def test_school_evidence_death_low_trust_and_spoofing(family):
+    world, _, _ = family
+    event, = MentorAgent().tick(world, world.current_year, lambda _: Random(31))
+    target = event.actor_id
+    world.event_log.append(event)
+    world.graph.get(target, world.protagonist_id).trust = 5
+    wary = living_relationships.scene(world, target, PAIR)
+    assert "topic_preview" not in wary and wary["reply"] == living_relationships.scene(world, target)["reply"]
+    world.characters[target].death_year = world.current_year
+    dead = living_relationships.scene(world, target, PAIR)
+    assert not dead["alive"] and not dead["choices"] and "topic_preview" not in dead
+    assert len(dead["topic_evidence"]) == 2 and "no longer available" in dead["reply"]
+    world.event_log.append(event.model_copy(deep=True))
+    assert living_relationships.scene(world, target, PAIR)["topic_context"] is None
+    world.event_log.pop()
+    event.cause_id = 0
+    single = living_relationships.scene(world, target, PAIR)
+    assert [r["event_index"] for r in single["topic_evidence"]] == [0]
+    world.event_log[0].description = "An unrelated child."
+    assert living_relationships.scene(world, target, PAIR)["topic_context"] is None

@@ -167,8 +167,39 @@ def _can_help(world: WorldState, favor: Favor) -> bool:
     )
 
 
-def offer_card(world: WorldState, favor: Favor) -> dict:
+def _callback(world: WorldState, favor: Favor) -> Event:
+    sibling = world.characters[favor.sibling_id]
+    return Event(
+        year=world.current_year, category="family", title="A sibling remembers",
+        involved=[favor.sibling_id, favor.heir_id],
+        description=f"{sibling.name} remembers the inheritance gift and offers fictional help.",
+        tags=["family", "callback"], origin="rule:family_callback", cause_id=favor.cause,
+    )
+
+
+def callback_index(world: WorldState, favor: Favor) -> int | None:
+    """Require one open callback with the writer's exact fields before display or payment."""
     if not favor.offered or not _can_help(world, favor):
+        return None
+    root = world.event_log[favor.cause]
+    if (root.tags != ["family", "inheritance"] or root.year + 3 != favor.ready_year
+            or root.title != "Legacy decision recorded" or root.category != "family"
+            or not favor.ready_year <= world.current_year <= favor.ready_year + 4):
+        return None
+    expected = _callback(world, favor)
+    index = None
+    for i in range(favor.cause + 1, len(world.event_log)):
+        event = world.event_log[i]
+        if event.origin != "rule:family_callback" or event.cause_id != favor.cause:
+            continue
+        if index is not None or event != expected:
+            return None
+        index = i
+    return index
+
+
+def offer_card(world: WorldState, favor: Favor) -> dict:
+    if callback_index(world, favor) is None:
         raise ValueError("That family offer is not available.")
     root = world.event_log[favor.cause]
     sibling = world.characters[favor.sibling_id]
@@ -185,13 +216,7 @@ def advance_favor(world: WorldState, favor: Favor | None) -> Favor | None:
     if favor.offered or world.current_year < favor.ready_year:
         return favor
     if _can_help(world, favor):
-        sibling = world.characters[favor.sibling_id]
-        world.event_log.append(Event(
-            year=world.current_year, category="family", title="A sibling remembers",
-            involved=[favor.sibling_id, favor.heir_id],
-            description=f"{sibling.name} remembers the inheritance gift and offers fictional help.",
-            tags=["family", "callback"], origin="rule:family_callback", cause_id=favor.cause,
-        ))
+        world.event_log.append(_callback(world, favor))
         return favor.model_copy(update={"offered": True})
     return favor if world.current_year < favor.ready_year + 4 else None
 

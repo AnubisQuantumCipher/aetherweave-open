@@ -176,6 +176,15 @@ jobs:
           node tests/topics-hosted-check.mjs "$RUNNER_TEMP/topics.json"
           python3 tests/build-inventory-pause.py "$RUNNER_TEMP/inventory-pause"
           AETHERWEAVE_PAUSE_WORKER="$RUNNER_TEMP/inventory-pause/integrations/sites/native/build/worker" node tests/inventory-recovery-hosted-check.mjs
+      - name: Caregiver memory and family callback authority
+        run: |
+          cd ../../..
+          export PYTHONPATH=src:integrations/chatgpt:integrations/sites/native/source
+          .venv/bin/python integrations/chatgpt/test_continuity.py --demo-db "$RUNNER_TEMP/family-callback.sqlite"
+          .venv/bin/python integrations/sites/native/tests/callback-fixture.py "$RUNNER_TEMP/family-callback.sqlite" > "$RUNNER_TEMP/family-callback.json"
+          cd integrations/sites/native
+          node tests/coaching-hosted-check.mjs
+          node tests/callback-hosted-check.mjs "$RUNNER_TEMP/family-callback.json"
       - name: Shared Site and MCP with disposable SQLite and reference engine
         run: PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH" node tests/shared-surfaces.mjs
       - name: Marriage authority through actual hosted worker

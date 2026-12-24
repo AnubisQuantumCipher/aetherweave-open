@@ -1,9 +1,9 @@
-# AetherWeave v0.30.0 — Earning a Living
+# AetherWeave v0.31.0 — Shared Memories
 
-Preview milestone: ordinary fictional work can fund a small same-year activity, while annual salary retains its existing settlement rules.
+Preview milestone: link related recorded memories without collapsing separate events into a fabricated story.
 
-- The separate once-per-eligible-adult-year inventory count uses 120 minutes and pays $32 gross, $6.40 withheld and $25.60 immediately available net after explicit confirmation. No salary advance, debt or duplicate income.
-- Reconcile the exact wage in force at settlement, attendance and sick-pay reduction, gross, tax, after-tax cash and prior paid vocational courses. Previously paid rent and course costs are not charged twice.
-- Natural school and newborn conversations reference distinct recorded evidence. Unsupported participants, accusations and current wellbeing are not invented. Optional activities remain previews; genuinely recorded NPC family offers remain independently controlled and revision-bound.
-- Save compatibility is forward-only after the first new inventory event. Do not downgrade to an older reader or discard later player progress. A compatible pause-only build refuses new inventory jobs while continuing to read existing receipts and settle subsequent years. [Financial contract](docs/inventory-count-v1.md) and [recovery procedure](docs/inventory-forward-recovery.md).
-- Native public and private worker tests cover the original $0 cash / $25 course scenario, exactly-once earnings, pending/refused offers, preserving paid checkpoints, and exact subsequent annual checkpoint equality with the pause build. Production, physical-device and independent non-owner distribution remain unproven. This remains a preview.
+- Ask a caregiver about coaching and school bullying together. Separate evidence references identify the recorded year and event. When only one record exists, an unsupported claim is not filled in. Wrong caregiver, name, year, causal premise, and previous-life memories are treated conservatively.
+- A caregiver may offer a supported free walk preview where the existing relationship checks permit it. The question does not create consent, consume time, or commit an outing.
+- Strengthen the independent family callback: the open offer must match the underlying inheritance record and exactly one writer-consistent callback. Missing, altered or duplicate callback evidence cannot settle a transfer.
+- While work is pending, the action catalogs on both hosted profiles expose no competing options. No new save event type or database migration is introduced; existing v0.30 inventory reader floor and compatible pause recovery remain in force.
+- New independent NPC-initiated commitments remain a separate development candidate, not a feature of this release. Real human retention, production distribution and physical-device qualification remain unproved.

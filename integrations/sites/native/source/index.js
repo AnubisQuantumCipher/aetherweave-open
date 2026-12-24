@@ -443,6 +443,7 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
   const j=await pending(db,owner);
   // Pending work must never be translated into another offered action.
   if(j&&["voice_plan","inspect_contact","preview_shared_ambition","preview_relationship_journey","preview_living_moment","preview_life_action"].includes(name))return {stage:"pending",revision:state.revision,choices:[],pending:publicJob(j),notice:"Read the committed life or retry the pending decision; no new choice is available."};
+  if(j&&name==="life_action_catalog")return {stage:"pending",revision:state.revision,kinds:[],pending:publicJob(j)};
   const projection=await inspectNative(state.checkpoint,null,"",name,-1,a);
   return j&&["shared_ambition_status","relationship_journey_status","npc_agency_status","living_moment_status","life_action_catalog"].includes(name)?{...projection,choices:[],can_enable:false,...(projection.life_thread?{life_thread:{...projection.life_thread,next_reads:[],next_question:"A decision is pending; review the committed record."}}:{}),pending:publicJob(j)}:projection;
  }

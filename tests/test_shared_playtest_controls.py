@@ -712,3 +712,45 @@ def test_inventory_death_no_second_payment_or_inherited_job():
     heir = count_once()
     assert heir["actor_id"] != paid["actor_id"] and heir["step_index"] > paid["step_index"]
     assert engine_case.validate_portable(snapshot(), 5) == api.show_life_card()
+
+
+def test_caregiver_topics_survive_reopen_without_transferring_to_heir():
+    from aetherweave.simulation import living_relationships
+
+    api.start_life(3)
+    for rev in range(1, 8):
+        api.play_one_year(rev, "drift")
+    topic = "Can we talk about your coaching and the bullying at school?"
+    target = "father_of_prot_3"
+    raw = snapshot()
+    direct = engine_case.inspect(raw, target, "Dad, " + topic)
+    brief = api.inspect_contact(target, topic)
+    assert direct["topic_evidence"] == brief["topic_evidence"]
+    assert [(r["event_index"], r["year"]) for r in brief["topic_evidence"]] == [(4, 2004), (3, 2002)]
+    assert "neither a causal link" in brief["spoken_summary"]
+    assert api.preview_living_moment(**brief["topic_preview"]["args"])["quoted_cents"] == 0
+    assert snapshot() == raw and engine_case.validate_portable(raw, 8) == api.show_life_card()
+
+    world, children = legacy_fixtures.LegacyTest().fixture()
+    for person in world.characters.values():
+        person.finances.canonicalize()
+        person.career.canonicalize_wage()
+    world.schema_version = 2
+    child = children[0]
+    # Deliberate name and age collision with a plausible childhood entry before handoff.
+    child.name = "Alex Rivera"
+    old = api.current.get().world.event_log[4].model_copy(deep=True)
+    old.year = child.birth_year + 8
+    world.event_log.append(old)
+    api.current.set(Session(world=world, revision=1))
+    parent = world.protagonist_id
+    api.continue_as_heir(1, child.id)
+    for revision in (2, 3):
+        if revision == 3:
+            api.choose_legacy(2, "keep")
+        heir = api.current.get().world
+        before = snapshot()
+        assert heir.protagonist_id == child.id
+        for query in (topic, "bullying"):
+            assert living_relationships.scene(heir, parent, query)["topic_context"] is None
+        assert snapshot() == before
