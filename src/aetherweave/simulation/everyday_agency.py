@@ -198,6 +198,8 @@ def _steps(actions: list[dict]) -> list[dict]:
         if kind in {"buy_asset", "apply_job", "repay_debt", "budget"} and minutes < 30:
             raise ValueError("Allow at least 30 minutes for this activity.")
         result.append(dict(row))
+    if sum(s["kind"] in contracts.ROMANCE for s in result)>1:
+        raise ValueError("Only one separate romantic invitation per plan; each needs fresh consent.")
     if sum(s["kind"]=="apply_job" for s in result)>1:
         raise ValueError("Apply for at most one occupation within each confirmed plan.")
     if sum(s["minutes"] for s in result) > MAX_PLAN_MINUTES:
@@ -240,6 +242,11 @@ def _step_description(step, impacts):
     note=_label(step)
     if kind in contracts.PEOPLE:
         note += ". Accepted." if impacts["accepted"] else ". Declined. No change to the other person."
+    if kind=="marriage_talk" and impacts["accepted"]:
+        stance = {-1.: "Their priorities differ from marriage at present.", 0.: "They are open to talking, but are not ready to decide.", 1.: "They are interested in exploring a future marriage."}[impacts["marriage_interest"]]
+        note += " " + stance + " No engagement, wedding or promise is created."
+    if kind=="private_intimacy" and impacts["accepted"]:
+        note += " Both adults agreed to private intimacy; details remain private. No future consent, pregnancy, or marriage is implied."
     if kind=="set_limit":
         note+=f" at {int(impacts['limit_cents'])} fictional cents."
     if kind=="pay_bill":
@@ -653,7 +660,7 @@ def _apply(world, step, seen_jobs, ledger):
         result["location_name"]=world.locations[subject].name
     if k=="share_home":
         result["location_id"]=ledger.home
-    if k=="care_visit" or k in {"wedding","share_home"}:
+    if k in contracts.PEOPLE:
         result["response"]="accept" if impacts["accepted"] else "decline"
         result["reason"]="recorded_readiness" if impacts["accepted"] else "not_ready"
     if k=="gift_support" or k in contracts.PEOPLE:

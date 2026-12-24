@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-// v0.25 adds evidenced ceremony, spouse, shared home and precise divorce labels.
+// v0.26 adds the Life Threads guardrail presentation to the v0.25 dashboard.
 // Both metadata variants must serve the exact independently reviewed dashboard
 // and Chronicle. The v0.24 dashboard blob was e024dcf6896073c5c44cf8c0ac10130590c5cf4f.
-const expected='061e5c084498702eff3f608540e98e5584918b6d';
+const expected='f416880134cf5a6079f7a0d2888fd6943ff7c927';
 const expectedChronicle='821c2ea958045b0562290332d12f3d3751ece2e3';
 const strict=r=>r?.resultType==="complete"&&r.ttlMs===0&&r.cacheScope==="private";
 let count=0;

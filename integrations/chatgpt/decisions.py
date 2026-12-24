@@ -1,5 +1,5 @@
 """One set of game mutations for memory, SQLite, signed runner and Pyodide."""
-from typing import Any, Annotated
+from typing import Any, Annotated, Literal
 from pydantic import Field
 from aetherweave import authority
 from aetherweave.authority import require
@@ -255,12 +255,15 @@ def shared_ambition_status_for(state: Session) -> dict[str, Any]:
         result["current_readiness"]={"protagonist_ready_cents":pr,"participant_ready_cents":nr,
            "combined_ready_cents":pr+nr,"currently_compliant":pr+nr==terms.combined_target_cents and pd==nd==0,
            "basis":"Current owned balances after respective reserve; not earmarked or jointly owned funds."}
+    thread = ambition.life_thread(world, state.revision, blocked=blocked)
+    if thread is not None:
+        result["life_thread"] = thread
     return result
 
 
 def shared_ambition_preview_for(state: Session, target_id: str, *, protagonist_target_cents: GoalCents,
                                 participant_target_cents: GoalCents, protagonist_reserve_cents: GoalCents,
-                                participant_reserve_cents: GoalCents, review_year: GoalYear, deadline_year: GoalYear) -> dict[str, Any]:
+                                participant_reserve_cents: GoalCents, review_year: GoalYear, deadline_year: GoalYear, guardrail: Literal["", "protect_stress", "protect_savings"] | None = None) -> dict[str, Any]:
     world = state.world
     if world is None or state.revision >= 1000 or _card(state)["stage"] != "playing":
         raise DecisionRefused("No shared ambition is available in this stage or at this capacity.")
@@ -270,7 +273,7 @@ def shared_ambition_preview_for(state: Session, target_id: str, *, protagonist_t
                               participant_target_cents=participant_target_cents,
                               protagonist_reserve_cents=protagonist_reserve_cents,
                               participant_reserve_cents=participant_reserve_cents,
-                              review_year=review_year,deadline_year=deadline_year)
+                              review_year=review_year,deadline_year=deadline_year,guardrail=guardrail)
     return {"revision":state.revision,"year":world.current_year,**ambition.preview(world,terms),
             "participant_name": world.characters[target_id].name,
             "note":"Preview only: no agreement, money movement, dating or time advancement until an explicit confirmed commit."}
@@ -279,7 +282,7 @@ def shared_ambition_preview_for(state: Session, target_id: str, *, protagonist_t
 def _shared_ambition_propose(state, next_revision, revision: Revision, target_id: str,
                                protagonist_target_cents: GoalCents, participant_target_cents: GoalCents,
                                protagonist_reserve_cents: GoalCents, participant_reserve_cents: GoalCents,
-                               review_year: GoalYear, deadline_year: GoalYear, offer_digest: GoalDigest) -> dict[str, Any]:
+                               review_year: GoalYear, deadline_year: GoalYear, offer_digest: GoalDigest, guardrail: Literal["", "protect_stress", "protect_savings"] | None = None) -> dict[str, Any]:
     from aetherweave.simulation import shared_ambitions as ambition
     staged = _current(state, revision).model_copy(deep=True)
     try:
@@ -287,7 +290,7 @@ def _shared_ambition_propose(state, next_revision, revision: Revision, target_id
                                     participant_target_cents=participant_target_cents,
                                     protagonist_reserve_cents=protagonist_reserve_cents,
                                     participant_reserve_cents=participant_reserve_cents,
-                                    review_year=review_year, deadline_year=deadline_year)
+                                    review_year=review_year, deadline_year=deadline_year, guardrail=guardrail)
         goal = ambition.propose(staged, terms, offer_digest)
     except ValueError as exc:
         raise DecisionRefused(str(exc)) from exc

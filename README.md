@@ -16,11 +16,18 @@ Formal verification covers bounded authority operations only.
 See the release admission for the exact tested commit.
 [Marriage, household and succession checks](reports/word_is_bond_correction.md)
 
-> **v0.25.0 · Word Is Bond.** Turn confirmed intentions into a recorded life: titles, homes, education, career, care, household decisions and independently accepted marriage. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.25.0) · [Player quickstart](docs/player-quickstart.md).
+> **v0.26.0 · Life Threads (preview).** Revisit confirmed intentions and independently decided relationship choices. [Release status and downloads](https://github.com/AnubisQuantumCipher/aetherweave-open/releases/tag/v0.26.0) · [Player guide](docs/life-threads-development.md).
 
 **AetherWeave is a conversational, generational life simulator for ChatGPT, Dot, and local MCP clients.** Create a fictional person, grow up, make consequential decisions, build relationships, pursue a career and continue through your family legacy. Speak or type to control the same saved life, or use the optional dashboard and browser client.
 
 The rule-driven Python simulation registers 44 annual specialist systems (not 44 independent language models), a directed social graph, character traits, event provenance, a multi-generation family tree, and deterministic rule-based progression. AI can narrate and assist with choices. Authoritative world facts and time come from committed simulation records; optional model prose is not evidence that an event occurred.
+
+## v0.26.0 — Life Threads
+
+- Revisit a recorded shared-home ambition with its evidence-linked callback. Confirm optional stress or savings preferences and compare observed annual tradeoffs.
+- Invite a current adult partner to discuss marriage or share private intimacy; independent decisions are recorded discreetly and do not imply consent to future intimacy, pregnancy or marriage.
+- Reads do not advance time, invent memories, or commit actions. This first bounded thread is not arbitrary free-text memory or human retention evidence.
+- [Design and limits](docs/life-threads-development.md).
 
 ## v0.25.0 — Word Is Bond
 

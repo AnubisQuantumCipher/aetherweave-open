@@ -128,7 +128,7 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
         summary = "An independent shared home-readiness agreement is active. Read its recorded terms and actual progress; no plan guarantees readiness. " + summary
     if p["ruleset_version"] == 1:
         summary = p["ruleset_notice"] + " " + summary
-    return {"revision": revision, "year": p["year"], "name": _clip(p["name"], 160),
+    result = {"revision": revision, "year": p["year"], "name": _clip(p["name"], 160),
             "ruleset_version": p["ruleset_version"], "next_year_ruleset": p["next_year_ruleset"],
             "ruleset_notice": p["ruleset_notice"],
             "read_only": True, "spoken_summary": summary, "status": p["status"],
@@ -140,6 +140,13 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
                                   "explicitly chooses one plan, call play_planned_year with its "
                                   "exact ID and this revision. That advances exactly one fictional year.",
             "uncertainty": p["warning"]}
+    if not selected and not focus and not target_id and goal is not None and goal.status in {"active", "countered"}:
+        from aetherweave.simulation.shared_ambitions import life_thread
+        thread = life_thread(world, revision, blocked=blocked)
+        if thread is not None:
+            result["life_thread"] = thread
+            result["spoken_summary"] = thread["spoken_summary"] + " " + thread["next_question"]
+    return result
 
 
 def _year_evidence(world: WorldState, target_id: str, year: int) -> list[dict[str, Any]]:

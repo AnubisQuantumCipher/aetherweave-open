@@ -32,18 +32,25 @@ RULES = {
         30,
         {"accepted", "recipient_stress_delta", "stress_delta"},
     ),
+    "marriage_talk": ("Discuss your future and marriage", "social", 0, 30, {"accepted", "marriage_interest", "trust_delta", "affection_delta"}),
+    "private_intimacy": ("Invite your adult partner to private intimacy", "social", 0, 30, {"accepted", "trust_delta", "affection_delta"}),
     "wedding": ("Ask to marry in a civil ceremony", "family", 0, 60, {"accepted"}),
     "share_home": ("Invite spouse to share your studio", "family", 0, 60, {"accepted"}),
     "set_limit": ("Set annual personal plan spending limit", "decision", 0, 15, {"limit_cents"}),
     "pay_bill": ("Pay a fictional service invoice", "decision", 0, 15, {"paid_cents"}),
 }
-PEOPLE = {"care_visit", "wedding", "share_home"}
+ROMANCE = {"marriage_talk", "private_intimacy"}
+PEOPLE = {"care_visit", "wedding", "share_home"} | ROMANCE
+ROMANCE_LIMITS = {"marriage_talk": 4, "private_intimacy": 4}
 COURSES = {"kitchen": "chef", "bookkeeping": "accountant", "digital_design": "designer"}
 PROJECTS = {"mentoring": 0.003, "delivery": 0.004}
 CLINICS = {"counselling", "physical_wellness"}
 BILLS = {"utilities": 12000, "communications": 4500}
 BOUNDS = {
     "recipient_stress_delta": (-0.04, 0.0),
+    "trust_delta": (0.0, 1.0),
+    "affection_delta": (0.0, 1.0),
+    "marriage_interest": (-1.0, 1.0),
     "certified": (0.0, 1.0),
     "limit_cents": (0.0, 100_000_000.0),
     "paid_cents": (1.0, 12000.0),
@@ -361,7 +368,11 @@ class Ledger:
             if self.j and self.j.status == "committed"
             else []
         )
+        romantic = partner_id(world, self.actor)
+        romantic_subjects = [{"id": romantic, "label": world.characters[romantic].name}] if romantic else []
         subjects = {
+            "marriage_talk": romantic_subjects,
+            "private_intimacy": romantic_subjects,
             "buy_title": [x for x in locations if x["id"] not in self.titles],
             "move_home": locations,
             "care_visit": [{"id": x["target_id"], "label": x["name"]} for x in contacts],
@@ -489,6 +500,27 @@ def apply(world, ledger, s, effects, delta):
             effects["stress_delta"] = delta(
                 p.health, "stress_load", 0.002 * hours if yes else 0.0, 0.0, 1.0
             )
+        elif k in ROMANCE:
+            from .relationship_journey import validate_world, _kin
+            validate_world(world)
+            if partner_id(world, p.id) != name or _kin(world, p.id, name):
+                raise ValueError("Requires a current consenting adult non-relative relationship.")
+            if ledger.sessions[k, name] >= ROMANCE_LIMITS[k]:
+                raise ValueError("This relationship activity reached its yearly offer limit.")
+            if any(e.year == world.current_year and step["kind"] == k and step["subject"] == name
+                   and not e.impacts["accepted"] for _, e, step in history(world, p.id)):
+                raise ValueError("Respect the previous refusal; do not ask again this year.")
+            ready = npc.health.stress_load < 0.80 and npc.health.vitality >= 30 and rel.conflict < 35
+            if k == "marriage_talk":
+                yes = ready and rel.trust >= 35 and rel.affection >= 15
+                interest = (1 if rel.trust >= 65 and rel.affection >= 50 and npc.values_alignment.get("family", .5) >= .45
+                            else -1 if npc.values_alignment.get("family", .5) < .25 else 0) if yes else 0
+                effects["marriage_interest"] = float(interest)
+            else:
+                yes = (ready and rel.trust >= 55 and rel.affection >= 40
+                       and npc.health.stress_load < .65 and rel.conflict < 25)
+            effects["trust_delta"] = delta(rel, "trust", .65 if yes else 0., 0., 100.)
+            effects["affection_delta"] = delta(rel, "affection", .6 if yes else 0., -100., 100.)
         else:
             from .relationship_journey import validate_world
 
@@ -555,6 +587,7 @@ def validate(world):
     shared_ids = set()
     occupied = {}
     attempts = Counter()
+    refused_romance = set()
     journeys = [*world.closed_journeys, world.relationship_journey]
     for i, e in enumerate(world.event_log):
         if e.origin == "rule:shared_journeys" and e.tags[:3] == [
@@ -597,6 +630,21 @@ def validate(world):
             and any(e.impacts.get(m, 0) for m in ("recipient_stress_delta", "stress_delta"))
         ):
             raise ValueError("Declined care cannot grant effects.")
+        if k in ROMANCE:
+            from .shared_journeys import _historic_consent
+            from .relationship_journey import _kin
+            if not _historic_consent(world, actor, name, i, e.year) or _kin(world, actor, name):
+                raise ValueError("Missing historical adult non-relative relationship consent.")
+            key = (actor, name, k, e.year)
+            attempts[key] += 1
+            if attempts[key] > ROMANCE_LIMITS[k] or key in refused_romance:
+                raise ValueError("Repeated invitation exceeds consent bounds.")
+            if not e.impacts["accepted"]:
+                refused_romance.add(key)
+                if any(e.impacts.get(metric, 0) for metric in ("trust_delta", "affection_delta", "marriage_interest")):
+                    raise ValueError("Declined romantic invitation cannot grant effects.")
+            if k == "marriage_talk" and e.impacts["marriage_interest"] not in (-1., 0., 1.):
+                raise ValueError("Invalid marriage conversation stance.")
         if k in {"wedding", "share_home"}:
             j = next(
                 (

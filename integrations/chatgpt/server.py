@@ -402,25 +402,25 @@ def shared_ambition_status() -> dict[str, Any]:
 @app.tool(annotations=READ)
 def preview_shared_ambition(target_id: Annotated[str,Field(min_length=1,max_length=128)], protagonist_target_cents: GoalCents,
                             participant_target_cents: GoalCents, protagonist_reserve_cents: GoalCents,
-                            participant_reserve_cents: GoalCents, review_year: GoalYear, deadline_year: GoalYear) -> dict[str, Any]:
-    """Preview fictional terms and independent NPC response; no commitment."""
+                            participant_reserve_cents: GoalCents, review_year: GoalYear, deadline_year: GoalYear, guardrail: Literal["", "protect_stress", "protect_savings"] | None = None) -> dict[str, Any]:
+    """Preview fictional terms and independent NPC response; no commitment. Guardrail is player-owned: omit to keep existing, empty to remove; present it before confirmation."""
     with _session() as state:
         return shared_ambition_preview_for(state,target_id,protagonist_target_cents=protagonist_target_cents,
             participant_target_cents=participant_target_cents,protagonist_reserve_cents=protagonist_reserve_cents,
-            participant_reserve_cents=participant_reserve_cents,review_year=review_year,deadline_year=deadline_year)
+            participant_reserve_cents=participant_reserve_cents,review_year=review_year,deadline_year=deadline_year,guardrail=guardrail)
 
 
 @app.tool(annotations=COMMIT_WRITE)
 def shared_ambition_propose(revision: Revision, target_id: Annotated[str,Field(min_length=1,max_length=128)],
                             protagonist_target_cents: GoalCents,participant_target_cents: GoalCents,
                             protagonist_reserve_cents: GoalCents,participant_reserve_cents: GoalCents,
-                            review_year: GoalYear,deadline_year: GoalYear,offer_digest: GoalDigest) -> dict[str, Any]:
-    """Commit the explicitly chosen, exact previewed proposal. No year or funds move."""
+                            review_year: GoalYear,deadline_year: GoalYear,offer_digest: GoalDigest, guardrail: Literal["", "protect_stress", "protect_savings"] | None = None) -> dict[str, Any]:
+    """Commit the explicitly chosen, exact previewed proposal, including guardrail (explicit empty if preview has none). No year or funds move."""
     with _session(write=True) as state:
         return execute(state,"shared_ambition_propose",dict(revision=revision,target_id=target_id,
             protagonist_target_cents=protagonist_target_cents,participant_target_cents=participant_target_cents,
             protagonist_reserve_cents=protagonist_reserve_cents,participant_reserve_cents=participant_reserve_cents,
-            review_year=review_year,deadline_year=deadline_year,offer_digest=offer_digest))
+            review_year=review_year,deadline_year=deadline_year,offer_digest=offer_digest,guardrail=guardrail))
 
 
 @app.tool(annotations=COMMIT_WRITE)

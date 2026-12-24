@@ -113,6 +113,10 @@ def compare(world: WorldState, revision: int, objective: str, constraint: str = 
             "next_tool": None, "constraint_guaranteed": False,
             "commit_instruction": "Discussion is not consent. For an annual plan, the player must explicitly choose an exact offered ID and revision with play_planned_year. One fictional year advances.",
             "uncertainty": "Direct plan effects are not whole-year forecasts. A hard constraint cannot be guaranteed. Last outcome measures the entire recorded year, not causation. No new goal is saved by this read."}
+    if objective in {"home_savings", "career", "wellbeing"} and goal is not None:
+        thread = shared_ambitions.life_thread(world, revision, blocked=blocked)
+        if thread is not None and thread["status"] in {"active", "countered"}:
+            view["life_thread"] = thread
     if not all_choices:
         view["blocker"] = "No annual decision available at this committed revision."
     elif target_id or contact_name:

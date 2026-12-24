@@ -12,6 +12,7 @@ async function call(name,args={}){const a=priv?args:await epochArgs(mf,owner,nam
 function ok(r){assert.equal(r.isError,false,JSON.stringify(r));return r.structuredContent;}
 async function web(name,args){const r=await mf.dispatchFetch('http://localhost/play',{method:'POST',headers:{'Content-Type':'application/json','Origin':'http://localhost','oai-authenticated-user-id':owner},body:JSON.stringify({name,args:await epochArgs(mf,owner,name,args)})});const j=await r.json();assert.equal(j.ok,true,JSON.stringify(j));return j.result;}
 const refused=r=>r.isError||r.structuredContent?.error||r.structuredContent?.status==='refused';
+const valueWorld=row=>JSON.parse(JSON.parse(row.checkpoint).active).world;
 try {
  const db=await mf.getD1Database('DB'), migrations=process.env.AETHERWEAVE_TEST_PRIVATE_MIGRATIONS??'source';
  for(const f of fs.readdirSync(migrations).filter(n=>/^\d{4}_.+\.sql$/.test(n)).sort())for(const q of fs.readFileSync(migrations+'/'+f,'utf8').split('--> statement-breakpoint'))if(q.trim())await db.prepare(q.trim()).run();
@@ -96,6 +97,31 @@ try {
  const done=ok(await call('life_action_decide',{...trip,revision:card.revision,offer_digest:t.offer_digest}));
  assert.equal(done.card.year,card.year);assert.equal(done.card.revision,card.revision+1);
  assert.equal(done.card.life_action_receipt.title,'Shared journey: response');card=done.card;
+ // Relationship choices must be usable through both actual workers, not just Python.
+ for(const kind of ["marriage_talk","private_intimacy"]){
+  const action={kind:"everyday",parameters:{actions:[{kind,subject:target_id,minutes:30,amount_cents:0}],budget_cents:0}};
+  const initial=await state();
+  const quote=ok(await call("preview_life_action",action)),outcome=quote.outcomes[0];
+  assert(["accept","decline"].includes(outcome.response));
+  if(!priv)assert.deepEqual(omitEpoch(await web("preview_life_action",action)),omitEpoch(quote));
+  assert.deepEqual(initial,await state());
+  const request={...action,revision:card.revision,offer_digest:quote.offer_digest};
+  assert(refused(await call("life_action_decide",{...request,offer_digest:"0".repeat(64)})));
+  assert.deepEqual(initial,await state());
+  const result=priv?ok(await call("life_action_decide",request)):await web("life_action_decide",request);
+  assert.equal(result.card.revision,card.revision+1);assert.equal(result.card.year,card.year);
+  assert.equal(result.card.relationship_journey.stage,"dating");
+  assert.equal(result.card.life_action_receipt.impacts.spent_cents,0);
+  const saved=await state();
+  assert(refused(await call("life_action_decide",request)));assert.deepEqual(saved,await state());
+  const restored=valueWorld(saved),prior=valueWorld(initial);
+  assert.deepEqual(restored.event_log.slice(0,prior.event_log.length),prior.event_log);
+  const event=restored.event_log.at(-2);assert.equal(JSON.parse(event.tags[4]).kind,kind);
+  assert.equal(event.impacts.accepted,outcome.response==="accept"?1:0);
+  if(outcome.response==="decline")assert.equal(event.impacts.trust_delta+event.impacts.affection_delta,0);
+  card=result.card;
+ }
+ console.log("LIFE THREADS ROMANTIC CHOICES PASS actual worker, exact quote, fresh consent, no year advance, stale refusal and preserved history");
  const proposal={kind:'proposal',parameters:{target_id}};
  const prop=ok(await call('preview_life_action',proposal));assert.equal(prop.response,'decline');assert.equal(prop.reason,'relationship_not_committed');
  const proposed=ok(await call('life_action_decide',{...proposal,revision:card.revision,offer_digest:prop.offer_digest}));

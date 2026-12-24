@@ -11,7 +11,7 @@ from typing import Any
 
 from aetherweave.models.state import WorldState, Event
 from aetherweave.models.shared_ambition import (
-    Consent, Terms, TermRecord, SharedAmbition, Measurement, TERMINAL, MAX_TERMS,
+    Consent, Terms, TermRecord, SharedAmbition, Measurement, TERMINAL, MAX_TERMS, Guardrail,
 )
 
 ORIGIN = "rule:shared_ambition"
@@ -25,9 +25,10 @@ def _goal_id(world: WorldState, target: str) -> str:
 
 def make_terms(world: WorldState, target: str, *, protagonist_target_cents: int,
                participant_target_cents: int, protagonist_reserve_cents: int,
-               participant_reserve_cents: int, review_year: int, deadline_year: int) -> Terms:
+               participant_reserve_cents: int, review_year: int, deadline_year: int, guardrail: Guardrail | None = None) -> Terms:
     current = world.shared_ambition
-    return Terms(goal_id=current.current_terms.goal_id if current else _goal_id(world, target),
+    preference = (current.current_terms.guardrail if current else "") if guardrail is None else guardrail
+    return Terms(guardrail=preference,goal_id=current.current_terms.goal_id if current else _goal_id(world, target),
                  version=len(current.terms_history)+1 if current else 1,
                  protagonist_id=world.protagonist_id, participant_id=target,
                  start_year=current.current_terms.start_year if current else world.current_year,
@@ -83,6 +84,8 @@ def validate_world(world: WorldState) -> None:
         elif proposal.actor_id == t.participant_id:
             if prior_record is None or not any(c.decision=="counter" and c.actor_id==t.participant_id and c.event_index==proposal.cause_id for c in prior_record.consents):
                 raise ValueError("Counter lacks preceding participant decision")
+            if t.guardrail != prior_record.terms.guardrail:
+                raise ValueError("Counter cannot silently change player guardrail")
         else:raise ValueError("Invalid proposer")
         if prior_record is not None and r.proposal_event_index <= max(c.event_index for c in prior_record.consents):
             raise ValueError("Term versions out of chronological order")
@@ -521,3 +524,114 @@ def verify_goal_persistence(before: WorldState,after: WorldState)->None:
         verify_goal_transition(before,after,action)
         if before.model_dump(exclude={"shared_ambition","event_log"})!=after.model_dump(exclude={"shared_ambition","event_log"}):
             raise ValueError("Same-year goal write changed unrelated state")
+
+def life_thread(world: WorldState, revision: int, *, blocked: bool = False) -> dict[str, Any] | None:
+    """Rejoin one recorded shared-home thread without saving a second history.
+
+    A thread ID is the current-life goal ID; terms changes preserve identity.
+    Only admitted receipts are used. No NPC dialogue, forecast, or commitments
+    are created by a read. A successor does not inherit another life's thread.
+    """
+    if type(revision) is not int or not 1 <= revision <= 1000 or type(blocked) is not bool:
+        raise ValueError("Invalid thread revision or stage")
+    goal = world.shared_ambition
+    if goal is None or goal.current_terms.protagonist_id != world.protagonist_id:
+        return None
+    validate_committed_world(world)
+    terms = goal.current_terms
+    record = goal.terms_history[-1]
+    name = world.characters[terms.participant_id].name[:160]
+    measurement = next((m for m in reversed(goal.measurements)
+                        if m.terms_digest == terms.digest()), None)
+    guardrail = terms.guardrail if record.both_accepted() else ""
+    latest_consent = max(c.event_index for c in record.consents)
+    latest = record.proposal_event_index
+    if record.consents:
+        latest = max(latest, *(c.event_index for c in record.consents))
+    callback_kind = "terms"
+    if measurement is not None and measurement.event_index > latest:
+        latest = measurement.event_index
+        callback_kind = "measurement"
+    if goal.closed_event_index is not None:
+        latest = goal.closed_event_index
+        callback_kind = "closure"
+    event = _ref(world, latest)
+    if goal.status == "countered":
+        summary = f"{name} made an independent counteroffer. No mutual agreement on those terms yet."
+        question = "Would you like to review the exact counteroffer?"
+    elif goal.status in TERMINAL:
+        summary = f"The shared home-readiness thread with {name} is recorded as {goal.status}."
+        question = "Would you like to revisit what was recorded?"
+    elif measurement is None:
+        summary = f"Your shared home-readiness agreement with {name} is active. No annual measurement of these terms is recorded yet."
+        question = "Would you like to compare savings and wellbeing before the next year?"
+    else:
+        ready = measurement.protagonist_ready_cents + measurement.participant_ready_cents
+        summary = f"In {measurement.year}, your recorded combined readiness with {name} was {ready} of {terms.combined_target_cents} fictional cents."
+        question = "Would you like to compare saving and recovering before the next year?"
+    # Only the latest same-actor measured annual decision after the current
+    # proposal is related context. It is an observation, not proof of causation
+    # or an invented recorded preference.
+    from aetherweave.simulation import life_paths
+    recent = life_paths.history(world)["recent"]
+    observed = next((r for r in recent if r["event_index"] > latest_consent
+                     and r["year"] >= _ref(world, record.proposal_event_index).year
+                     and (goal.closed_event_index is None or r["year"] <= event.year)), None)
+    if observed:
+        observed = {"event_index": observed["event_index"], "year": observed["year"],
+                    "plan_id": observed["plan_id"],
+                    "observed": {k: observed["observed"][k] for k in ("cash", "stress", "career_capital")},
+                    "basis": "Whole-year observation, not a promise or attribution."}
+    can_choose = not blocked and revision < 1000 and goal.status == "active"
+    labels = {"protect_stress": "protect your wellbeing (avoid higher stress)",
+              "protect_savings": "protect your savings (avoid lower cash)"}
+    flags = None
+    if terms.guardrail:
+        label = labels[terms.guardrail]
+        flags = {"proposed": terms.guardrail, "confirmed": guardrail or None,
+                 "basis": "Player-owned preference; not a guarantee or an NPC obligation.",
+                 "evidence_event_indices": [c.event_index for c in record.consents],
+                 "observation": None}
+        if guardrail:
+            metric = "stress" if guardrail == "protect_stress" else "cash"
+            current = life_paths.snapshot(world)[metric]
+            if observed:
+                delta = observed["observed"][metric]
+                flags["observation"] = {"metric": metric, "current": current,
+                    "event_index": observed["event_index"], "year": observed["year"],
+                    "delta": delta, "met_in_measured_year": delta <= 0 if metric == "stress" else delta >= 0}
+                summary += (" Your recorded guardrail was met in the last measured year."
+                            if flags["observation"]["met_in_measured_year"] else
+                            " Your recorded guardrail was not met in the last measured year.")
+            else:
+                flags["observation"] = {"metric": metric, "current": current, "event_index": None,
+                    "year": None, "delta": None, "met_in_measured_year": None}
+                summary += " You chose to " + label + "; no measured year under these terms yet."
+            if can_choose:
+                question = ("Would you like to compare home savings against stress?" if metric == "stress"
+                            else "Would you like to compare career progress against protecting savings?")
+        else:
+            summary += " The proposed player guardrail is to " + label + "; it is not yet mutually confirmed."
+    if blocked or revision >= 1000:
+        question = "Review the committed record; no new choice is available."
+    reads = []
+    if can_choose:
+        if guardrail == "protect_stress":
+            reads = [{"tool": "voice_plan", "arguments": {"objective": "home_savings", "constraint": guardrail}}]
+        elif guardrail == "protect_savings":
+            reads = [{"tool": "voice_plan", "arguments": {"objective": "career", "constraint": guardrail}}]
+        else:
+            reads = [{"tool": "voice_plan", "arguments": {"objective": "home_savings", "constraint": "protect_stress"}},
+                     {"tool": "voice_plan", "arguments": {"objective": "career", "constraint": "protect_savings"}}]
+
+    return {"thread_id": terms.goal_id, "revision": revision, "year": world.current_year,
+            "actor_id": terms.protagonist_id, "participant_id": terms.participant_id,
+            "participant_name": name, "status": goal.status, "terms_digest": terms.digest(),
+            "terms_version": terms.version, "origin_event_index": goal.terms_history[0].proposal_event_index,
+            "callback": {"kind": callback_kind, "event_index": latest, "year": event.year},
+            "last_measurement": measurement.model_dump() if measurement is not None else None,
+            "annual_observation": observed, "spoken_summary": summary,
+            "next_question": question,
+            "guardrail": flags, "next_reads": reads,
+            "comparison_basis": "Recorded confirmed preference." if guardrail else "Hypothetical suggestions only; no guardrail is confirmed.",
+            "notice": "Fictional recorded readiness only; no purchase, new commitment, or guarantee."}

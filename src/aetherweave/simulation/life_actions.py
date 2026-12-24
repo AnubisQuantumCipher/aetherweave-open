@@ -44,6 +44,7 @@ def catalog(world):
             "study": "course for a vocational certificate, then apply_job if eligible. project requires employment.",
             "support": "care_visit for time with a willing adult, gift_support for money. Never replace one with the other.",
             "family_planning": "Unsupported. A wedding never authorizes pregnancy, adoption or children. Preserve existing recorded family ties.",
+            "romantic_conversation": "Use marriage_talk to invite an adult partner to discuss the future; private_intimacy is a separately consented, non-graphic private event. Neither implies engagement or parenthood. Respect refusal.",
             "household": "Accepted proposal, then wedding, then share_home at your occupied studio. Each invitation has its own answer.",
             "bills": "set_limit for all personal plans this year, pay_bill for exact invoice cents, budget_cents for this plan only.",
             "clarify": "Resolve names, amounts, scope and timing before preview. Distinguish missing mechanics, blocked prerequisites and a participant declining."

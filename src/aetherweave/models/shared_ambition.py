@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 from typing import Annotated, Literal
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator, model_serializer
 
 MAX_CENTS = 10**12
 MAX_TERMS = 16
@@ -14,6 +14,7 @@ Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 PersonID = Annotated[str, Field(min_length=1, max_length=128)]
 Year = Annotated[int, Field(ge=-10000, le=10000)]
 Index = Annotated[int, Field(ge=0, lt=20000)]
+Guardrail = Literal["", "protect_stress", "protect_savings"]
 Status = Literal["proposed", "countered", "active", "declined", "withdrawn", "achieved", "expired", "impossible"]
 TERMINAL = frozenset({"declined", "withdrawn", "achieved", "expired", "impossible"})
 
@@ -38,6 +39,15 @@ class Terms(Record):
     participant_reserve_cents: Cents
     combined_target_cents: Cents
     debt_rule: Literal["both_zero"] = "both_zero"
+    guardrail: Guardrail = ""
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        value = handler(self)
+        if not self.guardrail:
+            value.pop("guardrail", None)
+        return value
+
 
     @field_validator("policy_version", mode="before")
     @classmethod

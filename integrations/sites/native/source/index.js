@@ -63,13 +63,14 @@ tools.push(
 tools.push({name:"cancel_pending",description:"Only after explicit confirmation, abandon one exact pending job at its current base. Cannot undo completed work or change a save.",inputSchema:schema({job_id:job,base_revision:{type:"integer",minimum:0,maximum:999},confirmed:{type:"boolean",const:true}},["job_id","base_revision","confirmed"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
 const goalCents={type:"integer",minimum:0,maximum:1000000000000};
 const goalYear={type:"integer",minimum:1800,maximum:5000};
-const goalFields={target_id:{type:"string",minLength:1,maxLength:128},protagonist_target_cents:goalCents,participant_target_cents:goalCents,protagonist_reserve_cents:goalCents,participant_reserve_cents:goalCents,review_year:goalYear,deadline_year:goalYear};
+const goalFields={target_id:{type:"string",minLength:1,maxLength:128},protagonist_target_cents:goalCents,participant_target_cents:goalCents,protagonist_reserve_cents:goalCents,participant_reserve_cents:goalCents,review_year:goalYear,deadline_year:goalYear,guardrail:{type:["string","null"],enum:[null,"","protect_stress","protect_savings"]}};
 const goalKeys=Object.keys(goalFields);
-const goalArgs=a=>goalKeys.every(k=>k==="target_id"?validText(a[k],128):k.endsWith("_year")?int(a[k],1800,5000):int(a[k],0,1000000000000));
+const goalRequired=goalKeys.filter(k=>k!=="guardrail");
+const goalArgs=a=>(a.guardrail===undefined||[null,"","protect_stress","protect_savings"].includes(a.guardrail))&&goalRequired.every(k=>k==="target_id"?validText(a[k],128):k.endsWith("_year")?int(a[k],1800,5000):int(a[k],0,1000000000000));
 tools.push(
  {name:"shared_ambition_status",description:"Read a fictional shared home-readiness goal, actual readiness, and consent records. No time or save change.",inputSchema:schema(),annotations:readHints},
- {name:"preview_shared_ambition",description:"Read exact proposed fictional savings/reserve targets and the independent engine-determined NPC response, no state change. Present these terms before asking the player to explicitly confirm.",inputSchema:schema(goalFields,goalKeys),annotations:readHints},
- {name:"shared_ambition_propose",description:"Only after explicit player confirmation, commit the exact displayed fictional proposal and its offer digest at the current revision. Does not advance years, transfer money or establish a romance. NPC response is independently determined.",inputSchema:schema({revision:rev,...goalFields,offer_digest:job},["revision",...goalKeys,"offer_digest"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}},
+ {name:"preview_shared_ambition",description:"Read exact proposed fictional savings/reserve targets and independent NPC response. Optional player guardrail: protect_stress or protect_savings; omit to preserve, empty to remove. No guarantee or NPC obligation. Present complete terms before explicit confirmation.",inputSchema:schema(goalFields,goalRequired),annotations:readHints},
+ {name:"shared_ambition_propose",description:"Only after explicit player confirmation, commit the exact displayed fictional proposal including its guardrail (empty if preview has no guardrail), offer digest and revision. Does not advance years, transfer money or establish a romance. NPC response is independently determined.",inputSchema:schema({revision:rev,...goalFields,offer_digest:job},["revision",...goalRequired,"offer_digest"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}},
  {name:"shared_ambition_decide",description:"Only after the player explicitly chooses, confirm the exact recorded counteroffer or withdraw from the shared fictional goal. No time or money moves.",inputSchema:schema({revision:rev,decision:{type:"string",enum:["confirm_counter","withdraw"]},terms_digest:job},["revision","decision","terms_digest"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}}
 );
 const journeySteps=["invite_date","commit_relationship","withdraw"];
@@ -98,7 +99,7 @@ tools.push({name:"living_moment_status",description:"Read fictional outing catal
 {name:"living_moment_decide",description:"Only after explicit confirmation commit the exact fictional outing and NPC response. Accepted outings have measured costs and consequences; decline or alternative costs nothing. No year advances. Never invent a date.",inputSchema:schema({revision:rev,...momentFields,offer_digest:job},["revision",...momentKeys,"offer_digest"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
 
 const agencyKinds=["everyday","journey","proposal"];
-const agencyStepKinds=["exercise","rest","practice","hobby","study","buy_asset","repay_debt","apply_job","work","budget","gift_support","recreation","buy_title","move_home","course","appointment","project","care_visit","wedding","share_home","set_limit","pay_bill"];
+const agencyStepKinds=["exercise","rest","practice","hobby","study","buy_asset","repay_debt","apply_job","work","budget","gift_support","recreation","buy_title","move_home","course","appointment","project","care_visit","marriage_talk","private_intimacy","wedding","share_home","set_limit","pay_bill"];
 const scopes=["local","domestic","international"];
 const agencyFields={kind:{type:"string",enum:agencyKinds},parameters:{type:"object"}};
 const agencyKeys=Object.keys(agencyFields);
@@ -205,7 +206,7 @@ function validateAction(action,a,card){
  }
  requireTrue(actionNames.has(action),"Unsupported action");
  if(action==="start_life"){requireTrue(keys(a,["seed"])&&int(a.seed,0,999999),"Invalid seed");return;}
- if(action==="shared_ambition_propose"){requireTrue(keys(a,["revision",...goalKeys,"offer_digest"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&goalArgs(a)&&ID.test(a.offer_digest),"Invalid or stale shared goal proposal");return;}
+ if(action==="shared_ambition_propose"){requireTrue(keys(a,["revision",...goalKeys,"offer_digest"],["revision",...goalRequired,"offer_digest"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&goalArgs(a)&&ID.test(a.offer_digest),"Invalid or stale shared goal proposal");return;}
  if(action==="npc_agency_enable"){requireTrue(keys(a,["revision"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing","Invalid or stale NPC agency activation");return;}
  if(action==="life_action_decide"){requireTrue(keys(a,["revision",...agencyKeys,"offer_digest"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&agencyArgs(a)&&ID.test(a.offer_digest),"Invalid or stale life action");return;}
  if(action==="living_moment_decide"){requireTrue(keys(a,["revision",...momentKeys,"offer_digest"])&&int(a.revision,1,999)&&a.revision===card.revision&&card.stage==="playing"&&momentArgs(a)&&ID.test(a.offer_digest),"Invalid or stale outing choice");return;}
@@ -408,7 +409,7 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
   if(name==="relationship_journey_status")requireTrue(keys(a,[]),"Unexpected relationship journey arguments");
   if(name==="preview_relationship_journey")requireTrue(keys(a,journeyKeys)&&journeyArgs(a),"Invalid relationship journey preview");
   if(name==="shared_ambition_status")requireTrue(keys(a,[]),"Unexpected shared goal arguments");
-  if(name==="preview_shared_ambition")requireTrue(keys(a,goalKeys)&&goalArgs(a),"Invalid shared goal preview");
+  if(name==="preview_shared_ambition")requireTrue(keys(a,goalKeys,goalRequired)&&goalArgs(a),"Invalid shared goal preview");
   const bounded=(v,n)=>typeof v==="string"&&v.length<=n;
   if(name==="voice_plan")requireTrue(keys(a,["plan_id","target_id","focus","objective","constraint","contact_name"],[])&&(a.plan_id===undefined||bounded(a.plan_id,80))&&(a.target_id===undefined||bounded(a.target_id,200))&&(a.focus===undefined||["","career","finances","health","relationships","education","skills","family"].includes(a.focus))&&(a.objective===undefined||["","home_savings","career","wellbeing","education","skills","family","relationship","dating","shared_home"].includes(a.objective))&&(a.constraint===undefined||["","protect_stress","protect_savings"].includes(a.constraint))&&(a.contact_name===undefined||bounded(a.contact_name,160)),"Invalid voice plan query");
   if(name==="inspect_contact")requireTrue(keys(a,["target_id","topic","memory_year"],["target_id"])&&validText(a.target_id)&&(a.topic===undefined||bounded(a.topic,200))&&(a.memory_year===undefined||int(a.memory_year,1800,5000)),"Invalid contact query");
@@ -421,7 +422,7 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
   // Pending work must never be translated into another offered action.
   if(j&&["voice_plan","inspect_contact","preview_shared_ambition","preview_relationship_journey","preview_living_moment","preview_life_action"].includes(name))return {stage:"pending",revision:state.revision,choices:[],pending:publicJob(j),notice:"Read the committed life or retry the pending decision; no new choice is available."};
   const projection=await inspectNative(state.checkpoint,null,"",name,-1,a);
-  return j&&["shared_ambition_status","relationship_journey_status","npc_agency_status","living_moment_status","life_action_catalog"].includes(name)?{...projection,choices:[],can_enable:false,pending:publicJob(j)}:projection;
+  return j&&["shared_ambition_status","relationship_journey_status","npc_agency_status","living_moment_status","life_action_catalog"].includes(name)?{...projection,choices:[],can_enable:false,...(projection.life_thread?{life_thread:{...projection.life_thread,next_reads:[],next_question:"A decision is pending; review the committed record."}}:{}),pending:publicJob(j)}:projection;
  }
  // Pilot bounds cover all actual engine execution and heavy model reads.
  // A signed-in visitor merely reading an empty card doesn't reserve a seat.
