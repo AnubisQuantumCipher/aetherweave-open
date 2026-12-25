@@ -251,6 +251,7 @@ jobs:
       - name: Promise guidance and staged audience boundaries
         run: |
           export PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src:$GITHUB_WORKSPACE/tests:$GITHUB_WORKSPACE/integrations/chatgpt:$GITHUB_WORKSPACE/integrations/sites/native/source"
           node tests/shared-surfaces.mjs --promises
           node tests/shared-surfaces.mjs --audience
           node tests/shared-native.mjs --pending-only
