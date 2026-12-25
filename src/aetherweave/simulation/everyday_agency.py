@@ -6,7 +6,7 @@ public typed catalog by the client; narration cannot create facts.
 """
 from __future__ import annotations
 
-from . import personal_contracts as contracts, rental
+from . import personal_contracts as contracts, rental, reading_hour as reading
 from . import life_extensions as extensions
 import hashlib
 import json
@@ -119,6 +119,9 @@ BOUNDS = {
 }
 
 
+KINDS |= {reading.KIND}
+CATEGORY[reading.KIND] = "decision"
+METRICS[reading.KIND] = {"stress_delta"}
 KINDS |= contracts.RULES.keys()
 MONEY_KINDS |= contracts.RULES.keys()
 CATEGORY.update({k:v[1] for k,v in contracts.RULES.items()})
@@ -199,6 +202,8 @@ def _steps(actions: list[dict]) -> list[dict]:
         if kind in {"buy_asset", "apply_job", "repay_debt", "budget"} and minutes < 30:
             raise ValueError("Allow at least 30 minutes for this activity.")
         result.append(dict(row))
+    if any(s["kind"] == reading.KIND for s in result) and result != [reading.step()]:
+        raise ValueError("Confirm one free 60-minute reading hour separately, without a target or chosen day.")
     if len(result) != 1 and any(s["kind"] == contracts.COUNT for s in result):
         raise ValueError("Confirm inventory work separately before spending the proceeds.")
     if len(result) != 1 and any(s["kind"] in rental.KINDS for s in result):
@@ -228,6 +233,8 @@ def _step_cost(s: dict) -> int:
 
 def _label(s: dict) -> str:
     name = s["kind"]
+    if name == reading.KIND:
+        return reading.TITLE
     if name in contracts.RULES:
         return contracts.RULES[name][0] + (" · "+s["subject"] if s["subject"] else "")
     if name == "practice":
@@ -246,9 +253,13 @@ def _label(s: dict) -> str:
             "gift_support": "Give financial support"}[name]
 
 
-def _step_description(step, impacts):
+def _step_description(step, impacts, attendance=None):
     kind=step["kind"]
     note=_label(step)
+    if kind == reading.KIND:
+        if attendance is None:
+            raise ValueError("Missing reading hour receipt.")
+        return note + ". " + reading.description(attendance)
     if kind == contracts.COUNT:
         return note + ". Separate two-hour job. Gross $32.00, withheld $6.40, net cash $25.60."
     if kind == rental.RENT:
@@ -314,6 +325,8 @@ def _parse_header(e):
         raise ValueError("Invalid activity plan terms")
     actions = _steps(payload["actions"])
     budget = payload["budget_cents"]
+    if actions[0]["kind"] == reading.KIND and budget != 0:
+        raise ValueError("Invalid reading budget.")
     total = sum(_step_cost(s) for s in actions)
     minutes = sum(s["minutes"] for s in actions)
     if type(budget) is not int or not total <= budget <= MAX_BUDGET or _json(payload) != e.tags[4]:
@@ -335,6 +348,7 @@ def validate_committed_world(world: WorldState):
     """Validate structural historic evidence, not its external authenticity."""
     if any(e.origin == ORIGIN for e in world.event_log[MAX_EVENTS:]):
         raise ValueError("Activity evidence exceeds limit")
+    readings = reading.index_records(world)
     rows = _rows(world)
     if not rows:
         rental.validate_links(world, rows)
@@ -378,9 +392,16 @@ def validate_committed_world(world: WorldState):
                         or e.year-recipient.birth_year<(0 if kind in extensions.CARE else 18)
                         or (recipient.death_year is not None and recipient.death_year<e.year)):
                     raise ValueError("Historic gift recipient is not an eligible distinct adult.")
-            minimum_age = 18 if kind in MONEY_KINDS or kind in {"apply_job", "work", "budget"} else 8 if kind in {"hobby", "practice"} else 5
+            attendance = readings.get(j)
+            tags = _header_tags("step", s, digest)
+            if kind == reading.KIND:
+                if attendance is None or step is None or not -.0025-1e-10 <= step.impacts.get("stress_delta", 1.) <= 0:
+                    raise ValueError("Missing or invalid reading hour evidence.")
+                tags[2] = reading.tag(attendance)
+                participants = reading.participants(attendance)
+            minimum_age = 18 if kind == reading.KIND or kind in MONEY_KINDS or kind in {"apply_job", "work", "budget"} else 8 if kind in {"hobby", "practice"} else 5
             if (e.year - world.characters[pid].birth_year < minimum_age or step is None
-                    or step.tags != _header_tags("step", s, digest)
+                    or step.tags != tags
                     or step.cause_id != j-1 or step.actor_id != pid or step.involved != participants
                     or step.year != e.year or step.category != CATEGORY[kind]
                     or step.title != _label(s) or step.ripple_horizon != 0
@@ -409,7 +430,7 @@ def validate_committed_world(world: WorldState):
                 applications[(pid,e.year)] += 1
                 if submitted[(pid,e.year,s["subject"])] > 1 or applications[(pid,e.year)]>MAX_APPLICATIONS:
                     raise ValueError("Historic job application capacity exceeded")
-            if step.description!=_step_description(s,step.impacts):
+            if step.description!=_step_description(s,step.impacts,attendance):
                 raise ValueError("Activity description differs from recorded effects")
             descriptions.append(step.description)
             seen.add(j)
@@ -505,6 +526,9 @@ def status(world: WorldState):
         if (used >= MAX_PLANS or contracts.calendar(world, p.id) >= 365
                 or MAX_YEAR_MINUTES - minutes < contracts.RULES[kind][3]):
             blocked[kind] = "No activity slot remains for this decision."
+    if (world.schema_version != 2 or len(world.event_log) + 3 > MAX_EVENTS
+            or used >= MAX_PLANS or contracts.calendar(world, p.id) >= 365 or MAX_YEAR_MINUTES - minutes < 60):
+        blocked[reading.KIND] = "No activity slot for a reading hour."
     career = []
     for role, e in sorted(_jobs().items()):
         reason = blocked["apply_job"] or _job_blocker(p, role)
@@ -555,6 +579,8 @@ def _activity_blocker(world, kind):
         return "This life cannot undertake a self-directed activity."
     if ctx in {"incarcerated","hospitalized"} and kind not in {"rest","study"}:
         return "Current life circumstances restrict this activity; rest or independent study remain available."
+    if kind == reading.KIND:
+        return reading.blocker(world)
     if kind in {"practice","hobby"} and age<8:
         return "This child is too young for a tracked self-directed skill or hobby."
     if (kind in MONEY_KINDS or kind in {"apply_job","work","budget"}) and age<18:
@@ -570,7 +596,7 @@ def _activity_blocker(world, kind):
     return None
 
 
-def _apply(world, step, seen_jobs, ledger):
+def _apply(world, step, seen_jobs, ledger, attendance=None):
     p = world.protagonist()
     k, subject, minutes = (step[f] for f in ("kind","subject","minutes"))
     blocker=_activity_blocker(world,k)
@@ -587,7 +613,7 @@ def _apply(world, step, seen_jobs, ledger):
     elif k == "exercise":
         impacts["vitality_delta"] = _add_delta(health,"vitality",.2*hours,0.,100.)
         impacts["stress_delta"] = _add_delta(health,"stress_load",-.006*hours,0.,1.)
-    elif k=="recreation":
+    elif k in {"recreation", reading.KIND}:
         impacts["stress_delta"]=_add_delta(health,"stress_load",-.0025*hours,0.,1.)
     elif k == "rest":
         impacts["stress_delta"] = _add_delta(health,"stress_load",-.004*hours,0.,1.)
@@ -691,7 +717,7 @@ def _apply(world, step, seen_jobs, ledger):
                                               notes="Accepted a fictional offer after a confirmed application."))
     else:
         raise ValueError("Unsupported activity")
-    result={"kind":k,"subject":subject,"label":_label(step),"description":_step_description(step,impacts),
+    result={"kind":k,"subject":subject,"label":_label(step),"description":_step_description(step,impacts,attendance),
             "impacts":impacts}
     if k in contracts.RULES:
         result["minutes"]=minutes
@@ -738,9 +764,14 @@ def _simulate(world: WorldState, actions: list[dict], budget_cents: int):
     day=actions[0].get("day",elapsed+1)
     if not elapsed < day <= 365:
         raise ValueError("Choose a remaining activity day after all previous plans and travel.")
+    attendance = None
+    if actions[0]["kind"] == reading.KIND:
+        if budget_cents != 0:
+            raise ValueError("Reading requires a zero spending cap.")
+        attendance = reading.project(world, day)
     outcomes=[]
     for i,s in enumerate(actions,len(world.event_log)+1):
-        outcome=_apply(staged,s,seen,ledger)
+        outcome=_apply(staged,s,seen,ledger,attendance)
         ledger.record(i,world.current_year,s,outcome["impacts"])
         outcomes.append(outcome)
     offer={"actor_id":p.id,"year":world.current_year,"actions":actions,"budget_cents":budget_cents,
@@ -752,6 +783,10 @@ def _simulate(world: WorldState, actions: list[dict], budget_cents: int):
     # chapter flags. Model JSON is the persistence serialization boundary.
     # Implicit day is derived entirely from the bound world. Preserve old
     # action digests for replay when no new term was requested.
+    if attendance:
+        offer[reading.KIND] = reading.receipt(world, attendance, settled=False)
+        offer["note"] = "Prediction only. " + reading.NOTE
+        staged.reading_hours_v1.append(attendance)
     if actions[0]["kind"] == contracts.COUNT:
         offer[contracts.COUNT] = contracts.count_receipt(world, staged, len(world.event_log) + 1, settled=False)
     if actions[0]["kind"] in rental.KINDS:
@@ -781,9 +816,14 @@ def decide(world: WorldState, actions:list[dict], budget_cents:int, offer_digest
         impacts={"quoted_cents":float(offer["quoted_cents"]),"minutes":float(offer["minutes"])}))
     for j,(s,o) in enumerate(zip(offer["actions"],offer["outcomes"],strict=True),start=1):
         participants=[p.id,s["subject"]] if s["kind"]=="gift_support" or s["kind"] in contracts.PEOPLE else [p.id]
+        tags = _header_tags("step",s,offer_digest)
+        if s["kind"] == reading.KIND:
+            attendance = staged.reading_hours_v1[-1]
+            tags[2] = reading.tag(attendance)
+            participants = reading.participants(attendance)
         staged.event_log.append(Event(year=staged.current_year,category=CATEGORY[s["kind"]],title=o["label"],
             description=o["description"],actor_id=p.id,involved=participants,cause_id=idx+j-1,
-            tags=_header_tags("step",s,offer_digest),origin=ORIGIN,ripple_horizon=0,impacts=o["impacts"]))
+            tags=tags,origin=ORIGIN,ripple_horizon=0,impacts=o["impacts"]))
     summary=_summary([o["description"] for o in offer["outcomes"]])
     staged.event_log.append(Event(year=staged.current_year,category="decision",title="Personal activity plan completed",
         description=summary,actor_id=p.id,involved=[p.id],cause_id=len(staged.event_log)-1,
@@ -809,5 +849,7 @@ def verify_transition(before,after,action,args):
         decide(expected,args["actions"],args["budget_cents"],args["offer_digest"])
         if expected.model_dump()!=after.model_dump():
             raise ValueError("Personal activity candidate differs from exact deterministic replay.")
+    elif before.reading_hours_v1 != after.reading_hours_v1:
+        raise ValueError("Only confirmed reading hours may change attendance.")
     elif any(e.origin==ORIGIN for e in after.event_log[len(before.event_log):]):
         raise ValueError("Personal activity evidence requires explicitly confirmed plan.")

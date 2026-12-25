@@ -1147,3 +1147,29 @@ def test_study_unavailable_in_legacy_or_ended_life():
     assert "study_options_v1" not in api.life_action_catalog()
     api.choose_legacy(2, "keep")
     assert api.life_action_catalog()["study_options_v1"]["actor_id"] == children[0].id
+
+
+def test_reading_hour_succession_does_not_transfer_attendance():
+    from aetherweave.simulation import reading_hour as reading
+
+    world, children = legacy_fixtures.LegacyTest().fixture()
+    for person in world.characters.values():
+        person.finances.canonicalize()
+        person.career.canonicalize_wage()
+    world.schema_version = 2
+    world.protagonist().death_year = None
+    api.current.set(Session(world=world, revision=1))
+    plan = dict(actions=[reading.step()], budget_cents=0)
+    confirm_once("everyday", plan, 0)
+    current = api.current.get().world
+    record, = current.reading_hours_v1
+    current.protagonist().death_year = current.current_year
+    assert reading.KIND not in api.life_action_catalog()
+    api.continue_as_heir(2, children[0].id)
+    assert reading.KIND not in api.life_action_catalog()
+    api.choose_legacy(3, "keep")
+    q = confirm_once("everyday", plan, 0)
+    inherited, own = api.current.get().world.reading_hours_v1
+    assert inherited == record and own.actor_id == children[0].id != inherited.actor_id
+    assert own.day == q["activity_day"] == (2 if record.contact_id == own.actor_id and record.contact_minutes else 1)
+    assert engine_case.validate_portable(snapshot(), 5) == api.show_life_card()

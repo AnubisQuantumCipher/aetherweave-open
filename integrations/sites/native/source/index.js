@@ -100,7 +100,7 @@ tools.push({name:"living_moment_status",description:"Read fictional outing catal
 {name:"living_moment_decide",description:"Only after explicit confirmation commit the exact fictional outing and NPC response. Accepted outings have measured costs and consequences; decline or alternative costs nothing. No year advances. Never invent a date.",inputSchema:schema({revision:rev,...momentFields,offer_digest:job},["revision",...momentKeys,"offer_digest"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
 
 const agencyKinds=["everyday","journey","proposal"];
-const agencyStepKinds=["exercise","rest","practice","hobby","study","buy_asset","repay_debt","apply_job","work","inventory_count_v1","budget","gift_support","recreation","buy_title","move_home","rent_room_v1","leave_room_v1","course","appointment","project","care_visit","marriage_talk","private_intimacy","wedding","share_home","set_limit","pay_bill","family_talk","pregnancy_self","pregnancy_partner","household_work","parent_time","child_learning","set_intention","clear_intention"];
+const agencyStepKinds=["exercise","rest","practice","hobby","study","buy_asset","repay_debt","apply_job","work","reading_hour_v1","inventory_count_v1","budget","gift_support","recreation","buy_title","move_home","rent_room_v1","leave_room_v1","course","appointment","project","care_visit","marriage_talk","private_intimacy","wedding","share_home","set_limit","pay_bill","family_talk","pregnancy_self","pregnancy_partner","household_work","parent_time","child_learning","set_intention","clear_intention"];
 const scopes=["local","domestic","international"];
 const agencyFields={kind:{type:"string",enum:agencyKinds},parameters:{type:"object"}};
 const agencyKeys=Object.keys(agencyFields);
@@ -340,11 +340,18 @@ async function enqueueAndRun(db,owner,action,a,epoch){
  if(queued.status!=="pending")return queued;
  return runQueued(db,owner,queued.job_id,queued,epoch);
 }
+// A delayed retry can observe a later decision after the original job completed.
+function completedSnapshot(job,state){
+ requireTrue(state?.revision===job.base_revision+1&&state.last_job===job.job_id&&
+  state.checkpoint_sha256===job.result_sha256,"Reservation changed. Read the current life before acting.");
+ return {status:"completed",job_id:job.job_id,revision:state.revision,
+  checkpoint_sha256:state.checkpoint_sha256,card:cardOf(state)};
+}
 async function runQueued(db,owner,id,queued,epoch){
  await checkEpoch(db,owner,epoch);
  try{
   const j=await getJob(db,owner,id),state=await getState(db,owner);
-  if(j?.status==="completed")return {status:"completed",job_id:id,card:cardOf(state),revision:state.revision,checkpoint_sha256:state.checkpoint_sha256};
+  if(j?.status==="completed")return completedSnapshot(j,state);
   requireTrue(j&&j.status==="pending"&&(state?.revision??0)===j.base_revision,"No current pending job");
   const input={job_id:id,action:j.action,args:JSON.parse(j.args_json),base_revision:j.base_revision,checkpoint:state?.checkpoint??null,checkpoint_sha256:state?.checkpoint_sha256??null};
   const start=performance.now();
@@ -359,7 +366,7 @@ async function runQueued(db,owner,id,queued,epoch){
   return {...receipt,engine_ms};
  }catch(e){
   const j=await getJob(db,owner,id),state=await getState(db,owner);
-  if(j?.status==="completed"&&state?.revision===j.base_revision+1&&state.last_job===id)return {status:"completed",job_id:id,revision:state.revision,checkpoint_sha256:state.checkpoint_sha256,card:cardOf(state)};
+  if(j?.status==="completed")return completedSnapshot(j,state);
   if(!j||j.status!=="pending"||(state?.revision??0)!==j.base_revision)throw Error("Reservation changed. Read the current life before acting.");
   console.warn("Hosted engine could not commit a queued decision",e instanceof Error?e.name:"Error");
   return {...queued,status:"pending",notice:"The hosted engine did not finish. Your decision remains queued. Use retry_pending to retry that exact decision; do not assume time advanced."};
@@ -533,7 +540,13 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
  if(name==="show_life_card"||name==="open_dashboard"){requireTrue(keys(a,[]),"Unexpected arguments");return readCard(db,owner);}
  if(actionNames.has(name))return enqueueAndRun(db,owner,name,a,epoch);
  if(name==="poll_turn"){requireTrue(keys(a,["job_id"])&&ID.test(a.job_id),"Invalid job ID");const j=await getJob(db,owner,a.job_id);requireTrue(j,"Job not found");return {job:publicJob(j),card:cardOf(await getState(db,owner))};}
- if(name==="retry_pending"){requireTrue(keys(a,["job_id"])&&ID.test(a.job_id),"Invalid job ID");const j=await getJob(db,owner,a.job_id);requireTrue(j?.status==="pending","No pending job for this player");return runQueued(db,owner,j.job_id,{status:"pending",job_id:j.job_id,base_revision:j.base_revision,card:cardOf(await getState(db,owner))},epoch);}
+ if(name==="retry_pending"){requireTrue(keys(a,["job_id"])&&ID.test(a.job_id),"Invalid job ID");const j=await getJob(db,owner,a.job_id);requireTrue(j?.status==="pending","No pending job for this player");
+  const queued={status:"pending",job_id:j.job_id,base_revision:j.base_revision,card:cardOf(await getState(db,owner))};
+  const result=await runQueued(db,owner,j.job_id,queued,epoch);
+  if(result.status!=="completed")return result;
+  requireTrue(result.job_id===j.job_id&&result.revision===j.base_revision+1,"Retry receipt mismatch. Read the current life.");
+  return {...result,before_revision:j.base_revision,after_revision:result.revision};
+ }
  throw new Error("Unknown tool");
 }
 // Browser-only backup transfer: no raw checkpoint or import through MCP.

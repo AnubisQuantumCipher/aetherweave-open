@@ -162,6 +162,7 @@
   "src/aetherweave/simulation/player_intent.py",
   "src/aetherweave/simulation/prehistory.py",
   "src/aetherweave/simulation/relationship_annual.py",
+  "src/aetherweave/simulation/reading_hour.py",
   "src/aetherweave/simulation/relationship_journey.py",
   "src/aetherweave/simulation/rules/__init__.py",
   "src/aetherweave/simulation/rules/career_rules.py",

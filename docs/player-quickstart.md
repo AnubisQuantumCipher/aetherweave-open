@@ -157,7 +157,11 @@ and any suggested alternative. A preview is not consent or an event. Only
 after explicit confirmation use living_moment_decide with the same exact
 arguments, current revision, offer_digest, and the hosted epoch where required.
 A refusal or alternate suggestion does not spend money or complete the outing.
-A new alternate agenda requires its own preview and confirmation. No age/year
+A confirmed ordinary refusal closes ordinary outings with that same contact for
+the current fictional year; do not rephrase an invitation to bypass it.
+Previewing and abandoning a choice is inert. A genuine independently offered
+alternate agenda requires its own preview and confirmation. Do not automatically
+invite someone else. No age/year
 advances; never invent a venue, meal, activity, feeling, or relationship
 status. Read the committed receipt and living_moment_status for actual results.
 
@@ -184,6 +188,13 @@ request. For example:
   `target_id`, `days` (1–30), `scope` (local/domestic/international),
   `mode` (solo/social/date), and exact `budget_cents`. Solo uses your own ID.
   Work leave, study, health, finances and consent can affect the result.
+  A confirmed relationship-based companion travel refusal stays effective across
+  rephrased destinations and terms that year. Leave, study and budget constraints
+  are distinct; an independently offered shorter trip or solo travel may still
+  be available. If a companion chooses Lisbon and cannot take thirty days off,
+  ask for the actual shorter quote, time and willingness. Confirm it once only
+  if the quote is acceptable. A separately previewed proposal remains its own
+  independent decision; a trip does not establish engagement.
 - Proposal: preview kind `proposal` with the known adult `target_id`. The
   NPC can decline; acceptance establishes engagement evidence, not marriage
   or joint ownership.
@@ -195,3 +206,32 @@ commitment; never assume a preview is a completed event. A new or alternative
 plan requires a fresh preview. For other requests, use existing offered
 annual plans, relationship interactions, outings and shared-goal tools.
 Do not silently substitute a different action or invent unsupported facts.
+
+
+### Same-year earnings and ordinary choices
+
+Ask what work is actually available at the current revision. For a qualified
+adult with a supported inventory assignment, preview the bounded paid two-hour
+inventory task and confirm its exact wage and time once. One synthetic adult
+fixture earned exactly $25.60 net; that is a test example, not a promised wage
+or eligibility. Ordinary shifts and annual wage settlement are separate. Read
+the receipt before spending the credited balance. A course or prepaid room
+must not be charged again in the annual settlement.
+
+Ask to spend a quiet hour reading. If available, the free sixty-minute reading
+hour allows a solo session and at most one independently willing adult contact.
+Only actual attendance and discussion enter the shared record. A person may
+decline or leave after the quiet half-hour; never claim a shared discussion
+without its record. The action is bounded to once per eligible player per year and
+64 records per world. It is not an invitation generator or a new relationship
+score. Independent study remains available.
+
+If a committed response is lost, read the current state and pending action,
+not a guessed narrative. Retry an exact pending job only by explicit choice;
+if a newer job has already committed, refresh the current life rather than
+assign its card to the earlier decision. Do not spend again.
+
+Recovery: v0.30 introduced inventory-bearing history. Reading-bearing worlds
+require a compatible reading-aware reader and an exact verified writer.
+Keep the combined compatible reading/inventory pause build; never downgrade
+to older software or erase a live world to reopen it.

@@ -242,6 +242,14 @@ function renderLifeActionCatalog(x){
   const title=study.solo&&study.contacts.length?'Study alone or with someone':study.solo?'Study alone':'Study with someone';
   button(title+' · 60 min · $0',()=>renderStudyOptions(x),true);
  }
+ if(x.reading_hour_v1 && everyday?.kind_blockers?.reading_hour_v1===null){
+  $('story').textContent+=goalNL+x.reading_hour_v1.note;
+  button('Preview a community reading hour · 60 min · $0',()=>{
+   try{goalFresh(x);read('preview_life_action',{kind:'everyday',parameters:{budget_cents:0,
+    actions:[{kind:'reading_hour_v1',subject:'reading',minutes:60,amount_cents:0}]}},renderLifeActionPreview);}
+   catch(e){$('status').textContent=e.message;}
+  },true);
+ }
  if(everyday?.kind_blockers?.inventory_count_v1===null){
   $('story').textContent+=goalNL+everyday.contracts.pay_timing;
   button('Preview inventory job · 2 hours · earn $25.60 after tax',()=>{
@@ -334,7 +342,7 @@ function renderEverydayPlan(x){
  const ledger=available.contracts;
  if(ledger){const details=document.createElement('p');details.textContent=[ledger.invoice_scope,ledger.housing_scope,ledger.pay_timing,'Personal plan spending '+goalMoney(ledger.plan_spending_cents)+(ledger.plan_limit_cents===null?'':' of '+goalMoney(ledger.plan_limit_cents)),...Object.entries(ledger.invoice_remaining_cents).map(([n,v])=>n+' due '+goalMoney(v)),...Object.entries(ledger.course_minutes).map(([n,v])=>n+' '+v+'/480 min'),...Object.keys(ledger.titles_by_location_event).map(n=>'Studio title · '+n),ledger.spouse_id?'Spouse · '+ledger.spouse_id:'',ledger.housemate_id?'Shared home · '+ledger.housemate_id:''].filter(Boolean).join(' · ');$('choices').append(details);}
  const day=lifeInput('Activity day (after all prior plans and trips)','number',String((available.contracts?.day_used_through??0)+1),{min:1,max:365,step:1});
- const kinds=available.kinds?.filter(k=>k!=='inventory_count_v1'&&!available.kind_blockers?.[k]&&(k!=='pay_bill'||ledger?.invoice_actor_id))??['exercise','rest','practice','hobby','study','buy_asset','repay_debt','apply_job','work','budget','gift_support','recreation'];
+ const kinds=available.kinds?.filter(k=>k!=='inventory_count_v1'&&k!=='reading_hour_v1'&&!available.kind_blockers?.[k]&&(k!=='pay_bill'||ledger?.invoice_actor_id))??['exercise','rest','practice','hobby','study','buy_asset','repay_debt','apply_job','work','budget','gift_support','recreation'];
  const rows=[];for(let i=0;i<4;i++){
   const row={kind:lifeInput('Activity '+(i+1),'select',i===0&&kinds.includes('rest')?'rest':'none',{values:['none',...kinds]}),
    subject:lifeInput('Catalog subject '+(i+1),'select','',{values:['']}),
@@ -387,6 +395,13 @@ function actionResponseText(link){
  return label+' #'+link.response_index+' · '+link.response+' · '+tripReason(link.reason)+
   (link.completion_index==null?' · No trip or spending':' · Trip #'+link.completion_index);
 }
+function readingText(r){
+ const label=r.settled?'Recorded reading hour #'+r.step_index:'Predicted reading hour';
+ const attendance={solo:'Reading alone',declined:'A contact opts out',withdrew:'Reader leaves at halfway',
+  discussed:'Discussion completed'}[r.outcome];
+ return [label,'day '+r.day,attendance,r.contact_name,'60 minutes for you',r.contact_minutes+' minutes for the other reader',
+  r.discussion_minutes+' minutes together','$0'].filter(Boolean).join(' · ');
+}
 function renderLifeActionPreview(x){
  if(x.error||x.pending){
   resetSection('Action unavailable',x.error??'A decision is pending. Refresh your life.');
@@ -409,6 +424,7 @@ function renderLifeActionPreview(x){
   leaveText('Your leave',x.leave?.player),leaveText('Companion leave',x.leave?.companion),
   x.alternative_days?.length?'Preview shorter trips of '+x.alternative_days.join(' or ')+' days.':null];
  if(x.pay_timing)lines.push(x.pay_timing);
+ if(x.reading_hour_v1)lines.push(readingText(x.reading_hour_v1));
  const task=x.inventory_count_v1;
  if(task)lines.push('Projected cash '+goalMoney(task.cash_before_cents)+' → '+goalMoney(task.cash_after_cents),
   'Once this year. Annual salary stays separate. No inventory pay until confirmed.');
@@ -598,6 +614,7 @@ async function run(name,args={}){
   if(x.status==='completed'&&x.card?.life_action_receipt&&x.revision===current.revision&&x.epoch===current.epoch){
    const outcome=x.card.life_action_receipt;
    for(const link of outcome.responses??[])$('story').textContent+=goalNL+actionResponseText(link);
+   if(outcome.reading_hour_v1?.settled)$('story').textContent+=goalNL+readingText(outcome.reading_hour_v1);
    const task=outcome.inventory_count_v1;
    if(task?.settled)$('story').textContent+=goalNL+'Inventory job #'+task.step_index+' · Received '+goalMoney(task.task_net_cents)+
     ' after withholding '+goalMoney(task.withheld_cents)+' · Cash '+goalMoney(task.cash_before_cents)+' → '+goalMoney(task.cash_after_cents);

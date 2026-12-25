@@ -273,3 +273,15 @@ assert.equal(requested,lastRead);
 run("renderLifeActionCatalog({...current,pending:{job_id:'q'},study_options_v1:study})");
 assert.doesNotMatch(labels(),/Study/);
 console.log('PASS separate study previews, inert exit and pending suppression');
+
+run(`renderLifeActionCatalog({...current,reading_hour_v1:{note:'Read for 60 minutes.'},
+ kinds:[{kind:'everyday',availability:{kind_blockers:{reading_hour_v1:null}}}]})`);
+get('choices').children.find(e=>e.textContent.startsWith('Preview a community reading hour')).onclick();
+await new Promise(resolve=>setImmediate(resolve));
+assert.deepEqual(requested,{name:'preview_life_action',args:{kind:'everyday',parameters:{budget_cents:0,
+ actions:[{kind:'reading_hour_v1',subject:'reading',minutes:60,amount_cents:0}]}}});
+assert.match(run("readingText({day:1,outcome:'withdrew',contact_minutes:30,discussion_minutes:0,settled:false})"),
+ /Predicted.*leaves at halfway.*30 minutes for the other reader.*0 minutes together/);
+assert.match(run("readingText({day:2,outcome:'discussed',contact_minutes:60,discussion_minutes:30,settled:true,step_index:7})"),
+ /Recorded reading hour #7.*30 minutes together/);
+console.log('PASS reading hour preview and settled attendance distinction');

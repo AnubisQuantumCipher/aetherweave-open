@@ -194,6 +194,24 @@ jobs:
         run: |
           node tests/boundaries-hosted-check.mjs tests/boundaries-fixture.json
           node tests/study-hosted-check.mjs tests/study-fixture.json
+      - name: Community reading, compatible recovery and exact retry receipts
+        run: |
+          cd ../../..
+          export PYTHONPATH=src:tests:integrations/chatgpt:integrations/sites/native/source
+          .venv/bin/python integrations/sites/native/tests/reading-fixture.py > "$RUNNER_TEMP/reading.json"
+          .venv/bin/python integrations/sites/native/tests/reading-capacity-fixture.py > "$RUNNER_TEMP/reading-capacity.json"
+          cd integrations/sites/native
+          node tests/reading-hosted-check.mjs "$RUNNER_TEMP/reading.json" "$RUNNER_TEMP/reading-checkpoints.json"
+          python3 tests/build-combined-pause.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/reading-pause"
+          pause="$RUNNER_TEMP/reading-pause/integrations/sites/native/build/worker"
+          node tests/reading-reader-check.mjs primary build/worker "$RUNNER_TEMP/reading.json" "$RUNNER_TEMP/reading-checkpoints.json" "$RUNNER_TEMP/reading-primary.json" source
+          node tests/reading-reader-check.mjs pause "$pause" "$RUNNER_TEMP/reading.json" "$RUNNER_TEMP/reading-checkpoints.json" "$RUNNER_TEMP/reading-paused.json" source
+          cmp "$RUNNER_TEMP/reading-primary.json" "$RUNNER_TEMP/reading-paused.json"
+          AETHERWEAVE_PAUSE_WORKER="$pause" node tests/mixed-reading-inventory-check.mjs
+          node tests/reading-capacity-hosted-check.mjs "$RUNNER_TEMP/reading-capacity.json" "$RUNNER_TEMP/reading-renewed.json"
+          PYTHONPATH="$GITHUB_WORKSPACE/integrations/chatgpt" "$GITHUB_WORKSPACE/.venv/bin/python" tests/verify-reading-renewal.py "$RUNNER_TEMP/reading-capacity.json" "$RUNNER_TEMP/reading-renewed.json"
+          node tests/retry-d1-hosted-check.mjs
+          PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH" node tests/shared-surfaces.mjs --intents
       - name: Shared Site and MCP with disposable SQLite and reference engine
         run: PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH" node tests/shared-surfaces.mjs
       - name: Marriage authority through actual hosted worker

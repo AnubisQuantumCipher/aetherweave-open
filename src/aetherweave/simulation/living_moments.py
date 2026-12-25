@@ -124,6 +124,12 @@ def validate_committed_world(world: WorldState):
     all_rows = {i:e for i,e in rows}
     counts, pairs = Counter(), Counter()
     seen = set()
+    reading_steps = {(r.year, r.actor_id, r.contact_id): r.step_index
+                     for r in world.reading_hours_v1 if r.contact_id is not None}
+    for r in world.reading_hours_v1:
+        if r.shared_minutes:
+            counts[r.year, r.actor_id] += 1
+            pairs[r.year, r.actor_id, r.contact_id] += 1
     for index, event in rows:
         if index in seen:
             continue
@@ -163,6 +169,8 @@ def validate_committed_world(world: WorldState):
                 reply.year!=event.year or reply.involved!=event.involved or reply.actor_id!=n or
                 reply.cause_id!=index or reply.impacts):
             raise ValueError("Missing exact moment response")
+        if response == "decline" and reading_steps.get((event.year, p, n), -1) > index:
+            raise ValueError("Reading contact follows a recorded outing refusal.")
         seen.update((index,index+1))
         if response=="accept":
             done=all_rows.get(index+2)
@@ -189,6 +197,7 @@ def status(world: WorldState):
               "mode":e.tags[2],"response":e.tags[5],"description":e.description,"impacts":e.impacts}
              for i,e in _records(world) if p in e.involved and e.tags[1] in ("completed","response")]
     used=sum(1 for _,e in _records(world) if e.year==world.current_year and e.actor_id==p and e.tags[1]=="request")
+    used += len(_discussions(world))
     return {"year":world.current_year,"remaining_proposals":max(0,MAX_PER_YEAR-used),"catalog":[
         {"id":a,"label":s[0],"cost_cents":s[1],"minutes":s[2]} for a,s in CATALOG.items()],
         "recent":recent[-8:],"note":"One bounded outing, not a new calendar clock. Read-only; preview exact sequence before confirming."}
@@ -238,6 +247,11 @@ def outing_boundary(world: WorldState, target: str) -> dict | None:
                     "A kind gesture does not imply agreement to a future outing."}
 
 
+def _discussions(world):
+    return [r.contact_id for r in world.reading_hours_v1
+            if r.actor_id == world.protagonist_id and r.year == world.current_year and r.shared_minutes]
+
+
 def _participants(world: WorldState, target_id: str, mode: Mode):
     p=world.protagonist_id
     if (world.schema_version!=2 or type(target_id) is not str or not 1<=len(target_id)<=128 or
@@ -258,9 +272,11 @@ def _participants(world: WorldState, target_id: str, mode: Mode):
             j is None or j.status not in ("dating","committed") or (j.protagonist_id,j.participant_id)!=(p,target_id)):
             raise ValueError("A date requires an active recorded journey between distinct living non-kin adults.")
     requests=[e for _,e in _records(world) if e.year==world.current_year and e.actor_id==p and e.tags[1]=="request"]
-    if len(requests)>=MAX_PER_YEAR or sum(e.involved==[p,target_id] for e in requests)>=MAX_PER_CONTACT:
+    discussions = _discussions(world)
+    if (len(requests) + len(discussions) >= MAX_PER_YEAR or
+            sum(e.involved == [p,target_id] for e in requests) + discussions.count(target_id) >= MAX_PER_CONTACT):
         raise ValueError("Yearly outing limit reached. Make other choices or advance explicitly.")
-    return player, npc, a, b, age, len(requests)
+    return player, npc, a, b, age, len(requests) + len(discussions)
 
 
 def outing_options(world: WorldState, target: str) -> dict:

@@ -242,6 +242,25 @@ class InnerVoiceRotation(BaseModel):
         return self
 
 
+class ReadingHour(BaseModel):
+    """Atomic attendance evidence. Absence of this feature keeps the legacy wire format."""
+    model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
+    step_index: int = Field(ge=1, le=19998)
+    actor_id: str = Field(min_length=1, max_length=128)
+    year: int
+    day: int = Field(ge=1, le=365)
+    contact_id: str | None = Field(min_length=1, max_length=128)
+    outcome: Literal["solo", "declined", "withdrew", "discussed"]
+
+    @property
+    def contact_minutes(self):
+        return {"solo": 0, "declined": 0, "withdrew": 30, "discussed": 60}[self.outcome]
+
+    @property
+    def shared_minutes(self):
+        return 30 if self.outcome == "discussed" else 0
+
+
 class WorldState(BaseModel):
     """The single source of truth passed around (or snapshotted)."""
 
@@ -300,6 +319,7 @@ class WorldState(BaseModel):
 
     shared_ambition: SharedAmbition | None = None
     relationship_journey: RelationshipJourney | None = None
+    reading_hours_v1: list[ReadingHour] = Field(default_factory=list, max_length=64)
     closed_journeys: list[RelationshipJourney] = Field(default_factory=list, max_length=15)
     npc_agency: NpcAgency | None = None
     inner_voice_rotation: InnerVoiceRotation | None = None
@@ -309,6 +329,8 @@ class WorldState(BaseModel):
         out = handler(self)
         if self.shared_ambition is None:
             out.pop("shared_ambition", None)
+        if not self.reading_hours_v1:
+            out.pop("reading_hours_v1", None)
         if not self.closed_journeys:
             out.pop("closed_journeys",None)
         if self.relationship_journey is None:
@@ -332,6 +354,21 @@ class WorldState(BaseModel):
                     or (owner.death_year is not None and owner.death_year<receipt.last_year)
                     or any(beat.year<owner.birth_year for beat in receipt.recent)):
                 raise ValueError("Invalid inner-voice receipt owner or year")
+        return self
+
+    @model_validator(mode="after")
+    def _check_reading_wire(self, info: ValidationInfo):
+        # Ordinary reads can deserialize a life without the full write pipeline.
+        # The plan and step must not survive removal of the typed attendance.
+        if info.mode == "json" and "reading_hours_v1" in self.model_fields_set and not self.reading_hours_v1:
+            raise ValueError("Empty reading evidence must be omitted.")
+        if info.mode == "json" and (self.reading_hours_v1 or any(
+                e.origin == "rule:everyday_agency" and len(e.tags) == 5
+                and ('"kind":"reading_hour_v1"' in e.tags[4] or e.tags[2].startswith("reading_hour_v1:"))
+                for e in self.event_log[:20000])):
+            from aetherweave.simulation import everyday_agency, living_moments
+            everyday_agency.validate_committed_world(self)
+            living_moments.validate_committed_world(self)
         return self
 
     @field_validator("schema_version", mode="before")

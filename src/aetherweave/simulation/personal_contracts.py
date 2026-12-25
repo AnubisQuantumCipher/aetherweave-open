@@ -140,7 +140,11 @@ def history(world, actor):
 
 def calendar(world, actor):
     day = 0
-    for e in world.event_log:
+    attendance = {r.step_index: r.day for r in world.reading_hours_v1
+                  if r.contact_id == actor and r.year == world.current_year and r.contact_minutes}
+    for i, e in enumerate(world.event_log):
+        if i in attendance:
+            day = attendance[i]
         if e.year != world.current_year:
             continue
         if e.origin == "rule:everyday_agency" and e.actor_id == actor and e.tags[1] == "plan":
@@ -682,6 +686,7 @@ def validate(world):
     """Replay non-scalar prerequisites over the full history, including prior actors."""
     ledgers = {}
     days = Counter()
+    readings = {r.step_index: r for r in world.reading_hours_v1}
     married_ids = set()
     shared_ids = set()
     occupied = {}
@@ -711,6 +716,12 @@ def validate(world):
             continue
         s = json.loads(e.tags[4])
         k, name = s["kind"], s["subject"]
+        if i in readings:
+            row = readings[i]
+            if row.day != days[actor, e.year] or (row.contact_id and days[row.contact_id, e.year] >= row.day):
+                raise ValueError("Reading hour calendar mismatch.")
+            if row.contact_minutes:
+                days[row.contact_id, e.year] = row.day
         if actor not in ledgers:
             ledgers[actor] = Ledger.empty(actor, e.year)
         ledger = ledgers[actor]
