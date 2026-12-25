@@ -170,7 +170,9 @@ def _steps(actions: list[dict]) -> list[dict]:
             raise ValueError("Each step requires kind, subject, minutes and amount_cents.")
         kind, subject, minutes, amount = (row[k] for k in ("kind", "subject", "minutes", "amount_cents"))
         if type(kind) is str and kind not in KINDS:
-            raise ValueError("Unsupported activity mechanic. No participant was asked and nothing changed.")
+            raise ValueError("Unsupported activity mechanic. No participant was asked and nothing changed. "
+                             "Read life_action_catalog for supported steps. For an outing with a known "
+                             "contact, use preview_living_moment separately.")
         if (type(kind) is not str or kind not in KINDS or
                 type(subject) is not str or len(subject) > 80 or
                 type(minutes) is not int or not 15 <= minutes <= 480 or
@@ -217,7 +219,9 @@ def _steps(actions: list[dict]) -> list[dict]:
     if sum(s["kind"]=="apply_job" for s in result)>1:
         raise ValueError("Apply for at most one occupation within each confirmed plan.")
     if sum(s["minutes"] for s in result) > MAX_PLAN_MINUTES:
-        raise ValueError("An activity plan may contain at most eight hours; it is not a calendar.")
+        raise ValueError("An activity plan may contain at most eight hours (480 minutes). Nothing changed. "
+                         "Choose a shorter plan or preview separate plans, each with its own confirmation. "
+                         "Refresh after each decision.")
     return result
 
 

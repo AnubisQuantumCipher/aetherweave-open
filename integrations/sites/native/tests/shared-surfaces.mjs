@@ -121,6 +121,10 @@ async function exercise(){
   const {run}=await import('./contact-lookup.mjs');
   return run(worker,DB);
  }
+ if(process.argv[2]==='--intent-continuity'){
+  const {run}=await import('./intent-continuity.mjs');
+  return run(worker,DB);
+ }
  if(process.argv[2]==='--career-guide'){
   const {run}=await import('./career-guide.mjs');
   return run(worker,DB);

@@ -538,7 +538,7 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
   if(name==='recorded_event_evidence')requireTrue(keys(a,evidenceKeys,evidenceRequired)&&int(a.revision,1,1000)&&validText(a.protagonist_id)&&int(a.event_index,0,20000)&&int(a.event_year,1800,5000)&&(!Object.hasOwn(a,'expected_title')||validText(a.expected_title,120))&&(!Object.hasOwn(a,'actor_id')||validText(a.actor_id))&&(!Object.hasOwn(a,'participant_id')||validText(a.participant_id)),'Invalid evidence query');
   if(name==="life_action_catalog")requireTrue(keys(a,[]),"Unexpected action catalog arguments");
   if(name==="travel_preferences")requireTrue(keys(a,travelKeys)&&travelArgs(a),"Invalid travel preference query");
-  if(name==="preview_life_action")requireTrue(keys(a,agencyKeys)&&agencyArgs(a),"This activity preview request is invalid. Refresh your saved life and open Choose what to do today (life_action_catalog). Check the available actions and their required details before previewing again.");
+  if(name==="preview_life_action")requireTrue(keys(a,agencyKeys)&&agencyArgs(a),"This activity preview request is invalid. Refresh your saved life and open Choose what to do today (life_action_catalog). Check the available actions and their required details before previewing again. For an outing with a known contact, use preview_living_moment separately. No invitation was sent and nothing changed.");
   if(name==="living_moment_status")requireTrue(keys(a,[]),"Unexpected outing status arguments");
   if(name==="preview_living_moment")requireTrue(keys(a,momentKeys)&&momentArgs(a),"Invalid outing preview");
   if(name==="relationship_journey_status")requireTrue(keys(a,[]),"Unexpected relationship journey arguments");

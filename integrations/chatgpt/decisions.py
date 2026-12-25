@@ -518,8 +518,14 @@ def living_moment_preview_for(state, target_id, activities, mode, budget_cents):
             result["solo_study_v1"] = solo
             result["note"] += (" To study alone instead, leave this preview and use preview_life_action "
                                "for a separate free 60-minute activity day. No invitation will be recorded.")
-    if result["response"] == "decline":
+    if result["response"] in ("decline", "alternative"):
         result.update(predicted_spend_cents=0, predicted_outing_minutes=0)
+    if result["response"] == "alternative":
+        result["note"] = (
+            "Prediction only. Recording this suggestion uses one proposal and no money or outing time. "
+            "Neither outing happens. Leave the preview to cancel. If you want the suggested activity, "
+            "use preview_living_moment again at the current revision. Confirm only if you choose that new plan.")
+    if result["response"] == "decline":
         scene = contact_read(state, target_id, "")
         actions = {choice["id"]: choice for choice in scene["choices"]}
         for key in ("close_promise", "apologize", "appreciate"):

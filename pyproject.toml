@@ -1,6 +1,6 @@
 [project]
 name = "aetherweave"
-version = "0.36.5"
+version = "0.36.6"
 description = "AetherWeave: Sovereign Life Simulator — a deeply emergent, local-first life simulation game with structured-state SSOT, 44 specialist agents, and multi-client MCP."
 readme = "README.md"
 license = {text = "MIT"}

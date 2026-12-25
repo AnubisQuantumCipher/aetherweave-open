@@ -16,7 +16,7 @@ Formal verification covers bounded authority operations only.
 See the release admission for the exact tested commit.
 [Marriage, household and succession checks](reports/word_is_bond_correction.md)
 
-> **v0.36.5 · A Path Worth Taking (preview).** Career prerequisites and truthful personal aspiration evidence. [Maintenance release](RELEASE-v0.36.5.md).
+> **v0.36.6 · One Thing at a Time (preview).** Grounded multi-step plans, independent outing responses and explicit next choices. [Maintenance release](RELEASE-v0.36.6.md).
 
 > **v0.36.3 · A Safe Connection (preview).** Respectful, age-context-aware outings and clearer caregiving eligibility; existing history remains intact. [Maintenance release](RELEASE-v0.36.3.md).
 

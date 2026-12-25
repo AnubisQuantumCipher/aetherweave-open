@@ -30,7 +30,12 @@ def catalog(world):
              "description": "Compose ordered self-directed actions across health, leisure, study, work and finances.",
              "availability": available,
              "example": {"actions": [{"kind":"rest","subject":"","minutes":60,"amount_cents":0}], "budget_cents":0},
-             "step_contract":"Every step has exactly kind, subject, integer minutes and integer amount_cents. Use the catalog IDs or an allowed plain recreation label; Use amount_cents for debt, exact gift, set_limit or pay_bill. Optional integer day 1–365 on first step only. See availability.contracts for prices, subjects and progress."},
+             "step_contract": ("One everyday plan covers 1–4 steps totaling at most 480 minutes. "
+                               "A confirmed plan records all its steps together. If you change your mind, discard the "
+                               "preview and request a new one. A local outing is separate. Resolve the "
+                               "contact and use preview_living_moment. After any write, refresh the revision "
+                               "and preview any remaining request again. Each decision needs its own confirmation. "
+                               "Every step requires kind, subject, integer minutes and integer amount_cents. Use the catalog IDs or an allowed plain recreation label. Use amount_cents for debt, exact gift, set_limit or pay_bill. Optional integer day 1–365 on first step only. See availability.contracts for prices, subjects and progress.")},
             {"kind": "journey", "parameters": sorted(_KEYS["journey"]),
              "description": "Preview a fictional trip of 1–30 days, leave, independent participant preferences and exact expenses.",
              "availability": shared_journeys.status(world),

@@ -205,8 +205,18 @@ run(`renderMomentPreview({...current,target_id:"friend",participant_name:"Friend
  feedback:"The current relationship record shows conflict is high."})`);
 assert.match(get('story').textContent,/Predicted response.*decline.*conflict is high/s);
 assert.doesNotMatch(get('story').textContent,/low trust|relationship boundary/i);
-get('choices').children.find(el=>el.textContent==='Confirm exact outing and response').onclick();
+get('choices').children.find(el=>el.textContent==='Record response only').onclick();
 assert.equal(requests.length,priorCount);
+run(`renderMomentPreview({...current,target_id:"friend",participant_name:"Friend",labels:["museum"],
+ quoted_cents:3000,minutes:90,response:"alternative",reason:"different_preference",offer_digest:"test",
+ alternative_activities:["walk"]})`);
+assert.match(get('story').textContent,/Quoted outing · \$30\.00.*If recorded · \$0\.00 spent · 0 minutes.*Suggested different outing: walk/s);
+get('choices').children.find(el=>el.textContent==='Record response only').onclick();
+assert.equal(requests.length,priorCount);
+run(`renderMomentPreview({...current,target_id:"friend",participant_name:"Friend",labels:["walk"],
+ quoted_cents:0,minutes:45,response:"accept",reason:"ready",offer_digest:"test"})`);
+assert.match(labels(),/Confirm exact outing and response/);
+assert.doesNotMatch(labels(),/Record response only/);
 run("renderScene({...scene,outing_boundary:{note:'No more outings this year. Response #7.'}},'mother')");
 assert.match(get('story').textContent,/Response #7/);
 assert.doesNotMatch(labels(),/Plan a shared outing/);

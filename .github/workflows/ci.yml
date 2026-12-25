@@ -283,6 +283,13 @@ jobs:
           python -W error tests/test_aspiration_evidence.py -v
           node tests/shared-surfaces.mjs --aspiration-evidence
           node tests/shared-native.mjs --aspiration-evidence
+      - name: Compound action and independent response continuity
+        run: |
+          export PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src:$GITHUB_WORKSPACE/tests:$GITHUB_WORKSPACE/integrations/chatgpt:$GITHUB_WORKSPACE/integrations/sites/native/source:$GITHUB_WORKSPACE/integrations/sites/native/tests"
+          python -W error tests/test_intent_continuity.py -v
+          node tests/shared-surfaces.mjs --intent-continuity
+          node tests/shared-native.mjs --intent-continuity
       - name: Marriage authority through actual hosted worker
         run: |
           cd ../../..

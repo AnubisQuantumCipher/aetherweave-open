@@ -1,9 +1,9 @@
-# AetherWeave v0.36.5 — A Path Worth Taking
+# AetherWeave v0.36.6 — One Thing at a Time
 
-Owner-only Preview maintenance: grounded career progression and personal aspiration evidence.
+Owner-only Preview maintenance: truthful guidance for conversational compound requests and independent outings.
 
-- Career guidance identifies supported education, skill practice and application steps without guaranteeing employment, awarding unmodeled licenses or crediting unearned salary. Twelve licensing routes remain explicitly unavailable.
-- Recorded aspiration labels distinguish game awards from personal evidence. A third-party marriage is not evidence of the protagonist’s marriage; annual summaries, history, journals and exact event evidence disclose uncertainty.
-- Historical rewards, aspiration scores, NPC decisions, committed checkpoints and financial postings remain unchanged. Actor-scoped scoring and professional licensing are separate disabled experiments, not part of this release.
-- Prospective peer generation, retail and significant-relationship writers remain disabled; general-audience distribution is not enabled.
-- Synthetic tests are not human usability, physical-device or public distribution evidence. See [customer readiness](docs/customer-readiness.md).
+- Discover the existing ordered four-step, 480-minute everyday plan limit, work and bill-payment boundaries, separate contact outings, and fresh previews after changes. Nothing is automatically confirmed.
+- An unaffordable outing is not a refusal: the quote identifies the budget or savings boundary and records no invitation. A recorded independent refusal closes outings with that person for the year, not with other eligible contacts.
+- A counteroffer is not a completed trip. Both chat and the Site explain that recording a decline or suggested alternative uses a proposal but no money or outing time. Any alternative requires its own fresh preview and confirmation.
+- Engine outcomes, offer digests, saved checkpoints, historical receipts, and existing participant agency remain unchanged. No new persistence, migration, professional-license, peer generation, retail or significant-relationship writer activation.
+- General-audience distribution remains disabled. Synthetic testing is not human usability, physical-device or public distribution evidence. See [customer readiness](docs/customer-readiness.md).

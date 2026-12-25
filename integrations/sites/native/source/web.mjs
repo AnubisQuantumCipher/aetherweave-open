@@ -579,8 +579,11 @@ function renderMomentStatus(x){
 function renderMomentPreview(x){
  if(x.pending){resetSection('A decision is pending','No outing can be offered.');return;}
  if(x.error){resetSection('Outing unavailable',x.error);return;}goalFresh(x);
- resetSection('Living moment · preview',[x.participant_name,(x.labels??[]).join(' → '),'Quoted outing · $'+(x.quoted_cents/100).toFixed(2)+' · '+x.minutes+' min',x.response==='decline'?'If recorded · $0.00 spent · 0 minutes together':'','Predicted response until confirmed · '+x.response,x.feedback??x.reason.replaceAll('_',' '),x.alternative_activities?.length?'Suggested different outing: '+x.alternative_activities.join(', '):'',x.note].filter(Boolean).join(goalNL));
- if(x.offer_digest)button('Confirm exact outing and response',()=>{try{goalFresh(x);if(confirm('Record this exact fictional response and, if accepted, spend $'+(x.quoted_cents/100).toFixed(2)+'? No year advances.'))run('living_moment_decide',{revision:x.revision,target_id:x.target_id,activities:x.activities,mode:x.mode,budget_cents:x.budget_cents,offer_digest:x.offer_digest});}catch(e){$('status').textContent=e.message;}},false);
+ const responseOnly=x.response==='decline'||x.response==='alternative';
+ resetSection('Living moment · preview',[x.participant_name,(x.labels??[]).join(' → '),'Quoted outing · $'+(x.quoted_cents/100).toFixed(2)+' · '+x.minutes+' min',responseOnly?'If recorded · $0.00 spent · 0 minutes together':'','Predicted response until confirmed · '+x.response,x.feedback??x.reason.replaceAll('_',' '),x.alternative_activities?.length?'Suggested different outing: '+x.alternative_activities.join(', '):'',x.note].filter(Boolean).join(goalNL));
+ const prompt=responseOnly?'Record only this response? One proposal used. No outing, time or money spent.':
+  'Record this exact fictional response and, if accepted, spend $'+(x.quoted_cents/100).toFixed(2)+'? No year advances.';
+ if(x.offer_digest)button(responseOnly?'Record response only':'Confirm exact outing and response',()=>{try{goalFresh(x);if(confirm(prompt))run('living_moment_decide',{revision:x.revision,target_id:x.target_id,activities:x.activities,mode:x.mode,budget_cents:x.budget_cents,offer_digest:x.offer_digest});}catch(e){$('status').textContent=e.message;}},false);
  if(x.solo_study_v1&&x.mode==='social'&&x.activities?.length===1&&x.activities[0]==='study')
   soloStudyButton(x,'Leave this preview and study alone · preview only');
  const option=x.contact_option;

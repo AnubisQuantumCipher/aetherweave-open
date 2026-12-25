@@ -253,7 +253,7 @@ def _discussions(world):
 
 
 class OutingContextError(ValueError):
-    """No independent response is requested when the pair lacks context."""
+    """Player-safe precondition failure before an independent response is requested."""
 
 
 def _mixed_age_context(world, player, npc, edge):
@@ -345,15 +345,21 @@ def preview(world: WorldState,target_id: str,activities: list[Activity],mode: Mo
         raise ValueError("Invalid or unavailable outing proposal.")
     boundary = outing_boundary(world, target_id)
     if boundary:
-        raise ValueError(boundary["note"])
+        raise OutingContextError(boundary["note"] + " No new invitation was sent.")
     player, npc, a, b, age, count = _participants(world, target_id, mode)
     p = world.protagonist_id
     cost=sum(s[1] for s in specs);minutes=sum(s[2] for s in specs)
     if cost and (age<18 or player.finances.money_cents is None):
-        raise ValueError("Paid outings require an adult player with canonical fictional balances.")
+        raise OutingContextError(
+            "Paid outings require an adult player with a verified fictional cash balance. No invitation was sent.")
     cash=player.finances.cents("liquid_savings")
     if cost>budget_cents or cost>cash:
-        raise ValueError("The agenda exceeds the player-approved fictional budget or available savings.")
+        reason = ("your spending cap" if cost > budget_cents else "available savings")
+        if cost > budget_cents and cost > cash:
+            reason = "both your spending cap and available savings"
+        raise OutingContextError(
+            f"The outing costs ${cost // 100}.{cost % 100:02d}, above {reason}. "
+            "No invitation was sent. Check living_moment_status for costs before choosing another agenda.")
     openness,_,extraversion,_,_=npc.traits.to_ocean_unit()
     pref=(openness+extraversion)/2
     feedback = _decline_feedback(b)
