@@ -16,6 +16,8 @@ Formal verification covers bounded authority operations only.
 See the release admission for the exact tested commit.
 [Marriage, household and succession checks](reports/word_is_bond_correction.md)
 
+> **v0.36.1 · A Trustworthy Restore (preview).** Preserve exact portable backup text for strict validation and install the selected verified release with explicit version readback. [Maintenance release](RELEASE-v0.36.1.md).
+
 > **v0.36.0 · A Clear Next Step (preview).** Recover safely from unavailable choices, distinguish read-only from writable routes, and confirm only a fresh actual offer. [Milestone and limits](RELEASE-v0.36.0.md).
 
 > **v0.35.0 · Every Cent Counts (preview).** Trace annual balance changes from actual postings and bind pending inheritance terms to the recorded estate, people and evidence. [Milestone and limits](RELEASE-v0.35.0.md).
@@ -707,7 +709,7 @@ Drive the TUI from a browser tab instead of a terminal. AetherWeave exposes a pa
 
 ```bash
 uv sync --extra web                    # if you're using uv
-python -m pip install './aetherweave-0.21.0-py3-none-any.whl[web]'  # exact downloaded GitHub wheel
+# Release users already have the web extra via the player quickstart.
 pip install textual-serve              # direct install
 ```
 
@@ -737,7 +739,7 @@ Install the optional MCP dependencies from the official source checkout or [veri
 
 ```bash
 uv sync --extra mcp
-# or install the exact GitHub wheel: python -m pip install './aetherweave-0.21.0-py3-none-any.whl[mcp]'
+# Release users already have the MCP extra via the player quickstart.
 ```
 
 Configure a local MCP-compatible client to launch `aetherweave-mcp` over stdio:

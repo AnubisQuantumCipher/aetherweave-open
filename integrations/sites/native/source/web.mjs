@@ -64,7 +64,7 @@ function progress(readOnly){
 $('seed').value=String(randomSeed());
 async function request(path,body,epoch=current?.epoch){
  const headers={'Content-Type':'application/json'};if(path.startsWith('/save/'))headers['X-AetherWeave-Epoch']=epoch??'';
- const r=await fetch(path,{method:'POST',credentials:'same-origin',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(3600000)});
+ const r=await fetch(path,{method:'POST',credentials:'same-origin',headers,body:path==='/save/import'?body:JSON.stringify(body),signal:AbortSignal.timeout(3600000)});
  if(r.status===401){$('auth').hidden=false;$('game').hidden=true;$('retry-read').hidden=true;throw new Error('Sign in to load your world.');}
  const x=await r.json();if(!r.ok||!x.ok){
   const error=new Error(x.error||'Request refused');
@@ -710,8 +710,16 @@ $('restore').onclick=async()=>{
  if(!confirm('Restore this fictional world into your empty account? The game will refuse to overwrite any existing life.'))return;
  setBusy(true);$('status').textContent='Checking save and restoring…';$('retry-read').hidden=true;
  try{
-  const x=JSON.parse(await f.text());
-  const result=await request('/save/import',x,offeredEpoch);
+  // Validate locally but preserve the envelope for the Worker's duplicate-key checks.
+  const bytes=await f.arrayBuffer();
+  let raw;
+  try{
+   raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+   JSON.parse(raw);
+  }catch{
+   throw new Error('Choose a valid UTF-8 JSON backup. No restore request was sent.');
+  }
+  const result=await request('/save/import',raw,offeredEpoch);
   if(result.status!=='restored')throw new Error('Restore not confirmed');
   render(await call('show_life_card'));
   $('status').textContent='Restore complete. Your saved world is loaded.';

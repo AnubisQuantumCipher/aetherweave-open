@@ -1,9 +1,9 @@
-# AetherWeave v0.36.0 — A Clear Next Step
+# AetherWeave v0.36.1 — A Trustworthy Restore
 
-Preview milestone: recoverable choices, accurate read-only guidance and explicit player authority.
+Preview maintenance release: correct release installation guidance and preserve strict portable-save validation.
 
-- Unknown requests, unavailable annual or classic choices, and invalid activity previews now explain the available read/preview routes. Nothing is substituted or queued. A fresh explicit choice is necessary. Stale-revision and foreign-job refusals retain their prior authority.
-- Read-only conversational connections no longer advertise unavailable commit tools. Shared read-only chat points to the same authenticated browser world; private and local read-only connections distinguish their own saves and the need for an authorized writable client. Pending decisions do not invite another action.
-- The twelve-intent rehearsal still has only eleven supported results: contextual drift is not an offered plan and is not fabricated. The explicit classic compatibility route is separate. There are no new gameplay actions, financial rules, persisted fields or database migrations.
-- Preview status is intentional. The frozen synthetic reviewer and lifetime protocols are reproducible; they are not observations of actual customer enjoyment, physical-phone behavior or independent customer onboarding.
-- The next acceptance gates are documented in [customer-readiness](docs/customer-readiness.md). Preserve reading/inventory-compatible recovery, exact signed saves and consent; never downgrade or silently cancel pending progress.
+- The browser now validates UTF-8 and JSON syntax, then forwards the original portable envelope text to the existing strict Worker parser. Literal and escaped duplicate fields are refused; valid supported exports still restore into an empty authorized world. No overwrite rights or new persisted fields are introduced.
+- The player guide selects an explicit release, validates the qualification manifest and exact wheel bytes before installing, then verifies the installed version. CI checks this sequence and rejects stale version instructions, mismatched artifacts and ambiguous manifests.
+- The reviewer draft uses actual offered annual plans and recovery guidance rather than the legacy annual path.
+- The same bounded gameplay and reader compatibility floors apply. No existing release tag, gameplay rules, financial authority, database migrations, or saved-world fields are changed.
+- This is an owner-only Preview, not independent human, physical-device, or Directory qualification. See [customer readiness](docs/customer-readiness.md).

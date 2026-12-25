@@ -1,3 +1,5 @@
+import vm from 'node:vm';
+import {script} from '../source/web.mjs';
 import {roomRace} from './room-race.mjs';
 // Node 22.15+ and the local Python reference engine. No network or persistent saves.
 // Exercise the Worker handlers and SQL. D1/Pyodide qualification remains separate.
@@ -89,6 +91,7 @@ async function roundTrip(worker,owner,epoch,revision){
  }
  const save=(await transfer('export',owner,epoch,{revision})).result;
  assert.equal(save.revision,revision);
+ await ambiguousRestore(worker,save);
  const corrupt={...save,checkpoint_sha256:'0'.repeat(64)};
  assert.equal((await transfer('import',fresh,'initial',corrupt)).ok,false);
  assert.equal((await transfer('import',owner,epoch,save)).ok,false);
@@ -560,4 +563,39 @@ async function reviewOnly(worker,owner,state,epoch){
  await read('play_planned_year',{epoch,revision:before.revision,plan_id:voice.choices[0].id});
  assert.equal(database.prepare("SELECT COUNT(*) n FROM jobs WHERE owner=? AND status='pending'").get(owner).n,0);
  console.log('PASS review-only MCP guidance matches visible tools and refuses writes');
+}
+
+// Drive the actual browser handler through the Worker, including its raw JSON parser.
+async function ambiguousRestore(worker,save){
+ const nodes=new Map(),host='https://example.invalid',owner='synthetic-ambiguous';
+ const get=id=>{
+  if(!nodes.has(id))nodes.set(id,{dataset:{}});
+  return nodes.get(id);
+ };
+ const replies=[];
+ const context=vm.createContext({document:{getElementById:get,querySelectorAll:()=>[]},
+  performance,setInterval,clearInterval,AbortSignal,crypto,TextDecoder,confirm:()=>true,
+  fetch:async(path,opts)=>{
+   assert.equal(path,'/save/import');
+   const request=new Request(host+path,{...opts,headers:{...opts.headers,origin:host,
+    'oai-authenticated-user-id':owner}});
+   const r=await worker.fetch(request,{DB});
+   replies.push(await r.clone().json());
+   return r;
+  }});
+ const marker=script.lastIndexOf("run('show_life_card');");
+ assert.ok(marker>0);
+ vm.runInContext(script.slice(0,marker),context,{timeout:3600000});
+ const checkpoint=JSON.stringify(save);
+ for(const prefix of ['"revision":999,','"revi\\u0073ion":999,']){
+  vm.runInContext("current={stage:'start',epoch:'initial'}",context);
+  get('save-file').files=[new Blob(['{'+prefix+checkpoint.slice(1)])];
+  await get('restore').onclick();
+  const result=replies.at(-1);
+  assert.equal(result?.ok,false,'An ambiguous selected file reached restore as valid');
+  assert.match(result.error,/Duplicate portable request key/);
+  assert.equal(database.prepare('SELECT revision FROM players WHERE owner=?').get(owner),undefined);
+ }
+ assert.equal(replies.length,2);
+ console.log('PASS browser preserves literal and escaped duplicate keys for Worker rejection');
 }

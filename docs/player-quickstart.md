@@ -9,7 +9,7 @@ remembers. Everyone else keeps their own say.
 
 [Development mechanics and limits](word-is-bond.md)
 
-## Start your own life (v0.25.0)
+## Start your own life
 
 For a compound goal, say “Help me save for a home without making stress worse.”
 Ask for the actual comparison and then explicitly choose one offered plan if
@@ -59,30 +59,71 @@ distributed there. The only supported release is the wheel from
 A checked-out source installation using an explicit local path is another
 supported option.
 
-Once the chosen prerelease is published, in an empty directory with Python
-3.11 or newer, download its exact versioned wheel and qualification manifest:
+Choose a published release in the official list. The example selects the exact
+version for this guide. Change only `version` to select another verified release
+with the same manifest format. Omit the leading v. If the matching release is
+not published yet, wait. Never downgrade an existing life to follow this guide.
+
+Use Python 3.11 or newer and curl. In an empty, private directory, run the
+**whole block**. It stops on error and refuses to reuse an installation folder.
 
 ```sh
-base=https://github.com/AnubisQuantumCipher/aetherweave-open/releases/download/v0.25.0
-curl --fail --location --output aetherweave-0.25.0-py3-none-any.whl "$base/aetherweave-0.25.0-py3-none-any.whl"
-curl --fail --location --output qualification-manifest.json "$base/qualification-manifest.json"
-python3 - <<'PY'
-import hashlib, json, pathlib
-wheel = pathlib.Path("aetherweave-0.25.0-py3-none-any.whl")
-manifest = json.loads(pathlib.Path("qualification-manifest.json").read_text())
-entry = manifest["artifacts"][wheel.name]
-if (manifest["repository"] != "AnubisQuantumCipher/aetherweave-open"
-        or manifest["tag"] != "v0.25.0"
-        or entry["bytes"] != wheel.stat().st_size
+(
+set -eu
+version=0.36.1
+python3 -I -c 'import re,sys; sys.exit(0 if re.fullmatch(r"(?:0|[1-9][0-9]*)(?:[.](?:0|[1-9][0-9]*)){2}",sys.argv[1]) else 1)' "$version"
+mkdir -m 700 "aw-$version"
+cd "aw-$version"
+base="https://github.com/AnubisQuantumCipher/aetherweave-open/releases/download/v$version"
+wheel="aetherweave-$version-py3-none-any.whl"
+curl -q -fsSL --proto '=https' --max-time 120 --max-filesize 65536 -o qualification-manifest.json "$base/qualification-manifest.json"
+curl -q -fsSL --proto '=https' --max-time 120 --max-filesize 16777216 -o "$wheel" "$base/$wheel"
+python3 -I - "$version" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+
+def unique(pairs):
+    data = dict(pairs)
+    if len(data) != len(pairs):
+        raise ValueError("Duplicate manifest field")
+    return data
+
+v = sys.argv[1]
+wheel = Path(f"aetherweave-{v}-py3-none-any.whl")
+manifest = Path("qualification-manifest.json")
+size = wheel.stat().st_size
+if not (0 < size <= 16777216 and 0 < manifest.stat().st_size <= 65536):
+    raise SystemExit("Unexpected download size")
+m = json.loads(manifest.read_text(encoding="utf-8"), object_pairs_hook=unique)
+entry = m["artifacts"][wheel.name]
+if (m["schema"] != "aetherweave.release-admission.v1"
+        or m["repository"] != "AnubisQuantumCipher/aetherweave-open"
+        or m["tag"] != "v" + v or m["version"] != v
+        or m["ci"]["conclusion"] != "success"
+        or type(entry["bytes"]) is not int or entry["bytes"] != size
         or entry["digest"] != "sha256:" + hashlib.sha256(wheel.read_bytes()).hexdigest()):
-    raise SystemExit("Wheel verification failed: do not install")
-print("Verified release wheel bytes")
+    raise SystemExit("Release verification failed. Do not install.")
+print("Verified", wheel.name)
 PY
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install './aetherweave-0.25.0-py3-none-any.whl[mcp,web]'
-aetherweave --help
+python3 -I -m venv .venv
+.venv/bin/python -I -m pip install "./${wheel}[mcp,web]"
+.venv/bin/python -I - "$version" <<'PY'
+from importlib.metadata import version
+import sys
+actual = version("aetherweave")
+if actual != sys.argv[1]:
+    raise SystemExit("Installed version mismatch. Do not play.")
+print("Installed AetherWeave", actual)
+PY
+.venv/bin/aetherweave --help
+printf 'To activate this environment, run: . ./aw-%s/.venv/bin/activate\n' "$version"
+)
 ```
+
+Activate only after the verified and installed versions agree and help succeeds.
+On failure, stop and check the release and the error. Use a fresh directory
+for another attempt. The size limits are 64 KiB for the manifest and 16 MiB
+for the wheel. A larger release needs a reviewed update to these instructions.
 
 The manifest detects a wrong/corrupt wheel and binds it to the GitHub CI
 receipt. It is not an independent signature or protection against a
@@ -100,8 +141,10 @@ documented compatible transfer paths.
 
 ## The first five minutes
 
-1. Create a fresh life explicitly, then read the name, age/year and
-   saved revision. Ask what your available choices are; do not advance.
+1. Ask “Show my saved life without changing anything.” Check the name,
+   age, year and revision. If you expected a save but see none, check the
+   account and Site first. Start a fresh life only when you intend to.
+   Ask for your options without advancing.
 2. Ask for contextual suggestions (or say “focus on finances”, “focus on relationships”, or “show every eligible plan”). Ask why a suggested choice matters, then select one actual offered plan,
    with its current revision and (in shared Sites) current generation.
 3. Confirm the exact action once, read the resulting committed revision,
@@ -115,6 +158,22 @@ documented compatible transfer paths.
    player-owned portable save in the shared browser; test restoration only
    in a new empty account that owns the file. Do not erase a live world to
    test recovery.
+
+### When something goes wrong
+
+- **Read-only chat** can compare options. Make a decision on the same
+  signed-in Site if available. A local save needs its own authorized client.
+- **Unavailable or stale choice** — use **Refresh saved world**, then
+  **Choose what to do today** or **Choose a plan for the next year**.
+  Review the new terms. Never send the old confirmation again.
+- **Missing or damaged backup** — a portable file contains private,
+  unencrypted fictional history. Keep the original. Restore only an
+  unmodified export into a compatible empty account. If a restore response
+  is lost, refresh the life before trying anything else. See
+  [portable backups and limits](../integrations/sites/native/PORTABLE-SAVES.md).
+- **Privacy** — use fictional details. Never put real credentials, medical
+  records or financial details into your story. The hosted pilot is for
+  adults aged 18 and over. The character's age is part of the simulation.
 
 ## Independent acceptance checklist
 

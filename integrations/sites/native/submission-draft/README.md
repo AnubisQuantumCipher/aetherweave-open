@@ -4,6 +4,12 @@ A public, shareable AetherWeave browser Site and a publicly distributable ChatGP
 
 This folder is deliberately **not a submission package**. It contains reviewed draft listing copy, an onboarding skill and five positive/three negative review scenarios. It is not evidence of public directory approval, a second-account plugin install, reviewer execution, or OAuth validation. Do not rename the draft manifest or upload it as-is.
 
+The draft cases assume a writable review sandbox. A read-only connection cannot
+satisfy those write cases. Check the actual catalog first. For the annual case,
+the second message must name a plan from the first response. Record both turns.
+Keep an existing synthetic story for the resume test and a separate empty slot
+or isolated fixture for first start. Never clear a player's save for a test.
+
 ## Complete only after actual public distribution infrastructure is qualified
 
 Refer to the official [plugin packaging guide](https://developers.openai.com/plugins/build/plugins), [upload and submission guide](https://developers.openai.com/plugins/deploy/submission), and the current plugin guidelines linked there.

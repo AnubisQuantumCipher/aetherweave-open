@@ -43,6 +43,7 @@ jobs:
           cd "$work/run"
           HOME="$work/home" XDG_DATA_HOME="$work/home/data" \
             "$work/venv/bin/python" -I "$source/tests/packaging/check_installed_wheel.py" "$wheel" "$source"
+          "$work/venv/bin/python" -I "$source/tests/packaging/check_release_guide.py" "$wheel"
 
       - name: Fresh unlocked wheel MCP handshake
         shell: bash

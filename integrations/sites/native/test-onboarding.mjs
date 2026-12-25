@@ -33,7 +33,7 @@ const settle=async()=>{for(let i=0;i<4;i++)await tick();};
 const first={card:{stage:'start',revision:0},pending:null};
 const played={card:{stage:'playing',revision:1,name:'Synthetic',age:5,year:2000,story:'Started',choices:[{id:'family',label:'Invest in family'}],can_start_new:true},pending:null};
 next.push({status:401,json:{ok:false,error:'Authentication required'}});
-const context={performance,setInterval,clearInterval,AbortSignal,document,fetch,crypto:{getRandomValues:a=>(a[0]=12345,a)},console,Blob,URL:{createObjectURL:()=> 'blob:fictional',revokeObjectURL(){}},setTimeout:()=>0,confirm:()=>confirms};
+const context={TextDecoder,performance,setInterval,clearInterval,AbortSignal,document,fetch,crypto:{getRandomValues:a=>(a[0]=12345,a)},console,Blob,URL:{createObjectURL:()=> 'blob:fictional',revokeObjectURL(){}},setTimeout:()=>0,confirm:()=>confirms};
 vm.runInNewContext(script,context);
 await settle();assert.equal(requests[0].body.name,'show_life_card');assert.equal($('auth').hidden,false);assert.equal($('game').hidden,true);assert.equal($('retry-read').hidden,true);
 console.log('PASS unsigned visit only reads current status; sign-in prompt');
@@ -65,9 +65,17 @@ $('export-save').click();await settle();assert.equal(requests.at(-1).path,'/save
 console.log('PASS player-owned download passes exact revision and keeps raw data out of the story');
 next.push({fail:true});$('choices').children[0].click();await settle();assert.equal($('game').hidden,true);assert.equal($('retry-read').hidden,false);
 next.push({result:first});$('retry-read').click();await settle();
-const noRequest=requests.length;$('save-file').files=[{size:1500001}];$('restore').click();await settle();assert.equal(requests.length,noRequest);
+let noRequest=requests.length;$('save-file').files=[{size:1500001}];$('restore').click();await settle();assert.equal(requests.length,noRequest);
+for(const file of [new Blob(['private invalid example']),new Blob([new Uint8Array([0xff])])]){
+ $('save-file').files=[file];$('restore').click();await settle();
+ assert.equal(requests.length,noRequest);
+ assert.match($('status').textContent,/No restore request was sent/);
+ assert.doesNotMatch($('status').textContent,/private invalid example/);
+ next.push({result:first});$('retry-read').click();await settle();
+ noRequest=requests.length;
+}
 const envelope={format:'aetherweave-save',version:1,revision:1,checkpoint:'synthetic',checkpoint_sha256:'f'.repeat(64)};
-$('save-file').files=[{size:100,text:async()=>JSON.stringify(envelope)}];confirms=false;$('restore').click();await settle();assert.equal(requests.length,noRequest);confirms=true;
+$('save-file').files=[new Blob([JSON.stringify(envelope)])];confirms=false;$('restore').click();await settle();assert.equal(requests.length,noRequest);confirms=true;
 next.push({result:{status:'restored',revision:1}},{result:played});$('restore').click();await settle();assert.equal(requests.at(-2).path,'/save/import');assert.deepEqual(requests.at(-2).body,envelope);assert.equal(requests.at(-2).epoch,'initial');assert.equal($('import-save').hidden,true);
 console.log('PASS uncertain mutation forces reload; empty-only restore requires size cap and explicit consent');
 next.push({result:{revision:1,life_path:{recent:[{year:2020,title:'Study decision',event_index:8,observed:{education_years:1,career_capital:3,stress:.03,cash:25,debt:0}}],ancestral_recent:[{name:'Parent',year:1999,title:'Family decision',event_index:2}]},choices:[{id:'sample-plan',label:'Build a skill',reason:'Fictional reason',tradeoff:'Fictional tradeoff'}]}});

@@ -1,3 +1,5 @@
+import vm from 'node:vm';
+import {script} from '../source/web.mjs';
 import {roomRace} from './room-race.mjs';
 // Full native Worker, pinned Pyodide and mandatory Wasm authority, isolated D1.
 import {Miniflare} from 'miniflare';
@@ -21,6 +23,34 @@ async function roundTrip(owner,epoch,revision){
  }
  const save=(await transfer('export',owner,epoch,{revision})).result;
  assert.equal(save.revision,revision);
+ // Pass the actual browser handler through the native Worker, without
+ // normalizing the selected file or using a live owner.
+ const raw=JSON.stringify(save), marker=script.lastIndexOf("run('show_life_card');");
+ assert.ok(marker>0);
+ for(const [label,prefix] of [['literal','"revision":999,'],['escaped','"revi\\u0073ion":999,']]){
+  const isolated='synthetic-ambiguous-'+label, nodes=new Map(), requests=[], replies=[];
+  const get=id=>{if(!nodes.has(id))nodes.set(id,{dataset:{}});return nodes.get(id);};
+  const context=vm.createContext({document:{getElementById:get,querySelectorAll:()=>[]},
+   performance,setInterval,clearInterval,AbortSignal,crypto,TextDecoder,confirm:()=>true,
+   fetch:async(p,opts)=>{requests.push(opts.body);assert.equal(p,'/save/import');
+    const r=await mf.dispatchFetch('http://localhost'+p,{...opts,headers:{...opts.headers,
+     origin:'http://localhost','oai-authenticated-user-id':isolated}});
+    replies.push(await r.clone().json());return r;}});
+  vm.runInContext(script.slice(0,marker),context,{timeout:10000});
+  vm.runInContext("current={stage:'start',epoch:'initial'}",context);
+  const ambiguous='{'+prefix+raw.slice(1);
+  get('save-file').files=[new Blob([ambiguous])];
+  await get('restore').onclick();
+  assert.deepEqual(requests,[ambiguous]);
+  assert.equal(replies.length,1);assert.equal(replies[0].ok,false);
+  assert.match(replies[0].error,/Duplicate portable request key/);
+  for(const table of ['players','jobs']){
+   const r=await database.prepare('SELECT COUNT(*) n FROM '+table+' WHERE owner=?').bind(isolated).first();
+   assert.equal(r.n,0);
+  }
+ }
+ console.log('PASS exact browser envelope reaches native strict parser; no row or job for duplicate keys');
+
  const corrupt={...save,checkpoint_sha256:'0'.repeat(64)};
  assert.equal((await transfer('import',fresh,'initial',corrupt)).ok,false);
  assert.equal((await transfer('import',owner,epoch,save)).ok,false);

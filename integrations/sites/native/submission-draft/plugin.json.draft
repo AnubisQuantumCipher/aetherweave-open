@@ -45,9 +45,9 @@
             },
             {
               "description": "Advance exactly one year",
-              "prompt": "Choose the first offered yearly choice and advance exactly one year.",
-              "tools_triggered": "show_life_card, play_one_year",
-              "expected_behavior": "Commit one available choice with current revision; return committed card or pending status."
+              "prompt": "Show me the actual plans for this year and wait. After I explicitly confirm one exact offer, advance just that year.",
+              "tools_triggered": "show_life_card, year_plan, play_planned_year",
+              "expected_behavior": "Read offers first. Require a second turn selecting the exact offered plan at its current revision and epoch. Refresh stale offers without replay. Report the committed result or pending status."
             },
             {
               "description": "Grounded contact conversation",
