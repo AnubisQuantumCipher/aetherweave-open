@@ -484,6 +484,98 @@ def _job_blocker(player, role):
     return None
 
 
+def _practice_count(player, skill, threshold, entry):
+    """Full sessions on the existing curve, bounded by a whole activity year."""
+    progress = player.skills_ladder.get(skill)
+    if progress is None and len(player.skills_ladder) >= MAX_SKILLS:
+        return None, "No free skill slot."
+    if progress is not None and progress.skill != skill:
+        return None, "Recorded skill mismatch."
+    source = progress if progress is not None else entry
+    value = _skills_level(player, skill)
+    if not 0 <= value < threshold <= source.ceiling or source.learning_rate <= 0:
+        return None, "No supported practice path at the recorded level, ceiling or learning rate."
+    for count in range(1, MAX_YEAR_MINUTES // MAX_PLAN_MINUTES + 1):
+        value = tick_skill_exponential(value, ceiling=source.ceiling,
+                                       learning_rate=min(.08, source.learning_rate),
+                                       practice_intensity=(MAX_PLAN_MINUTES / 60) / 30)
+        if value >= threshold:
+            return count, None
+    return None, "More than a full activity year of practice at the current rate."
+
+
+def _job_path(player, role, skills, slots, minutes, education):
+    capital, skill, level, years = REQUIREMENTS[role]
+    current = player.career.human_capital
+    attended = player.education_record.years_attended
+    measured = _skills_level(player, skill)
+    if not 0 <= measured <= 10:
+        return "Recorded skill outside the supported range. No practice estimate.", None
+    # Round down for display. A value just below a threshold must stay below.
+    details = [f"Capital {math.floor(current*100)/100:g}/{capital:g}",
+               f"{skill.replace('_', ' ')} {math.floor(measured*100)/100:g}/{level:g}",
+               f"school years {attended}/{years}" if years else "no school minimum"]
+    if current < capital:
+        details.append("Independent study adds 0.4 capital per free 480 min session.")
+    if attended < years or (skill == "general" and measured < level):
+        details.append("Review education_study in year_plan. Attendance takes a year and reduces earned wages to 70%."
+                       if education else "No higher education plan available now. Short courses cannot add school years.")
+    if measured >= level or skill not in skills:
+        return " · ".join(details), None
+    count, reason = _practice_count(player, skill, level, skills[skill])
+    if reason:
+        details.append(reason)
+    else:
+        details.append(f"Skill only: {count} × 480 min free practice at current rates.")
+        if current >= capital and attended >= years:
+            if count + 1 <= slots and count * MAX_PLAN_MINUTES + 30 <= minutes:
+                return " · ".join(details), skill
+            details.append("Full sessions plus a separate application exceed remaining capacity.")
+    return " · ".join(details), None
+
+
+def career_guide(world, revision, available):
+    """Read projection only. Never create a proposal, predict a hire or reserve a day."""
+    if (available["kind_blockers"]["apply_job"] or world.schema_version != 2
+            or getattr(world, "_historical_money_replay", False) or not 1 <= revision < 1000):
+        return
+    from aetherweave.agents.education_agent import education_focus_allowed
+    education = education_focus_allowed(world, world.current_year)
+    player = world.protagonist()
+    slots = min(available["remaining_plans"], 365 - available["contracts"]["day_used_through"],
+                1000 - revision, (MAX_EVENTS - len(world.event_log)) // 3)
+    minutes = available["remaining_activity_minutes"]
+    skills = _skills()
+    applied = _prior_jobs(world, world.current_year, player.id)
+    current = player.career.current_occupation
+    for row in available["jobs"]:
+        role = row["id"]
+        if role in LICENSE_REQUIRED:
+            row["path"] = "No in-game license route for this application. A course cannot unlock it."
+            continue
+        if role not in REQUIREMENTS:
+            continue
+        row["path"], skill = _job_path(player, role, skills, slots, minutes, education)
+        if current and current.title == row["label"]:
+            row["blocker"] = "Already employed in this role."
+        elif not available["remaining_job_applications"] or role in applied:
+            row["blocker"] = row["blocker"] if role in applied else "No applications left this year."
+        elif slots < 1 or minutes < 30:
+            row["blocker"] = "No remaining slot for a separate application."
+        elif row["blocker"] is None:
+            row["preview_step"] = dict(kind="apply_job", subject=role, minutes=30, amount_cents=0)
+        elif skill and not available["kind_blockers"]["practice"]:
+            row["preview_step"] = dict(kind="practice", subject=skill, minutes=MAX_PLAN_MINUTES, amount_cents=0)
+    available["career_guide"] = (
+        "Current / required. Practice counts assume full sessions and no other changes. "
+        "Each suggested step costs $0 and uses a separate activity day. Preview one step, "
+        "confirm only by choice and refresh after each. Courses cost $25 per session and can improve "
+        "matching employer odds after 480 minutes. They waive no requirements. Applications take 30 min. "
+        "Confirming records even a refusal and accepts any offered job. No immediate pay. "
+        "Salary depends on the job and attendance at annual settlement."
+    )
+
+
 def _gift_blocker(world, target):
     p=world.protagonist()
     recipient=world.characters.get(target)

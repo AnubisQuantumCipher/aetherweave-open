@@ -269,6 +269,20 @@ jobs:
           python -W error tests/test_contact_lookup.py -v
           node tests/shared-surfaces.mjs --contact-lookup
           node tests/shared-native.mjs --contact-lookup
+      - name: Career progression and employer refusal continuity
+        run: |
+          export PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src:$GITHUB_WORKSPACE/tests:$GITHUB_WORKSPACE/integrations/chatgpt:$GITHUB_WORKSPACE/integrations/sites/native/source:$GITHUB_WORKSPACE/integrations/sites/native/tests"
+          python -W error tests/test_career_guide.py -v
+          node tests/shared-surfaces.mjs --career-guide
+          node tests/shared-native.mjs --career-guide
+      - name: Aspiration attribution and historical continuity
+        run: |
+          export PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src:$GITHUB_WORKSPACE/tests:$GITHUB_WORKSPACE/integrations/chatgpt:$GITHUB_WORKSPACE/integrations/sites/native/source:$GITHUB_WORKSPACE/integrations/sites/native/tests"
+          python -W error tests/test_aspiration_evidence.py -v
+          node tests/shared-surfaces.mjs --aspiration-evidence
+          node tests/shared-native.mjs --aspiration-evidence
       - name: Marriage authority through actual hosted worker
         run: |
           cd ../../..

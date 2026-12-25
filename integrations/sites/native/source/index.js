@@ -185,7 +185,7 @@ function agencyArgs(a){
  return keys(p,["actions","budget_cents"])&&int(p.budget_cents,0,100000000)&&Array.isArray(p.actions)&&p.actions.length>=1&&p.actions.length<=4&&p.actions.every((x,i)=>(keys(x,["kind","subject","minutes","amount_cents"])||(i===0&&keys(x,["kind","subject","minutes","amount_cents","day"])&&int(x.day,1,365)))&&agencyStepKinds.includes(x.kind)&&typeof x.subject==="string"&&x.subject.length<=128&&int(x.minutes,15,480)&&int(x.amount_cents,0,100000000));
 }
 for(const name of ["life_action_catalog","travel_preferences","preview_life_action"])conversationTools.add(name);
-tools.push({name:"life_action_catalog",description:"Discover structured player-directed everyday actions, shared journeys and proposals, exact parameters, and existing routes. Read only. Never invent a missing outcome.",inputSchema:schema(),annotations:readHints},
+tools.push({name:"life_action_catalog",description:"Discover structured player-directed everyday actions, shared journeys and proposals, exact parameters, and existing routes. For careers read everyday availability.jobs path and preview_step. Refresh after each confirmed step. Read only. Never invent a missing outcome.",inputSchema:schema(),annotations:readHints},
 {name:"travel_preferences",description:"Read the contact's model-derived fictional travel preferences from actual state. Not consent, not invented history.",inputSchema:schema(travelFields,travelKeys),annotations:readHints},
 {name:"preview_life_action",description:"Read-only exact preview: everyday parameters actions and budget_cents; journey parameters target_id, days, scope, mode and budget_cents; proposal parameters target_id. Call life_action_catalog first. Show actual quote, effects and independent responses.",inputSchema:schema(agencyFields,agencyKeys),annotations:readHints},
 {name:"life_action_decide",description:"Only after explicit confirmation commit one exact life action preview including parameters, digest, revision and epoch. No annual advancement or real spending.",inputSchema:schema({revision:rev,...agencyFields,offer_digest:job},["revision",...agencyKeys,"offer_digest"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
@@ -472,6 +472,7 @@ async function callTool(db,owner,name,a){
   result.promise_review="An outing alone does not keep a promise. Read living_moment_status and review any matching acknowledgment separately before advancing.";
  }
  if(stagedAudience&&name==="show_life_card")result.portable_import={available:false,note:importNotice};
+ presentAspirations(result);
  const record=result.card??result;
  if(Number.isInteger(record.year)&&Number.isInteger(record.age)&&
     (record.story??record.recap??"").startsWith("Year "+(record.year-1)+".")){
@@ -485,6 +486,24 @@ async function callTool(db,owner,name,a){
  await checkEpoch(db,owner,epoch);
  return withEpoch(stagedAudience?audienceView(result):result,epoch);
 }
+// Only format the detached response after validation and storage, never the checkpoint or export.
+function presentAspirations(result){
+ const card=result.card??result;
+ for(const key of ["story","recap"]){
+  if(typeof card[key]==="string"&&card[key].startsWith("Year ")){
+   // Reserved headline formatting only. Evidence is checked by event index in the journal.
+   card[key]=card[key].replaceAll("Milestone: ","Aspiration label (check personal evidence): ")
+    .replaceAll("Achieved: ","Aspiration award (check personal evidence): ");
+  }
+ }
+ const rows=card.year_summary?.events??result.events;
+ if(!Array.isArray(rows))return;
+ for(const row of rows){
+  if(row.origin==="agent:aspirations"&&!row.aspiration_review)
+   row.aspiration_notice="Recorded aspiration label. The game counts tags across world history. Check separate personal evidence before describing an accomplishment.";
+ }
+}
+
 async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
  if(name==="cancel_pending"){
   requireTrue(keys(a,["job_id","base_revision","confirmed"])&&a.confirmed===true&&ID.test(a.job_id)&&typeof a.job_id==="string"&&int(a.base_revision,0,999),"Confirm the exact pending decision");
@@ -792,7 +811,7 @@ export default {async fetch(request,env){
   if(stagedAudience&&u.pathname==="/save/import"){
    return json({ok:false,code:"PORTABLE_IMPORT_DISABLED",error:importNotice},403);
   }
-  try{const body=await boundedJSON(request,true);const epoch=request.headers.get("x-aetherweave-epoch");requireTrue(epochOK(epoch),"Missing world generation. Refresh and explicitly choose again.");const result=u.pathname==="/save/renew"?await renewSave(env.DB,owner,body,epoch):u.pathname==="/save/export"?await exportSave(env.DB,owner,body,epoch):u.pathname==="/save/import"?await importSave(env.DB,owner,body,epoch):await eraseSave(env.DB,owner,body,epoch);return json({ok:true,result:stagedAudience&&u.pathname!=="/save/export"?audienceView(result):result});}
+  try{const body=await boundedJSON(request,true);const epoch=request.headers.get("x-aetherweave-epoch");requireTrue(epochOK(epoch),"Missing world generation. Refresh and explicitly choose again.");const result=u.pathname==="/save/renew"?await renewSave(env.DB,owner,body,epoch):u.pathname==="/save/export"?await exportSave(env.DB,owner,body,epoch):u.pathname==="/save/import"?await importSave(env.DB,owner,body,epoch):await eraseSave(env.DB,owner,body,epoch);if(result.card)presentAspirations(result);return json({ok:true,result:stagedAudience&&u.pathname!=="/save/export"?audienceView(result):result});}
   catch(e){return json({ok:false,error:e instanceof Error?e.message:"Request refused"},400);}
  }
  if(u.pathname==="/play"&&request.method==="POST"){

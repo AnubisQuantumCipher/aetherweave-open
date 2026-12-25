@@ -295,7 +295,7 @@ def living_moment_decide(revision:Revision,target_id:Annotated[str,Field(min_len
 
 
 def life_action_catalog() -> dict[str, Any]:
-    """Discover canonical intent mechanics, exact parameters and real alternatives. Read only; never invent actions."""
+    """Discover canonical intent mechanics, exact parameters and real alternatives. For careers read everyday availability.jobs path and preview_step. Refresh after each confirmed step. Read only; never invent actions."""
     with _session() as state:
         return life_action_catalog_for(state)
 

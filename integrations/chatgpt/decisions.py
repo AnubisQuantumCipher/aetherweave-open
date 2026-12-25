@@ -598,6 +598,8 @@ def life_action_catalog_for(state):
         if everyday["kind_blockers"][reading.KIND] is None:
             catalog[reading.KIND] = {"kind": "everyday", "note": reading.NOTE,
                                      "parameters": {"actions": [reading.step()], "budget_cents": 0}}
+        from aetherweave.simulation.everyday_agency import career_guide
+        career_guide(state.world, state.revision, everyday)
         study = _study_options(state)
         if study:
             catalog["study_options_v1"] = study

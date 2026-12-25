@@ -155,7 +155,8 @@ def life_journal(world: WorldState, revision: int, cursor: str | None = None,
                          "title": source.title[:120]}
         actor = event.actor_id if event.actor_id in world.characters else None
         participants = list(dict.fromkeys(pid for pid in event.involved if pid in world.characters))
-        entries.append({"event_index": index, "year": event.year,
+        entries.append({**living_relationships.aspiration_review(world, index),
+                        "event_index": index, "year": event.year,
                         "title": event.title[:120], "description": event.description[:500],
                         "origin": event.origin[:120], "category": event.category,
                         "actor_id": actor, "recorded_participant_ids": participants[:20],
@@ -219,7 +220,8 @@ def recorded_event_evidence(world: WorldState, committed_revision: int, revision
             cause = {"event_index": event.cause_id, "year": source.year, "title": source.title[:120]}
     return {**_identity(world, committed_revision), "status": "recorded_fields_match",
             "read_only": True, "checked_fields": checks,
-            "event": {"event_index": event_index, "year": event.year, "title": event.title[:120],
+            "event": {**living_relationships.aspiration_review(world, event_index),
+                     "event_index": event_index, "year": event.year, "title": event.title[:120],
                      "title_truncated": len(event.title) > 120, "description": event.description[:500],
                      "description_truncated": len(event.description) > 500, "origin": event.origin[:120],
                      "category": event.category, "actor_id": actual_actor,

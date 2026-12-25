@@ -120,7 +120,7 @@ function annualMovementLines(summary){
 function yearText(summary){
  const f=summary.finances,b=f.budget;
  const lines=['Recorded this year · these events may be independent of your plan.',
-  ...summary.events.map(e=>'#'+e.event_index+' · '+e.event_year+' · '+e.title),
+  ...summary.events.map(e=>'#'+e.event_index+' · '+e.event_year+' · '+e.title+(e.aspiration_notice?' — '+e.aspiration_notice:'')),
   summary.next_cursor?'More events are available in the life journal.':null,
   'Cash '+amountText(f.cash_open_cents)+' → '+amountText(f.cash_close_cents)+
   ' · Debt '+amountText(f.debt_open_cents)+' → '+amountText(f.debt_close_cents)];
@@ -309,12 +309,34 @@ function renderStudyOptions(x){
  }
  button('Leave without choosing',()=>renderLifeActionCatalog(x),true);
 }
+function renderCareerGuide(x,available){
+ goalFresh(x);
+ resetSection('Career paths',available.career_guide+goalNL+
+  'Applications left this year: '+available.remaining_job_applications+' · Activity minutes: '+available.remaining_activity_minutes);
+ for(const job of available.jobs){
+  const text=document.createElement('p');
+  text.textContent=[job.label,job.path,job.blocker].filter(Boolean).join(' · ');
+  $('choices').append(text);
+  const step=job.preview_step;
+  if(!step)continue;
+  const label=step.kind==='practice'?'Practice '+step.subject.replaceAll('_',' ')+' for '+job.label:
+   'Apply for '+job.label+' · annual quote if hired '+goalMoney(job.entry_salary_quote_cents_if_accepted);
+  button('Preview: '+label+' · '+step.minutes+' min · $0',()=>{
+   try{
+    goalFresh(x);
+    read('preview_life_action',{kind:'everyday',parameters:{actions:[step],budget_cents:0}},renderLifeActionPreview);
+   }catch(e){$('status').textContent=e.message;}
+  },true);
+ }
+ button('Back to activities',()=>renderLifeActionCatalog(x),true);
+}
 function renderLifeActionCatalog(x){
  if(x.pending){resetSection('A decision is pending','Refresh your committed world.');return;}
  goalFresh(x);resetSection('What would you like to do?', x.everyday_only?'Choose a current activity. Preview first and confirm only your choice.':'Plan specific activities, trips or proposals. Only a confirmed action changes your fictional world. No year advances.');
  button('Compose everyday actions',()=>renderEverydayPlan(x),true);
  if(!x.everyday_only)button('Plan a journey or proposal with someone',()=>read('relationship_contacts',{},renderContacts),true);
  const everyday=x.kinds?.find(k=>k.kind==='everyday')?.availability;
+ if(everyday?.career_guide)button('Career paths and applications',()=>renderCareerGuide(x,everyday),true);
  const study=x.study_options_v1;
  if(study&&study.actor_id===everyday?.actor_id&&(study.solo||study.contacts.length)){
   const title=study.solo&&study.contacts.length?'Study alone or with someone':study.solo?'Study alone':'Study with someone';
@@ -651,8 +673,13 @@ function renderFamily(f){
  resetSection('Family tree',(f.nodes??[]).map(n=>n.name+' · '+n.birth_year+'–'+(n.death_year??'living')+(n.id===f.household?.spouse_id?' · spouse':'')+(n.id===f.household?.housemate_id?' · shared home':'')).join('\\n')+'\\n\\n'+(f.edges??[]).filter(e=>by[e.parent]&&by[e.child]).map(e=>by[e.parent].name+' → '+by[e.child].name).join('\\n'));
  for(const n of f.nodes??[])if(n.is_contact)button('Talk to '+n.name,()=>openScene(n.id));
 }
+function journalLine(e){
+ const text=e.aspiration_review?.note??e.description;
+ return e.year+': '+(e.title??e.kind)+' [#'+e.event_index+']'+goalNL+text+
+  (e.cause?goalNL+'Earlier evidence #'+e.cause.event_index+': '+e.cause.title:'');
+}
 function renderJournal(x){
- resetSection('Life journal · revision '+x.revision,(x.note??'Recorded fictional history.')+'\\n\\n'+(x.events??[]).map(e=>e.year+': '+e.title+' [#'+e.event_index+']\\n'+e.description+(e.cause?'\\nEarlier evidence #'+e.cause.event_index+': '+e.cause.title:'')).join('\\n\\n'));
+ resetSection('Life journal · revision '+x.revision,(x.note??'Recorded fictional history.')+'\\n\\n'+(x.events??[]).map(journalLine).join('\\n\\n'));
  button('Download this journal page',()=>{
   if(busy)return;const url=URL.createObjectURL(new Blob([JSON.stringify(x,null,2)],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='aetherweave-journal-r'+x.revision+'-from-'+(x.events?.[0]?.event_index??'empty')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -660,7 +687,7 @@ function renderJournal(x){
  if(x.has_more&&x.next_cursor)button('Next journal page',()=>read('life_journal',{cursor:x.next_cursor},renderJournal),true);
 }
 function renderRecap(x){
- resetSection('Life briefing · revision '+(x.revision??'—'),(x.note??'Read only.')+'\\n\\n'+(x.events??[]).map(e=>e.year+': '+(e.title??e.kind)+' [#'+e.event_index+']\\n'+(e.description??'')).join('\\n\\n')+'\\n\\nOpen commitments:\\n'+(x.upcoming_commitments??[]).map(e=>e.contact_name+' · due '+e.due_year+' [#'+e.event_index+']').join('\\n'));
+ resetSection('Life briefing · revision '+(x.revision??'—'),(x.note??'Read only.')+'\\n\\n'+(x.events??[]).map(journalLine).join('\\n\\n')+'\\n\\nOpen commitments:\\n'+(x.upcoming_commitments??[]).map(e=>e.contact_name+' · due '+e.due_year+' [#'+e.event_index+']').join('\\n'));
  if(x.has_more&&x.next_cursor)button('More recorded updates',()=>read('life_recap',{opt_in:true,cursor:x.next_cursor},renderRecap),true);
 }
 function renderAmbient(x){

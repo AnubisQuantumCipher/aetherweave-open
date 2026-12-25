@@ -113,6 +113,15 @@ def _review_read(view: dict[str, Any]) -> dict[str, Any]:
 
 
 def _conversation_card(card: dict[str, Any]) -> dict[str, Any]:
+    # Only render reserved annual headline markers. They never establish event identity.
+    if os.environ.get("AETHERWEAVE_MCP_LEGACY_CARD") != "1":
+        story = card.get("story", "")
+        if story.startswith("Year "):
+            story = story.replace("Milestone: ", "Aspiration label (check personal evidence): ")
+            card = {**card, "story": story.replace("Achieved: ", "Aspiration award (check personal evidence): ")}
+        for row in card.get("year_summary", {}).get("events", []):
+            if row.get("origin") == "agent:aspirations":
+                row["aspiration_notice"] = relationships.ASPIRATION_NOTE
     # The stored card and compatibility action authority remain unchanged.
     # Ordinary conversational clients must not mistake legacy options for all plans.
     if card.get("stage") != "playing" or os.environ.get("AETHERWEAVE_MCP_LEGACY_CARD") == "1":
@@ -232,6 +241,7 @@ def read_life_history(
                 event.cause_id is not None and 0 <= event.cause_id < index
             ) else None
             found.append({
+                **relationships.aspiration_review(world, index),
                 "event_index": index, "year": event.year, "title": event.title,
                 "description": event.description, "origin": event.origin,
                 "actor_id": actor, "recorded_participant_ids": participants,
@@ -528,7 +538,7 @@ def living_moment_decide(revision:Revision,target_id:Annotated[str,Field(min_len
 
 @app.tool(annotations=READ)
 def life_action_catalog() -> dict[str, Any]:
-    """Discover canonical intent mechanics, exact parameters and real alternatives. Read only; never invent actions."""
+    """Discover canonical intent mechanics, exact parameters and real alternatives. For careers read everyday availability.jobs path and preview_step. Refresh after each confirmed step. Read only; never invent actions."""
     with _session() as state:
         return _review_read(life_action_catalog_for(state))
 

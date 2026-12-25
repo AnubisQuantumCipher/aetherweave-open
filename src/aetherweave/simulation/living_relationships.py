@@ -787,7 +787,7 @@ def _recap_identity(world: WorldState, event: Event, kind: str) -> tuple[list[st
         matches = [i for i, c in world.characters.items()
                    if event.title == c.name + suffix and c.birth_year <= event.year
                    and (c.death_year is None or c.death_year >= event.year)]
-    elif event.origin in {"agent:career", "agent:education", "agent:aspirations"}:
+    elif event.origin in {"agent:career", "agent:education"}:
         matches = [i for i, c in world.characters.items()
                    if event.description.startswith(c.name + " ") and c.birth_year <= event.year
                    and (c.death_year is None or c.death_year >= event.year)]
@@ -799,6 +799,102 @@ def _recap_identity(world: WorldState, event: Event, kind: str) -> tuple[list[st
             participants.append(actor)
         return participants, actor
     return participants, None
+
+
+ASPIRATION_NOTE = ("Recorded aspiration label. The game counts tags across world history. "
+                   "Check separate personal evidence before describing an accomplishment.")
+
+
+def _recorded_link(world, actor, target, kind, year):
+    edge = world.graph.get(actor, target)
+    return edge and any(h.get("kind") == kind and h.get("year") == year for h in edge.history[:256])
+
+
+def _family_source(world, event, actor, marriage):
+    """Return a distinct counterpart or child ID, never infer identity from prose."""
+    ids = event.involved
+    if (event.actor_id != actor or event.category != "family" or not 2 <= len(ids) <= 3
+            or len(set(ids)) != len(ids) or actor not in ids):
+        return None
+    for pid in ids:
+        person = world.characters.get(pid)
+        if (person is None or person.id != pid or person.birth_year > event.year
+                or (person.death_year is not None and person.death_year < event.year)):
+            return None
+    if marriage:
+        if (event.origin == "agent:family" and event.tags == ["family", "marriage"]
+                and len(ids) == 2 and ids[-1] == actor
+                and all(event.year - world.characters[i].birth_year >= 18 for i in ids)
+                and _recorded_link(world, actor, ids[0], "marriage", event.year)
+                and _recorded_link(world, ids[0], actor, "marriage", event.year)):
+            return ids[0]
+        return None
+    if event.origin == "agent:family" and event.tags == ["family", "child", "birth"] and ids[-1] == actor:
+        child = ids[0]
+    elif (event.origin == "rule:family_plan" and event.tags == ["family_plan", "birth"]
+          and len(ids) == 3 and ids[0] == actor):
+        child = ids[2]
+    else:
+        return None
+    if world.characters[child].birth_year != event.year or world.characters[actor].birth_year >= event.year:
+        return None
+    if _recorded_link(world, actor, child, "parent_child", event.year):
+        return child
+    return None
+
+
+def aspiration_review(world, index):
+    """Separate the saved award from evidence available by that point in history."""
+    events = _ledger(world)
+    if type(index) is not int or not 0 <= index < len(events):
+        raise ValueError("Invalid aspiration event index.")
+    event = events[index]
+    if event.origin != "agent:aspirations":
+        return {}
+    actor = event.actor_id if event.actor_id in world.characters else None
+    result = {"recipient_id": actor, "current_protagonist": actor == world.protagonist_id,
+              "status": "label_only", "note": ASPIRATION_NOTE}
+    fields = {"aspiration_review": result}
+    if (actor is None or event.category != "social" or len(event.tags) != 4
+            or event.tags[:3] != ["aspiration", "milestone", "family_legacy"]):
+        return fields
+    milestone = event.tags[3]
+    needed = {"fam_married": 1, "fam_first_child": 1, "fam_growing": 3}.get(milestone)
+    if needed is None:
+        return fields
+    marriage = milestone == "fam_married"
+    background = []
+    refs = {}
+    for i in range(index):
+        source = world.event_log[i]
+        if source.year > event.year:
+            continue
+        if (marriage and source.origin == "agent:npc_background"
+                and source.tags == ["npc", "marriage", "third_party"] and len(background) < 3):
+            background.append(i)
+        if len(refs) < needed:
+            person = _family_source(world, source, actor, marriage)
+            if person is not None:
+                refs.setdefault(person, i)
+    if marriage and not refs and len(world.closed_journeys) <= 15:
+        from .personal_contracts import union_record
+        for journey in [*world.closed_journeys, world.relationship_journey]:
+            if journey and journey.protagonist_id == actor:
+                union = union_record(world, journey)
+                if union and union["marriage_event"] < index and union["marriage_year"] <= event.year:
+                    refs[union["partner_id"]] = union["marriage_event"]
+                    break
+    supported = len(refs) == needed
+    fact = "marriage" if marriage else "parenthood"
+    who = "this character" if result["current_protagonist"] else "the recorded recipient, not the current character"
+    note = (f"Separate {fact} evidence for {who}: " + ", ".join(f"#{i}" for i in refs.values())
+            if supported else f"This label does not establish {fact} for {who}.")
+    if background:
+        note += " NPC marriages " + ", ".join(f"#{i}" for i in background) + " are world events."
+    result.update(status="separate_records" if supported else "unsubstantiated",
+                  evidence_indices=list(refs.values()), npc_examples=background,
+                  note="Recorded aspiration label. " + note + " No causal link or current status is implied.")
+    return fields
 
 
 def world_updates(world: WorldState, after: int = -1) -> dict[str, Any]:
@@ -842,7 +938,7 @@ def world_updates(world: WorldState, after: int = -1) -> dict[str, Any]:
         if len(selected) == 20:
             has_more = True
             break
-        selected.append({"event_index": i, "year": e.year, "title": e.title,
+        selected.append({**aspiration_review(world, i), "event_index": i, "year": e.year, "title": e.title,
                          "description": e.description[:500], "kind": kind, "cause_id": e.cause_id,
                          "origin": e.origin, "participant_ids": participants,
                          "recorded_participant_ids": [i for i in e.involved if i in world.characters],

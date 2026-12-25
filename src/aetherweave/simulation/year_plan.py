@@ -169,7 +169,8 @@ def describe(world: WorldState) -> dict[str, Any]:
         "education": char.education_record.highest_degree or None,
         "career_capital": round(char.career.human_capital, 2),
         "stress": round(char.health.stress_load, 4),
-        "aspirations": [{"id": a.id, "title": a.title, "progress": a.progress, "achieved": a.achieved}
+        "aspirations": [{"id": a.id, "title": a.title, "progress": a.progress, "achieved": a.achieved,
+                         "basis": "World tag count, not independent evidence of personal accomplishment."}
                         for a in char.aspirations[:MAX_ASPIRATIONS]],
         "choices": choices,
         **({"due_promises": due} if due else {}),

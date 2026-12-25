@@ -84,6 +84,18 @@ async function exercise(){
    method:r.method,headers:Object.fromEntries(r.headers),body:await r.text()
   })},database);
  }
+ if(process.argv[2]==='--career-guide'){
+  const {run}=await import('./career-guide.mjs');
+  return run({fetch:async r=>mf.dispatchFetch(r.url,{
+   method:r.method,headers:Object.fromEntries(r.headers),body:await r.text()
+  })},database);
+ }
+ if(process.argv[2]==='--aspiration-evidence'){
+  const {run}=await import('./aspiration-evidence.mjs');
+  return run({fetch:async r=>mf.dispatchFetch(r.url,{
+   method:r.method,headers:Object.fromEntries(r.headers),body:await r.text()
+  })},database);
+ }
  if(process.argv[2]==='--outing-context'){
   const {run}=await import('./outing-context.mjs');
   return run({fetch:async r=>mf.dispatchFetch(r.url,{

@@ -121,6 +121,14 @@ async function exercise(){
   const {run}=await import('./contact-lookup.mjs');
   return run(worker,DB);
  }
+ if(process.argv[2]==='--career-guide'){
+  const {run}=await import('./career-guide.mjs');
+  return run(worker,DB);
+ }
+ if(process.argv[2]==='--aspiration-evidence'){
+  const {run}=await import('./aspiration-evidence.mjs');
+  return run(worker,DB);
+ }
  if(process.argv[2]==='--outing-context'){
   const {run}=await import('./outing-context.mjs');
   return run(worker,DB);
