@@ -56,6 +56,7 @@ REQUIRED = {
         "First-use guidance and explicit action recovery",
         "Promise guidance and staged audience boundaries",
         "Childhood outing context and legacy continuity",
+        "Known contact lookup and refusal continuity",
         "Shared Site and MCP with disposable SQLite and reference engine",
         "Run node test-epoch.mjs", "Run python3 test-wasm-profile.py",
         "Run node test-financial-hosted.mjs", "Run node test-capacity.mjs",

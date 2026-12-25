@@ -76,7 +76,7 @@ def answer_family_offer(revision: Revision, choice_id: str) -> dict[str, Any]:
         return execute(state, "answer_family_offer", dict(revision=revision, choice_id=choice_id))
 
 def relationship_contacts() -> dict[str, Any]:
-    """List fictional contacts without changing the current life."""
+    """Up to 12 ranked contacts. To find others use voice_plan with objective relationship and contact_name (first or full name) or exact target_id. If ambiguous ask for clarification. Read relationship_scene for the selected contact. No state change."""
     with _session() as state:
         if state.world is None:
             return {"revision": 0, "contacts": []}

@@ -400,8 +400,9 @@ def status(world: WorldState)->dict[str,Any]:
                 "journey":j.model_dump() if j and not inherited else None,"history":history,"choices":["invite_date"] if eligible else [],
                 "invitation_contacts":candidates,
                 "recorded_commitments":recorded_commitment_contacts(world, world.protagonist_id),
-                "note":"Eligibility is not acceptance. Preview an eligible contact for their independent response."
-                       if eligible else "No invitation is currently offered. Inspect an existing relationship or spend time with a contact instead; no romance changes automatically from this read."}
+                "note":(("Eligibility is not acceptance. Preview for an independent response. "
+                         if eligible else "No eligible invitation on this shortlist. ")
+                        + "Only the first 12 contacts are shown. Look up another known contact by name or recorded ID.")}
     from .personal_contracts import married
     choices=[]
     if j.status in ACTIVE and world.protagonist_id==j.protagonist_id:

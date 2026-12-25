@@ -208,8 +208,37 @@ function render(result){
  for(const p of current.paused??[])action('Resume '+p.name,'resume_life',{revision:current.revision,slot:p.slot});
  if(current.can_start_new)button('Pause and start a new life',()=>{if(busy)return;if(confirm('Pause this fictional life and begin a different one? You can resume the paused life later.'))run('new_life',{revision:current.revision,seed:randomSeed()});},true);
 }
+function contactSearch(){
+ const query=lifeInput('Known contact · first or full name, or recorded ID','text','',{maxLength:201,autocomplete:'off'});
+ function find(byId){
+  const value=byId?query.value:query.value.trim();
+  if(!value.trim()||query.value.length>(byId?200:160)){
+   $('status').textContent=byId?'Enter a recorded ID up to 200 characters.':'Enter a first or full name up to 160 characters.';
+   return;
+  }
+  const key=byId?{target_id:value}:{contact_name:value};
+  read('voice_plan',{objective:'relationship',...key},renderContactMatch);
+ }
+ button('Find by name',()=>find(false),true);
+ button('Find by exact ID',()=>find(true),true);
+}
+function renderContactMatch(x){
+ if(x.pending){resetSection('Decision pending','Refresh your saved life before searching again.');return;}
+ goalFresh(x);
+ const rows=x.contact_matches??[],one=x.contact;
+ if(one&&rows.length===1&&rows[0].target_id===one.target_id){
+  resetSection(one.name,(one.living?'Age ':'Remembered · age ')+one.age+' · Check the recorded contact before choosing an action.');
+  button(one.living?'View contact and options':'Read memories',()=>openScene(one.target_id),true);
+ }else{
+  const message=rows.length>1?'Several contacts match. Enter a full name or exact recorded ID. Showing up to 8 matches. '+
+   rows.map(c=>c.name+' (age '+c.age+')').join(', '):(x.blocker??'No match.')+(x.total_choices===0?' Refresh the saved life to check available reads.':' Check the recorded name or ID.');
+  resetSection('Contact lookup',message);
+ }
+ contactSearch();
+}
 function renderContacts(data){
- resetSection('Your relationships','Choose a known person to talk to. Talking never advances a year.');
+ resetSection('Your relationships','Up to 12 contacts shown. Find a known person without advancing time.');
+ contactSearch();
  for(const c of data.contacts??[])button(c.name+(c.alive?'':' (remember)'),()=>openScene(c.id));
  if(!data.contacts?.length)$('story').textContent='No known contacts have been recorded yet.';
 }
@@ -557,6 +586,7 @@ function renderJourneyStatus(x){
  if(x.pending){resetSection('A decision is pending','No new relationship decision is available. Refresh the saved life.');button('Refresh saved world',()=>run('show_life_card'),true);return;}
  goalFresh(x);const j=x.journey;
  resetSection('Relationship journey',[j?x.participant_name+' · '+x.stage:'No current relationship journey.',x.union?'Ceremony in '+x.union.marriage_year+' · evidence #'+x.union.marriage_event:'',...(j?.steps??[]).map(s=>s.year+' · '+journeyLabel(s.action)+' · '+s.response+' · evidence #'+s.event_index),x.note??''].join(goalNL));
+ if(Array.isArray(x.invitation_contacts)&&current.age>=18)contactSearch();
  for(const step of x.choices??[]){if(step==='invite_date'){if(Array.isArray(x.invitation_contacts)){for(const c of x.invitation_contacts.filter(c=>c.eligible===true))button('Preview inviting '+c.name,()=>read('preview_relationship_journey',{target_id:c.id,step},renderJourneyPreview),true);}else button('Choose a known contact',()=>read('relationship_contacts',{},renderContacts),true);}else if(j&&['commit_relationship','withdraw'].includes(step))button('Preview: '+(x.stage==='married'&&step==='withdraw'?'Divorce':journeyLabel(step)),()=>read('preview_relationship_journey',{target_id:j.participant_id,step},renderJourneyPreview),true);}
  for(const c of (x.invitation_contacts??[]).filter(c=>c.eligible===false)){const p=document.createElement('p');p.textContent=c.name+': '+c.reason;$('choices').append(p);}
  for(const c of x.recorded_commitments??[])button('Inspect '+c.name+' · '+c.basis,()=>openScene(c.target_id),true);

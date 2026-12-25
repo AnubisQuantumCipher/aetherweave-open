@@ -189,6 +189,10 @@ def compare(world: WorldState, revision: int, objective: str, constraint: str = 
                 "This is a currently offered plan addressing the primary objective."}
         if not primary:
             view["blocker"] = "No currently offered plan directly addresses this objective or exact contact."
+            if objective == "relationship" and view["contact"]:
+                view["next_tool"] = "relationship_scene"
+                view["blocker"] = (f"Found {view['contact']['name']}. No annual plan targets this contact. "
+                                   "Read their contact scene for current options. No action or agreement is implied.")
     if view["blocker"]:
         view["spoken_summary"] = view["blocker"]
         if view["choices"]:

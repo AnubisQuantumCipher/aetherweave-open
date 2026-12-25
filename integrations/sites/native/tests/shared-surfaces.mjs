@@ -117,6 +117,10 @@ async function exercise(){
   return run(worker,staged,DB,database,()=>{interruptNext=true;});
  }
  hooks.deregister();
+ if(process.argv[2]==='--contact-lookup'){
+  const {run}=await import('./contact-lookup.mjs');
+  return run(worker,DB);
+ }
  if(process.argv[2]==='--outing-context'){
   const {run}=await import('./outing-context.mjs');
   return run(worker,DB);
