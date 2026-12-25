@@ -25,7 +25,7 @@ const tools = [
 ];
 tools.push({name:"retry_pending",description:"Retry only the current pending job after an explicit player request. Cannot create an additional action.",inputSchema:schema({job_id:job},["job_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
 tools.push({name:"recap_life",description:"Read the committed fictional life; for next-year choices call voice_plan or year_plan. No time advances.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
- {name:"read_life_history",description:"Read up to six recorded fictional events from the latest 256 records or the full specified year; does not advance the game. No recorded event is not evidence one occurred.",inputSchema:schema({year:{type:"integer",minimum:0,maximum:9999},person:{type:"string",maxLength:80}}),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}});
+ {name:"read_life_history",description:"Read up to six recorded fictional events from the latest 256 records or the full specified year; does not advance the game. Check earlier_events_unchecked; use life_journal for additional evidence. Missing results do not establish unfinished plans.",inputSchema:schema({year:{type:"integer",minimum:0,maximum:9999},person:{type:"string",maxLength:80}}),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}});
 tools.push(
  {name:"relationship_contacts",description:"Up to 12 ranked contacts. To find others use voice_plan with objective relationship and contact_name (first or full name) or exact target_id. If ambiguous ask for clarification. Read relationship_scene for the selected contact. No state change.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
  {name:"relationship_scene",description:"Read a fictional contact's grounded reply, recorded shared events, personality, beliefs and currently available choices; never invent events or advance time.",inputSchema:schema({target_id:text,topic:{type:"string",maxLength:200}},["target_id"]),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
@@ -87,7 +87,7 @@ const evidenceFields={revision:{type:'integer',minimum:1,maximum:1000},protagoni
 const evidenceKeys=Object.keys(evidenceFields).filter(k=>k!=='epoch');
 const evidenceRequired=['revision','protagonist_id','event_index','event_year'];
 conversationTools.add('recorded_event_evidence');
-tools.push({name:'recorded_event_evidence',description:'Check exact committed fictional event fields against current epoch, active character, revision, event index and year. Optional displayed title, actor and participant must match; not a certification of arbitrary narration or human consent. Read only.',inputSchema:schema(evidenceFields,[...evidenceRequired,'epoch']),annotations:readHints});
+tools.push({name:'recorded_event_evidence',description:'Check exact committed fictional event fields against current epoch, active character, revision, event index and year. Check recorded_posting for supported activity and budget amounts by actor, including earlier generations. Optional displayed title, actor and participant must match; not a certification of arbitrary narration or human consent. Read only.',inputSchema:schema(evidenceFields,[...evidenceRequired,'epoch']),annotations:readHints});
 conversationTools.add('npc_agency_status');
 tools.push({name:'npc_agency_status',description:'Read fictional contacts’ independent goals and actual initiative evidence. No save or year changes.',inputSchema:schema({target_id:{type:'string',minLength:1,maxLength:128}}),annotations:readHints},{name:'npc_agency_enable',description:'Only after explicit confirmation activate one bounded cohort of independently chosen NPC goals. No year, money or romance changes.',inputSchema:schema({revision:rev},['revision']),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
 const momentActivities=["gym","healthy_dinner","movie","walk","coffee","museum","cook_together","study","park"];
@@ -590,7 +590,9 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
  if(name==="recap_life"){
   requireTrue(keys(a,[]),"Unexpected arguments");const state=await getState(db,owner);const card=cardOf(state);
   if(!state)return {stage:"start",recap:"No fictional life has been started.",pending:publicJob(await pending(db,owner))};
-  return {stage:card.stage,revision:card.revision,year:card.year,name:card.name,age:card.age,options:(card.legacy||card.favor||card).choices,heirs:card.heirs,legacy:card.legacy,offer:card.favor,reason:card.favor?.reason??null,paused:card.paused,can_start_new:card.can_start_new,recap:card.story,pending:publicJob(await pending(db,owner))};
+  return {stage:card.stage,revision:card.revision,year:card.year,name:card.name,age:card.age,options:(card.legacy||card.favor||card).choices,heirs:card.heirs,legacy:card.legacy,offer:card.favor,reason:card.favor?.reason??null,paused:card.paused,can_start_new:card.can_start_new,recap:card.story,
+   resume_note:"This recap covers the latest saved story. Check read_life_history for prior actions. Unconfirmed plans are not saved tasks. Ask which ones still matter before previewing anything else. Pending work is not proof of completion.",
+   pending:publicJob(await pending(db,owner))};
  }
  if(name==="read_life_history"){
   requireTrue(keys(a,["year","person"],[])&&(a.year===undefined||int(a.year,0,9999))&&(a.person===undefined||(typeof a.person==="string"&&a.person.length<=80)),"Invalid history filter");
@@ -599,7 +601,9 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
   const base=a.year===undefined?Math.max(0,log.length-256):0,events=[],person=(a.person??"").trim().toLocaleLowerCase("en");
   const offsets=a.year!==undefined&&state.checkpoint.startsWith('{"archive":"aw-pages-1",')?
     JSON.parse(state.checkpoint).years[String(a.year)]??[]:null;
+  let searched=0;
   for(let pos=(offsets??log).length-1;pos>=base&&events.length<6;pos--){
+   searched++;
    const i=offsets?offsets[pos]:pos;
    const e=log[i];if(a.year!==undefined&&a.year!==e.year)continue;
    const actor=typeof e.actor_id==="string"&&Object.hasOwn(world.characters,e.actor_id)?e.actor_id:null;
@@ -609,7 +613,9 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
    const cause=Number.isSafeInteger(e.cause_id)&&e.cause_id>=0&&e.cause_id<i?log[e.cause_id]:null;
    events.push({event_index:i,year:e.year,title:e.title,description:e.description,origin:e.origin,actor_id:actor,recorded_participant_ids:participants,cause:cause?{event_index:e.cause_id,year:cause.year,title:cause.title}:null});
   }
-  return {time_resolution:"year",year:world.current_year,revision:state.revision,events,searched_recent_events:offsets?.length??log.length-base};
+  return {time_resolution:"year",year:world.current_year,revision:state.revision,events,
+   searched_recent_events:searched,earlier_events_unchecked:searched<(offsets??log).length,
+   history_note:"Newest matches only. Earlier records may be unchecked. Use life_journal pages at this revision for a fuller review. Do not infer unfinished plans from missing events."};
  }
  if(name==="family_tree"||name==="world_updates"){
   requireTrue(name==="family_tree"?keys(a,[]):keys(a,["after"],[])&&(a.after===undefined||int(a.after,-1,20000)),"Invalid read arguments");

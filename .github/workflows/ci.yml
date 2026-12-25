@@ -290,6 +290,15 @@ jobs:
           python -W error tests/test_intent_continuity.py -v
           node tests/shared-surfaces.mjs --intent-continuity
           node tests/shared-native.mjs --intent-continuity
+      - name: Fresh-session history and archived posting continuity
+        run: |
+          export PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src:$GITHUB_WORKSPACE/tests:$GITHUB_WORKSPACE/integrations/chatgpt:$GITHUB_WORKSPACE/integrations/sites/native/source:$GITHUB_WORKSPACE/integrations/sites/native/tests:$GITHUB_WORKSPACE/integrations/sites/native/tests/lifetime-movements"
+          python -W error tests/test_history_scope.py -v
+          python -W error tests/test_archived_posting.py -v
+          node tests/shared-surfaces.mjs --resume-evidence
+          python -W error tests/archived-posting-fixtures.py "$RUNNER_TEMP/archived-postings"
+          node tests/archived-posting-native.mjs "$RUNNER_TEMP/archived-postings"
       - name: Marriage authority through actual hosted worker
         run: |
           cd ../../..

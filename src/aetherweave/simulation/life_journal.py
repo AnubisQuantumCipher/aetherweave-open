@@ -183,6 +183,54 @@ def life_journal(world: WorldState, revision: int, cursor: str | None = None,
             "note": "Fictional recorded history, not a restore archive or authenticated document. World history does not establish that the protagonist participated."}
 
 
+def _recorded_posting(world: WorldState, index: int) -> dict[str, Any]:
+    """One actor's recorded entry only. Never project a plan total as another debit."""
+    from . import everyday_agency as agency, personal_contracts as contracts, rental
+    from .lifecycle_contract import _BUDGET_FIELDS, verify_budget_receipt
+
+    event = world.event_log[index]
+    actor = event.actor_id
+    if world.schema_version != 2 or actor not in world.characters or event.involved != [actor]:
+        return {}
+    person = world.characters[actor]
+    if event.year < person.birth_year + 18 or (person.death_year is not None and event.year > person.death_year):
+        return {}
+    if event.origin == agency.ORIGIN and event.tags[:3] == ["everyday_agency", "step", "v1"]:
+        agency.validate_committed_world(world)
+        kind = json.loads(event.tags[4])["kind"]
+        allowed = {contracts.COUNT: tuple(contracts.COUNT_EFFECTS), "course": ("certified",),
+                   "pay_bill": (), rental.RENT: ()}
+        if kind not in allowed:
+            return {}
+        fields = ("spent_cents", "minutes") + allowed[kind]
+        note = "One recorded activity. Do not count the plan summary or a later budget as another payment."
+    elif (event.origin == "agent:finances" and event.category == "world" and
+          event.tags in (["finance", "household_budget_v2"], ["finance", rental.BUDGET])):
+        kind = event.tags[1]
+        fields = _BUDGET_FIELDS
+        if kind == rental.BUDGET:
+            fields += ("full_essential_cents", "prepaid_rent_cents", "rent_step_index")
+        if set(event.impacts) != set(fields) or event.year >= world.current_year:
+            return {}
+        count = sum(e.actor_id == actor and e.year == event.year and e.origin == "agent:finances"
+                    and e.tags in (["finance", "household_budget_v2"], ["finance", rental.BUDGET])
+                    for e in world.event_log)
+        if count != 1:
+            raise ValueError("Ambiguous annual budget evidence.")
+        verify_budget_receipt(event)
+        agency.validate_committed_world(world)  # Includes rent linkage and actor/year checks.
+        note = ("Annual allocation only. Opening cash already reflects prior payments. "
+                "Other events may change balances outside this posting.")
+    else:
+        return {}
+    if any(type(event.impacts[k]) not in (int, float) or not float(event.impacts[k]).is_integer()
+           for k in fields):
+        raise ValueError("Recorded posting requires exact integer fields.")
+    return {"recorded_posting": {"kind": kind, "actor_id": actor, "event_index": index,
+            "year": event.year, "current_protagonist": actor == world.protagonist_id,
+            "amounts": {k: int(event.impacts[k]) for k in fields}, "note": note}}
+
+
 def recorded_event_evidence(world: WorldState, committed_revision: int, revision: int,
                             protagonist_id: str, event_index: int, event_year: int,
                             expected_title: str | None = None, actor_id: str | None = None,
@@ -221,6 +269,7 @@ def recorded_event_evidence(world: WorldState, committed_revision: int, revision
     return {**_identity(world, committed_revision), "status": "recorded_fields_match",
             "read_only": True, "checked_fields": checks,
             "event": {**living_relationships.aspiration_review(world, event_index),
+                     **_recorded_posting(world, event_index),
                      "event_index": event_index, "year": event.year, "title": event.title[:120],
                      "title_truncated": len(event.title) > 120, "description": event.description[:500],
                      "description_truncated": len(event.description) > 500, "origin": event.origin[:120],

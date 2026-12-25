@@ -249,7 +249,7 @@ def recorded_event_evidence(revision: Revision,
     expected_title: Annotated[str,Field(min_length=1,max_length=120)] | None = None,
     actor_id: Annotated[str,Field(min_length=1,max_length=200)] | None = None,
     participant_id: Annotated[str,Field(min_length=1,max_length=200)] | None = None) -> dict[str,Any]:
-    """Read exact recorded event fields with current life identity and revision. Not a narration verifier. Do not infer agency from participation."""
+    """Read exact recorded event fields with current life identity and revision. Check recorded_posting for supported activity and budget amounts. Use its actor ID even after succession. Not a narration verifier. Do not infer agency from participation."""
     with _session() as state:
         if state.world is None:
             raise ValueError("Start a fictional life first.")

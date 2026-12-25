@@ -1,9 +1,9 @@
-# AetherWeave v0.36.6 — One Thing at a Time
+# AetherWeave v0.36.7 — A Past Worth Remembering
 
-Owner-only Preview maintenance: truthful guidance for conversational compound requests and independent outings.
+Owner-only Preview maintenance: truthful returning-player history and actor-specific financial evidence.
 
-- Discover the existing ordered four-step, 480-minute everyday plan limit, work and bill-payment boundaries, separate contact outings, and fresh previews after changes. Nothing is automatically confirmed.
-- An unaffordable outing is not a refusal: the quote identifies the budget or savings boundary and records no invitation. A recorded independent refusal closes outings with that person for the year, not with other eligible contacts.
-- A counteroffer is not a completed trip. Both chat and the Site explain that recording a decline or suggested alternative uses a proposal but no money or outing time. Any alternative requires its own fresh preview and confirmation.
-- Engine outcomes, offer digests, saved checkpoints, historical receipts, and existing participant agency remain unchanged. No new persistence, migration, professional-license, peer generation, retail or significant-relationship writer activation.
+- Recap describes the latest saved story, not an unrecorded to-do list. Bounded history queries report the records actually examined and warn when earlier search candidates remain unchecked. Journal pages can recover older recorded events.
+- Grounded exact event evidence now includes validated actor-specific activity postings and annual household allocations. A predecessor's expenses, income and receipts remain theirs after succession; no inference from mere participant mentions, unrecorded plans or narrative text.
+- Exact activity receipts and prior budget entries are not counted twice. Previously recorded refusal and alternate responses remain distinct from completed activities.
+- No new save schema, migration, financial rule, persisted intentions, prospective gameplay writers, or changes to signed historical bytes. Structural validation does not authenticate arbitrary imported history.
 - General-audience distribution remains disabled. Synthetic testing is not human usability, physical-device or public distribution evidence. See [customer readiness](docs/customer-readiness.md).

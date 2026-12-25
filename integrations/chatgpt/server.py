@@ -204,7 +204,9 @@ def recap_life() -> dict[str, Any]:
                 "heirs": card["heirs"], "legacy": card["legacy"], "offer": card["favor"],
                 "reason": card["favor"]["reason"] if card["favor"] else None,
                 "paused": card["paused"], "can_start_new": card["can_start_new"],
-                "recap": card["story"], **({"next_year": card["next_year"]} if "next_year" in card else {})}
+                "recap": card["story"],
+                "resume_note": "This recap covers the latest saved story. Check read_life_history for prior actions. Unconfirmed plans are not saved tasks. Ask which ones still matter before previewing anything else.",
+                **({"next_year": card["next_year"]} if "next_year" in card else {})}
 
 
 @app.tool(annotations=READ)
@@ -214,7 +216,8 @@ def read_life_history(
 ) -> dict[str, Any]:
     """Read up to six logged fictional events from a specified year, or the latest 256 records without a year. Never takes a turn.
     Use this when asked what a character did or why an event happened.
-    The game records years, not days. When no matching event is recorded, say so.
+    Check earlier_events_unchecked. Missing results cannot establish what was postponed.
+    Use life_journal pages to verify older events at the same revision.
     """
     with _session() as state:
         world = state.world
@@ -225,7 +228,9 @@ def read_life_history(
             raise ValueError("History query capacity exceeded; export a compatible checkpoint.")
         base = max(0, len(world.event_log) - 256) if year is None else 0
         found = []
+        searched = 0
         for index in range(len(world.event_log) - 1, base - 1, -1):
+            searched += 1
             event = world.event_log[index]
             if year is not None and year != event.year:
                 continue
@@ -252,7 +257,9 @@ def read_life_history(
                 break
         return {"time_resolution": "year", "year": world.current_year,
                 "revision": state.revision, "events": found,
-                "searched_recent_events": len(world.event_log) - base}
+                "searched_recent_events": searched,
+                "earlier_events_unchecked": searched < len(world.event_log),
+                "history_note": "Newest matches only. Earlier records may be unchecked. Use life_journal pages at this revision for a fuller review. Do not infer unfinished plans from missing events."}
 
 
 @app.tool(annotations=WRITE)
@@ -491,7 +498,7 @@ def recorded_event_evidence(revision: Revision,
     expected_title: Annotated[str,Field(min_length=1,max_length=120)] | None = None,
     actor_id: Annotated[str,Field(min_length=1,max_length=200)] | None = None,
     participant_id: Annotated[str,Field(min_length=1,max_length=200)] | None = None) -> dict[str,Any]:
-    """Read exact recorded event fields with current life identity and revision. Not a narration verifier. Do not infer agency from participation."""
+    """Read exact recorded event fields with current life identity and revision. Check recorded_posting for supported activity and budget amounts. Use its actor ID even after succession. Not a narration verifier. Do not infer agency from participation."""
     with _session() as state:
         if state.world is None:
             raise ValueError("Start a fictional life first.")

@@ -70,7 +70,7 @@ Use Python 3.11 or newer and curl. In an empty, private directory, run the
 ```sh
 (
 set -eu
-version=0.36.6
+version=0.36.7
 python3 -I -c 'import re,sys; sys.exit(0 if re.fullmatch(r"(?:0|[1-9][0-9]*)(?:[.](?:0|[1-9][0-9]*)){2}",sys.argv[1]) else 1)' "$version"
 mkdir -m 700 "aw-$version"
 cd "aw-$version"

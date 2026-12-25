@@ -168,20 +168,26 @@ async function callTool(db,owner,name,a){
  if(name==="recap_life"){
   requireTrue(keys(a,[]),"Unexpected arguments");const state=await getState(db,owner);const card=cardOf(state);
   if(!state)return {stage:"start",recap:"No fictional life has been started.",pending:publicJob(await pending(db,owner))};
-  return {stage:card.stage,revision:card.revision,year:card.year,name:card.name,age:card.age,options:(card.legacy||card.favor||card).choices,heirs:card.heirs,legacy:card.legacy,offer:card.favor,reason:card.favor?.reason??null,paused:card.paused,can_start_new:card.can_start_new,recap:card.story,pending:publicJob(await pending(db,owner))};
+  return {stage:card.stage,revision:card.revision,year:card.year,name:card.name,age:card.age,options:(card.legacy||card.favor||card).choices,heirs:card.heirs,legacy:card.legacy,offer:card.favor,reason:card.favor?.reason??null,paused:card.paused,can_start_new:card.can_start_new,recap:card.story,
+   resume_note:"This recap covers the latest saved story. Check read_life_history for prior actions. Unconfirmed plans are not saved tasks. Ask which ones still matter before previewing anything else. Pending work is not proof of completion.",
+   pending:publicJob(await pending(db,owner))};
  }
  if(name==="read_life_history"){
   requireTrue(keys(a,["year","person"],[])&&(a.year===undefined||int(a.year,0,9999))&&(a.person===undefined||(typeof a.person==="string"&&a.person.length<=80)),"Invalid history filter");
   const state=await getState(db,owner);if(!state)return {stage:"start",time_resolution:"year",events:[]};
   const cp=JSON.parse(state.checkpoint),active=JSON.parse(cp.active),world=active.world,log=world.event_log;
   const base=Math.max(0,log.length-256),events=[],person=(a.person??"").trim().toLocaleLowerCase("en");
+  let searched=0;
   for(let i=log.length-1;i>=base&&events.length<6;i--){
+   searched++;
    const e=log[i];if(a.year!==undefined&&a.year!==e.year)continue;
    if(person&&!e.description.toLocaleLowerCase("en").includes(person)&&!e.involved.some(id=>world.characters[id]?.name.toLocaleLowerCase("en").includes(person)))continue;
    const cause=Number.isSafeInteger(e.cause_id)&&e.cause_id>=0&&e.cause_id<i?log[e.cause_id]:null;
    events.push({event_index:i,year:e.year,title:e.title,description:e.description,origin:e.origin,cause:cause?{event_index:e.cause_id,year:cause.year,title:cause.title}:null});
   }
-  return {time_resolution:"year",year:world.current_year,revision:state.revision,events,searched_recent_events:log.length-base};
+  return {time_resolution:"year",year:world.current_year,revision:state.revision,events,
+   searched_recent_events:searched,earlier_events_unchecked:searched<log.length,
+   history_note:"Newest matches from at most 256 recent events, even for a specified year. Missing records do not establish unfinished plans."};
  }
  if(name==="prepare_existing_life_import"){
   requireTrue(keys(a,[]),"Unexpected arguments");
