@@ -164,11 +164,13 @@ const travelOffer={kind:'journey',parameters:travelParams,revision:52,destinatio
 next.push({result:travelOffer});flatten($('choices')).find(x=>x.textContent==='Preview exact journey').click();await settle();
 assert.deepEqual(requests.at(-1).body,{name:'preview_life_action',args:{kind:'journey',parameters:travelParams}});
 assert.match($('story').textContent,/Lisbon/);assert.match($('story').textContent,/9745.00/);
-const exactTravel=flatten($('choices')).find(x=>x.textContent==='Record response only · no trip');
+assert.match($('story').textContent,/Trip status · alternative/);
+assert.doesNotMatch($('story').textContent,/Predicted response/);
+const exactTravel=flatten($('choices')).find(x=>x.textContent==='Record constraint only · no trip');
 confirms=false;const nTravel=requests.length;exactTravel.click();await settle();assert.equal(requests.length,nTravel);confirms=true;
 next.push({result:{status:'completed'}},{result:{...journeyCard,card:{...journeyCard.card,revision:53}}});exactTravel.click();await settle();
 assert.deepEqual(requests.at(-2).body,{name:'life_action_decide',args:{revision:52,kind:'journey',parameters:travelParams,offer_digest:travelOffer.offer_digest,epoch:GAME_EPOCH}});
-assert.equal(next.length,0);console.log('PASS browser shared journey exact quote, independent alternative, cancellation and confirmation');
+assert.equal(next.length,0);console.log('PASS browser shared journey exact quote, companion leave constraint, cancellation and confirmation');
 // Exercise the generated browser handler, including a declined confirmation.
 next.push({result:{...played,card:{...played.card,revision:1000}}});
 $('refresh').click();await settle();

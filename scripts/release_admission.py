@@ -49,6 +49,8 @@ REQUIRED = {
         "Studio purchase authority and portable restore",
         "Payroll, grounded topics and compatible inventory recovery",
         "Caregiver memory and family callback authority",
+        "Respectful connection and annual participation authority",
+        "Care travel refusal and independent study authority",
         "Shared Site and MCP with disposable SQLite and reference engine",
         "Run node test-epoch.mjs", "Run python3 test-wasm-profile.py",
         "Run node test-financial-hosted.mjs", "Run node test-capacity.mjs",

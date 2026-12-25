@@ -206,12 +206,42 @@ function lifeInput(label,type,value,opts={}){
  else{el.type=type;for(const [k,v] of Object.entries(opts))el[k]=v;}
  el.value=value;const l=document.createElement('label');l.textContent=label+' ';l.append(el);$('choices').append(l);return el;
 }
+function soloStudyButton(x,label){
+ button(label,()=>{try{
+  goalFresh(x);
+  read('preview_life_action',{kind:'everyday',parameters:{budget_cents:0,
+   actions:[{kind:'study',subject:'',minutes:60,amount_cents:0}]}},renderLifeActionPreview);
+ }catch(e){$('status').textContent=e.message;}},true);
+}
+function renderStudyOptions(x){
+ goalFresh(x);
+ const study=x.study_options_v1;
+ const notes=['Choose a preview. Nothing is recorded until you confirm.'];
+ if(study.solo)notes.push('Studying alone uses an everyday activity day and can build human capital.');
+ if(study.contacts.length)notes.push('Studying together uses an outing proposal. Each person can decline. No course credit.');
+ resetSection('Study for an hour',notes.join(goalNL));
+ if(study.solo)soloStudyButton(x,'Preview studying alone · 60 min · $0');
+ for(const person of study.contacts){
+  const name=person.name+' (age '+person.age+')';
+  const duplicate=study.contacts.some(c=>c.target_id!==person.target_id&&c.name===person.name&&c.age===person.age);
+  button('Preview studying with '+name+(duplicate?' · '+person.target_id:''),()=>{try{
+   goalFresh(x);
+   read('preview_living_moment',{target_id:person.target_id,activities:['study'],mode:'social',budget_cents:0},renderMomentPreview);
+  }catch(e){$('status').textContent=e.message;}},true);
+ }
+ button('Leave without choosing',()=>renderLifeActionCatalog(x),true);
+}
 function renderLifeActionCatalog(x){
  if(x.pending){resetSection('A decision is pending','Refresh your committed world.');return;}
  goalFresh(x);resetSection('What would you like to do?', 'Plan specific activities, trips or proposals. Only a confirmed action changes your fictional world. No year advances.');
  button('Compose everyday actions',()=>renderEverydayPlan(x),true);
  button('Plan a journey or proposal with someone',()=>read('relationship_contacts',{},renderContacts),true);
  const everyday=x.kinds?.find(k=>k.kind==='everyday')?.availability;
+ const study=x.study_options_v1;
+ if(study&&study.actor_id===everyday?.actor_id&&(study.solo||study.contacts.length)){
+  const title=study.solo&&study.contacts.length?'Study alone or with someone':study.solo?'Study alone':'Study with someone';
+  button(title+' · 60 min · $0',()=>renderStudyOptions(x),true);
+ }
  if(everyday?.kind_blockers?.inventory_count_v1===null){
   $('story').textContent+=goalNL+everyday.contracts.pay_timing;
   button('Preview inventory job · 2 hours · earn $25.60 after tax',()=>{
@@ -347,6 +377,16 @@ function leaveText(who,leave){
  if(!leave)return '';
  return who+(leave.employed?' · '+leave.workdays_requested+' workdays requested, '+leave.remaining_workdays+' available · '+(leave.approved?'approved':'denied'):' · no employer leave required');
 }
+function tripReason(reason){
+ return reason==='low_trust'?'Current relationship conditions':reason?.replaceAll('_',' ');
+}
+function actionResponseText(link){
+ if(link.activity==='care_visit')return 'Care offer #'+link.response_index+' · '+link.response+
+  ' · '+link.scheduled_minutes+' minutes scheduled'+(link.response==='decline'?' · No shared visit':'');
+ const label=link.responder_id?'Travel response':'Trip conditions';
+ return label+' #'+link.response_index+' · '+link.response+' · '+tripReason(link.reason)+
+  (link.completion_index==null?' · No trip or spending':' · Trip #'+link.completion_index);
+}
 function renderLifeActionPreview(x){
  if(x.error||x.pending){
   resetSection('Action unavailable',x.error??'A decision is pending. Refresh your life.');
@@ -357,10 +397,12 @@ function renderLifeActionPreview(x){
  const cap=x.parameters?.budget_cents;
  const over=x.quoted_cents>cap;
  const blocked=solo&&(over||x.response!=='accept');
+ const constraint=x.kind==='journey'&&['budget_exceeded','player_leave_denied','companion_leave_denied',
+  'school_obligations','annual_duration_exhausted'].includes(x.reason);
  const lines=['Preview only · nothing recorded or charged.',x.activity_day?'Activity day '+x.activity_day:null,
   solo?'Solo trip':x.participant_name,x.destination_name,x.days?x.days+' day(s)':null,x.minutes?x.minutes+' minutes':null,
-  (x.experiences??[]).join(', '),x.response?(solo?'Trip status · ':'Predicted response · ')+x.response:null,
-  x.reason==='budget_exceeded'&&!over?'Insufficient available cash':x.reason?.replaceAll('_',' '),
+  (x.experiences??[]).join(', '),x.response?(solo||constraint?'Trip status · ':'Predicted response · ')+x.response:null,
+  x.reason==='budget_exceeded'&&!over?'Insufficient available cash':tripReason(x.reason),
   'Fictional quote · '+goalMoney(x.quoted_cents),Number.isSafeInteger(cap)?'Spending cap · '+goalMoney(cap):null,
   over?'Over cap by '+goalMoney(x.quoted_cents-cap)+'. Change the plan and preview again.':null,
   ...Object.entries(x.cost_breakdown??{}).map(metricText),
@@ -377,7 +419,7 @@ function renderLifeActionPreview(x){
  }
  lines.push(solo?'Only a confirmed trip uses your fictional budget and calendar.':x.note);
  resetSection('Exact action preview',lines.filter(Boolean).join(goalNL));
- if(!blocked&&x.offer_digest)button(x.kind==='journey'&&x.response!=='accept'?'Record response only · no trip':'Confirm exact displayed action',()=>{try{
+ if(!blocked&&x.offer_digest)button(x.kind==='journey'&&x.response!=='accept'?(constraint?'Record constraint only · no trip':'Record response only · no trip'):'Confirm exact displayed action',()=>{try{
   goalFresh(x);
   if(confirm(solo?'Record this exact solo trip and cost?':'Record this exact fictional action and its displayed outcome?'))
    run('life_action_decide',{revision:x.revision,kind:x.kind,parameters:x.parameters,offer_digest:x.offer_digest});
@@ -403,6 +445,8 @@ function renderMomentPreview(x){
  if(x.error){resetSection('Outing unavailable',x.error);return;}goalFresh(x);
  resetSection('Living moment · preview',[x.participant_name,(x.labels??[]).join(' → '),'Quoted outing · $'+(x.quoted_cents/100).toFixed(2)+' · '+x.minutes+' min',x.response==='decline'?'If recorded · $0.00 spent · 0 minutes together':'','Predicted response until confirmed · '+x.response,x.feedback??x.reason.replaceAll('_',' '),x.alternative_activities?.length?'Suggested different outing: '+x.alternative_activities.join(', '):'',x.note].filter(Boolean).join(goalNL));
  if(x.offer_digest)button('Confirm exact outing and response',()=>{try{goalFresh(x);if(confirm('Record this exact fictional response and, if accepted, spend $'+(x.quoted_cents/100).toFixed(2)+'? No year advances.'))run('living_moment_decide',{revision:x.revision,target_id:x.target_id,activities:x.activities,mode:x.mode,budget_cents:x.budget_cents,offer_digest:x.offer_digest});}catch(e){$('status').textContent=e.message;}},false);
+ if(x.solo_study_v1&&x.mode==='social'&&x.activities?.length===1&&x.activities[0]==='study')
+  soloStudyButton(x,'Leave this preview and study alone · preview only');
  const option=x.contact_option;
  if(option?.tool==='inspect_contact'&&option.target_id===x.target_id&&x.response==='decline'){
   $('story').textContent+=goalNL+option.note;
@@ -553,6 +597,7 @@ async function run(name,args={}){
   $('status').textContent=x.status==='completed'&&card.pending?'Decision committed. Another decision is pending.':x.status==='cancelled'?'Pending decision cancelled.':x.status==='refused'?'Decision refused. The saved world is unchanged.':x.status==='already_started'?'Existing world loaded.':x.status==='no_change'?'No new everyday moments yet.':card.pending||x.status==='pending'?'Not yet committed. Retry the existing decision.':name==='show_life_card'?'Saved world loaded.':'Decision committed. Your world is saved.';
   if(x.status==='completed'&&x.card?.life_action_receipt&&x.revision===current.revision&&x.epoch===current.epoch){
    const outcome=x.card.life_action_receipt;
+   for(const link of outcome.responses??[])$('story').textContent+=goalNL+actionResponseText(link);
    const task=outcome.inventory_count_v1;
    if(task?.settled)$('story').textContent+=goalNL+'Inventory job #'+task.step_index+' · Received '+goalMoney(task.task_net_cents)+
     ' after withholding '+goalMoney(task.withheld_cents)+' · Cash '+goalMoney(task.cash_before_cents)+' → '+goalMoney(task.cash_after_cents);

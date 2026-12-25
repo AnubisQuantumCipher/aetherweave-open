@@ -237,3 +237,39 @@ assert.doesNotMatch(participationText,/Shared time #22 · .*Lee/);
 context.annualPeople.participation.year=2012;
 assert.doesNotMatch(run('yearText(annualPeople)'),/Shared time #22/);
 console.log('PASS annual participants, prior refusal evidence and mismatched year suppression');
+
+run("renderLifeActionPreview({...offer,...current,parameters:{mode:'social',budget_cents:1}})");
+assert.match(get('story').textContent,/Trip status · decline/);
+assert.doesNotMatch(get('story').textContent,/Predicted response/);
+assert.match(labels(),/Record constraint only/);
+assert.equal(run("actionResponseText({activity:'care_visit',response_index:20,response:'decline',scheduled_minutes:60})"),
+ 'Care offer #20 · decline · 60 minutes scheduled · No shared visit');
+assert.equal(run("actionResponseText({activity:'travel',response_index:8,response:'decline',reason:'budget_exceeded'})"),
+ 'Trip conditions #8 · decline · budget exceeded · No trip or spending');
+assert.match(run("actionResponseText({activity:'travel',responder_id:'n',response_index:8,response:'accept',reason:'ready',completion_index:9})"),
+ /Travel response #8.*Trip #9/);
+console.log('PASS distinct trip conditions, recorded care time and linked trip response');
+
+context.study={actor_id:'p',solo:{kind:'everyday'},contacts:[{name:'Rae',age:21,target_id:'n'}]};
+const studyMenu=()=>run("renderLifeActionCatalog({...current,study_options_v1:study,kinds:[{kind:'everyday',availability:{actor_id:'p'}}]})");
+const pickStudy=prefix=>get('choices').children.find(el=>el.textContent.startsWith(prefix)).onclick();
+studyMenu();
+pickStudy('Study alone or with someone');
+assert.match(get('story').textContent,/Each person can decline/);
+pickStudy('Preview studying with Rae');
+await new Promise(resolve=>setImmediate(resolve));
+assert.deepEqual(requested,{name:'preview_living_moment',args:{target_id:'n',activities:['study'],mode:'social',budget_cents:0}});
+run(`renderMomentPreview({...current,participant_name:'Rae',target_id:'n',activities:['study'],labels:['study together'],
+ mode:'social',minutes:60,quoted_cents:0,response:'decline',reason:'relationship_boundary',solo_study_v1:study.solo})`);
+pickStudy('Leave this preview');
+await new Promise(resolve=>setImmediate(resolve));
+assert.deepEqual(requested,{name:'preview_life_action',args:{kind:'everyday',parameters:{
+ actions:[{kind:'study',subject:'',minutes:60,amount_cents:0}],budget_cents:0}}});
+studyMenu();
+pickStudy('Study alone or with someone');
+const lastRead=requested;
+pickStudy('Leave without choosing');
+assert.equal(requested,lastRead);
+run("renderLifeActionCatalog({...current,pending:{job_id:'q'},study_options_v1:study})");
+assert.doesNotMatch(labels(),/Study/);
+console.log('PASS separate study previews, inert exit and pending suppression');

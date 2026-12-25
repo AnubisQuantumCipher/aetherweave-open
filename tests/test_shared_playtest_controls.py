@@ -1021,3 +1021,129 @@ def test_explicit_willing_contact_beyond_group_cutoff_never_auto_substituted():
     info = fresh["year_summary"]["participation"]
     assert [c["target_id"] for c in info["contacts"]] == [target]
     assert api.current.get().world.event_log[info["event_index"]].involved == [target]
+
+
+def adult_study_catalog(seed):
+    api.start_life(seed)
+    assert "study_options_v1" not in api.life_action_catalog()
+    for rev in range(1, 14):
+        api.play_one_year(rev, "drift")
+    saved = snapshot()
+    routes = api.life_action_catalog()["study_options_v1"]
+    assert snapshot() == saved and "offer_digest" not in json.dumps(routes)
+    assert routes["actor_id"] == api.current.get().world.protagonist_id
+    assert 0 < len(routes["contacts"]) <= 12
+    return routes
+
+
+@pytest.mark.parametrize("seed,expected", [(420001, "decline"), (420005, "accept")])
+def test_study_choice_exact_response_and_recovery(seed, expected):
+    routes = adult_study_catalog(seed)
+    first, second = routes["contacts"][:2]
+    params = dict(target_id=first["target_id"], **routes["social"])
+    before = snapshot()
+    forecast = api.preview_living_moment(**params)
+    assert forecast["response"] == expected and forecast["solo_study_v1"] == routes["solo"]
+    assert forecast["minutes"] == 60 and forecast["quoted_cents"] == 0
+    token = forecast["offer_digest"]
+    with pytest.raises(DecisionRefused):
+        api.living_moment_decide(14, **dict(params, target_id=second["target_id"]), offer_digest=token)
+    assert snapshot() == before
+    result = api.living_moment_decide(14, **params, offer_digest=token)
+    receipt = result["moment_receipt"]
+    assert receipt["response"] == expected
+    saved = snapshot()
+    assert engine_case.validate_portable(saved, 15)["revision"] == 15
+    api.current.set(Session.model_validate_json(json.loads(saved)["active"]))
+    world = api.current.get().world
+    end = receipt["event_index"]
+    accepted = expected == "accept"
+    reply = world.event_log[end - int(accepted)]
+    assert reply.actor_id == first["target_id"] and reply.tags[1] == "response"
+    assert reply.cause_id == end - int(accepted) - 1
+    for actor in (world.protagonist_id, first["target_id"]):
+        assert sum(m.tags == ["living_moment", "completed", f"event_index:{end}"]
+                   for m in world.characters[actor].memories) == int(accepted)
+    if not accepted:
+        assert first not in api.life_action_catalog()["study_options_v1"]["contacts"]
+    with pytest.raises(DecisionRefused):
+        api.living_moment_decide(14, **params, offer_digest=token)
+    assert snapshot() == saved
+
+
+def test_study_solo_instead_of_sending_and_no_reused_digest():
+    routes = adult_study_catalog(420001)
+    target = routes["contacts"][0]["target_id"]
+    before = snapshot()
+    q = api.preview_living_moment(target, **routes["social"])
+    assert q["response"] == "decline"
+    solo = q["solo_study_v1"]
+    assert snapshot() == before
+    with pytest.raises(DecisionRefused):
+        api.life_action_decide(14, **solo, offer_digest=q["offer_digest"])
+    assert snapshot() == before
+    world = api.current.get().world
+    quote = confirm_once(solo["kind"], solo["parameters"], 0)
+    assert quote["minutes"] == 60 and quote["activity_day"] == 1
+    after = api.current.get().world
+    assert after.graph == world.graph and after.characters[target] == world.characters[target]
+    assert not api.living_moment_status()["recent"]
+    assert routes["contacts"][0] in api.life_action_catalog()["study_options_v1"]["contacts"]
+    assert engine_case.validate_portable(snapshot(), 15)["revision"] == 15
+
+
+def test_study_separate_capacity_and_stage_guards():
+    from aetherweave.simulation import everyday_agency, living_moments
+    from unittest.mock import patch
+
+    routes = adult_study_catalog(420001)
+    before = snapshot()
+    with patch.object(everyday_agency, "MAX_YEAR_MINUTES", 59):
+        assert api.life_action_catalog()["study_options_v1"]["solo"] is None
+        q = api.preview_living_moment(routes["contacts"][0]["target_id"], **routes["social"])
+        assert "solo_study_v1" not in q
+        with pytest.raises(DecisionRefused):
+            api.preview_life_action(**routes["solo"])
+    with patch.object(living_moments, "MAX_PER_YEAR", 0):
+        alone = api.life_action_catalog()["study_options_v1"]
+        assert not alone["contacts"] and alone["solo"] == routes["solo"]
+    assert before == snapshot()
+    api.current.get().revision = 1000
+    assert "study_options_v1" not in api.life_action_catalog()
+
+
+def test_study_last_day_and_actor_change():
+    routes = adult_study_catalog(420001)
+    solo = routes["solo"]
+    activity = dict(solo["parameters"]["actions"][0], day=365)
+    confirm_once("everyday", dict(actions=[activity], budget_cents=0), 0)
+    current = api.life_action_catalog()["study_options_v1"]
+    assert current["solo"] is None and current["contacts"]
+    with pytest.raises(DecisionRefused):
+        api.preview_life_action(**solo)
+    target = current["contacts"][0]["target_id"]
+    forecast = api.preview_living_moment(target, **current["social"])
+    assert "solo_study_v1" not in forecast
+    api.new_life(15, 42)
+    switched = snapshot()
+    assert "study_options_v1" not in api.life_action_catalog()
+    with pytest.raises(DecisionRefused):
+        api.living_moment_decide(15, target, **current["social"], offer_digest=forecast["offer_digest"])
+    assert snapshot() == switched
+    api.resume_life(16, 15)
+    assert api.life_action_catalog()["study_options_v1"] == current
+    assert engine_case.validate_portable(snapshot(), 17)["revision"] == 17
+
+
+def test_study_unavailable_in_legacy_or_ended_life():
+    world, children = legacy_fixtures.LegacyTest().fixture()
+    for person in world.characters.values():
+        person.finances.canonicalize()
+        person.career.canonicalize_wage()
+    world.schema_version = 2
+    api.current.set(Session(world=world, revision=1))
+    assert "study_options_v1" not in api.life_action_catalog()
+    api.continue_as_heir(1, children[0].id)
+    assert "study_options_v1" not in api.life_action_catalog()
+    api.choose_legacy(2, "keep")
+    assert api.life_action_catalog()["study_options_v1"]["actor_id"] == children[0].id

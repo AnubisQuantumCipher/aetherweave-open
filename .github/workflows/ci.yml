@@ -190,6 +190,10 @@ jobs:
           node tests/respect-hosted-check.mjs tests/respect-fixture.json tests/respect-legacy-fixture.json
           node tests/ordinary-hosted-check.mjs tests/ordinary-fixture.json
           node tests/participation-hosted-check.mjs tests/participation-fixture.json
+      - name: Care travel refusal and independent study authority
+        run: |
+          node tests/boundaries-hosted-check.mjs tests/boundaries-fixture.json
+          node tests/study-hosted-check.mjs tests/study-fixture.json
       - name: Shared Site and MCP with disposable SQLite and reference engine
         run: PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH" node tests/shared-surfaces.mjs
       - name: Marriage authority through actual hosted worker

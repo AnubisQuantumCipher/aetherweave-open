@@ -1,0 +1,10 @@
+# AetherWeave v0.33.0 — Room to Choose
+
+Preview milestone: preserve agency while making alternatives visible.
+
+- A confirmed adult care refusal blocks repeated offers to the same person in the same fictional year, including rephrased duration or budget. A first declined offer can consume explicitly quoted scheduled player time, but does not record a shared visit. A blocked repeat costs no further time or money. A composed plan cannot repeat a refused offer.
+- A confirmed companion travel refusal based on relationship conditions applies across travel duration, destination, scope, budget and social/romantic labels. Financial, school, calendar and employer constraints remain separate; genuine shorter options, solo travel and other eligible companions remain available.
+- The independent and shared study menu exposes separate free 60-minute previews for eligible adults. Solo study uses an everyday action, whereas a shared outing requires independent willingness and actual completion for mutual effects. Exiting a shared preview is not an invitation, and neither route substitutes a contact or reuses the other confirmation digest. Pending decisions hide the options.
+- A local paired development cohort of eight lives reached seven adult playable states; paired menu discovery improved from zero to seven while selected contacts, actual outcomes and checkpoints remained unchanged. One of seven shared study requests was accepted, six declined, and six independently completed solo study after refusal. This is not representative player-retention evidence.
+- Historical checkpoints and prior refusal records are preserved. Older unsupported pending actions refuse without a duplicate settlement; preserve the current writer or explicitly compatible inventory pause, not a downgrade. No new persistent event schema or access expansion.
+- Community attendance and withdrawal, NPC-initiated invitations and wider spontaneous social participation remain withheld. Full lifetime continuity, real human retention, physical-device access and customer-ready distribution remain unproved.

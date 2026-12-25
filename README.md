@@ -16,6 +16,8 @@ Formal verification covers bounded authority operations only.
 See the release admission for the exact tested commit.
 [Marriage, household and succession checks](reports/word_is_bond_correction.md)
 
+> **v0.33.0 · Room to Choose (preview).** Independent study stays available alongside voluntary shared study; care and travel requests respect confirmed refusals without blocking unrelated activities. [Milestone and limits](RELEASE-v0.33.0.md).
+
 > **v0.32.0 · Respectful Connections (preview).** Relationships grow through grounded, willing shared experiences and meaningful promises; refusals stay effective across annual plans. [Milestone and limits](RELEASE-v0.32.0.md).
 
 > **v0.31.0 · Shared Memories (preview).** Discuss recorded coaching and childhood school experiences together without inventing causation, witnesses or consent. [Milestone and limits](RELEASE-v0.31.0.md).

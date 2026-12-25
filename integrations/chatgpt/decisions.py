@@ -447,12 +447,67 @@ def living_moment_status_for(state):
     return {**moments.status(state.world),"revision":state.revision}
 
 
+def _solo_study(state):
+    """Advice only. The exact everyday preview and commit recheck the full plan."""
+    from aetherweave.simulation import everyday_agency as agency, personal_contracts
+
+    world = state.world
+    person = world.protagonist()
+    if (world.current_year - person.birth_year < 18 or state.revision >= 1000
+            or world.schema_version != 2 or len(world.event_log) + 3 > agency.MAX_EVENTS
+            or getattr(world, "_historical_money_replay", False)
+            or agency._activity_blocker(world, "study")):
+        return None
+    count, minutes = agency._totals(world, person.id, world.current_year)
+    if (count >= agency.MAX_PLANS or minutes + 60 > agency.MAX_YEAR_MINUTES
+            or personal_contracts.calendar(world, person.id) >= 365):
+        return None
+    step = {"kind": "study", "minutes": 60, "subject": "", "amount_cents": 0}
+    return {"kind": "everyday", "parameters": {"actions": [step], "budget_cents": 0}}
+
+
+def _study_options(state):
+    """Both routes remain player initiated. No preselection or willingness ranking."""
+    from aetherweave.simulation import living_moments as moments
+
+    world = state.world
+    solo = _solo_study(state)
+    if world.current_year - world.protagonist().birth_year < 18:
+        return None
+    refused = moments.outing_refusals(world)
+    contacts = []
+    for person in relationships.contacts(world):
+        target = person["id"]
+        if not person["alive"] or person["age"] < 18 or target in refused:
+            continue
+        try:
+            moments._participants(world, target, "social")
+        except ValueError:
+            continue
+        contacts.append({"target_id": target, "name": person["name"][:160], "age": person["age"]})
+    if not solo and not contacts:
+        return None
+    return {"actor_id": world.protagonist_id, "solo": solo, "contacts": contacts,
+            "social": {"activities": ["study"], "mode": "social", "budget_cents": 0},
+            "note": "Both options are free and take 60 minutes if completed. Solo study uses an everyday "
+                    "activity day and can build human capital. Studying together uses an outing proposal "
+                    "and grants no course credit. These are known adults, not confirmed study partners. "
+                    "Choose one person for preview_living_moment or use preview_life_action for solo study. "
+                    "Confirm one exact preview separately. Never substitute or try the next person automatically."}
+
+
 def living_moment_preview_for(state, target_id, activities, mode, budget_cents):
     from aetherweave.simulation import living_moments as moments
     world = _current(state, state.revision)
     if _card(state)["stage"] != "playing":
         raise DecisionRefused("Resolve the current family decision first.")
     result = {**moments.preview(world,target_id,activities,mode,budget_cents),"revision":state.revision}
+    if mode == "social" and activities == ["study"]:
+        solo = _solo_study(state)
+        if solo:
+            result["solo_study_v1"] = solo
+            result["note"] += (" To study alone instead, leave this preview and use preview_life_action "
+                               "for a separate free 60-minute activity day. No invitation will be recorded.")
     if result["response"] == "decline":
         result.update(predicted_spend_cents=0, predicted_outing_minutes=0)
         scene = contact_read(state, target_id, "")
@@ -528,6 +583,10 @@ def life_action_catalog_for(state):
         from aetherweave.simulation.rental import KINDS
         for key in KINDS:
             everyday["kind_blockers"][key] = "A current playable life with decision capacity is required."
+    else:
+        study = _study_options(state)
+        if study:
+            catalog["study_options_v1"] = study
     comparison = _studio_comparison(state, everyday)
     if comparison is not None:
         everyday["studio_comparison"] = comparison
@@ -560,9 +619,10 @@ def _life_action_decide(state,next_revision,revision,kind,parameters,offer_diges
     staged=_current(state,revision).model_copy(deep=True)
     try:
         event=life_actions.decide(staged,kind,parameters,offer_digest)
+        links = life_actions.response_links(staged, len(state.world.event_log), kind, parameters)
     except ValueError as exc:
         raise DecisionRefused(str(exc)) from exc
-    extra = {}
+    extra = {"responses": links} if links else {}
     if kind == "everyday":
         from aetherweave.simulation import personal_contracts, rental
         if parameters["actions"][0]["kind"] == personal_contracts.COUNT:

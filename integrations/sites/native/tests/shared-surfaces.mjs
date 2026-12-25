@@ -127,7 +127,9 @@ async function exercise(){
  await roomRace(request,state,epoch,DB,owner);
  await schoolRead(request,state,epoch);
  await respectRefusal(request,state,epoch);
+ await careBoundary(request,state,epoch,owner);
  await annualRefusal(request,state,epoch,owner);
+ await studyChoice(request,state,epoch,owner);
  await pendingKeep(request,state,epoch,owner);
 }
 
@@ -358,4 +360,86 @@ async function annualRefusal(request,state,epoch,owner){
  assert.equal((await request(true,'play_planned_year',replacement)).ok,false);
  assert.deepEqual(state(),after);
  console.log('PASS unavailable legacy annual bond released, unrelated family choice and stale replay');
+}
+
+async function careBoundary(request,state,epoch,owner){
+ const before=state(),subject='friend_0_of_prot_3';
+ const plan={kind:'everyday',parameters:{actions:[{kind:'care_visit',subject,minutes:60,amount_cents:0}],budget_cents:0}};
+ const q=(await request(true,'preview_life_action',plan)).result;
+ assert.equal(q.outcomes[0].response,'decline');
+ assert.match(q.note,/scheduled time/);
+ assert.deepEqual(state(),before);
+ const write={...plan,revision:q.revision,offer_digest:q.offer_digest,epoch};
+ interruptNext=true;
+ const pending=(await request(true,'life_action_decide',write)).result;
+ assert.equal(pending.status,'pending');
+ assert.deepEqual(state(),before);
+ const cancelled=(await request(true,'cancel_pending',{epoch,job_id:pending.job_id,base_revision:q.revision,confirmed:true})).result;
+ assert.equal(cancelled.status,'cancelled');
+ assert.deepEqual(state(),before);
+ const done=(await request(false,'life_action_decide',write)).structuredContent;
+ const receipt=done.card.life_action_receipt;
+ assert.deepEqual(receipt.responses,[{activity:'care_visit',request_index:19,response_index:20,
+  recipient_id:subject,scheduled_minutes:60,response:'decline'}]);
+ const saved=state();
+ assert.equal(saved.revision,before.revision+1);
+ assert.equal((await request(true,'life_action_decide',write)).ok,false);
+ const refused=(await request(false,'preview_life_action',plan)).structuredContent;
+ assert.equal(refused.status,'refused');
+ assert.equal(refused.read_only,true);
+ assert.match(refused.error,/declined at event #20/);
+ assert.equal(refused.offer_digest,undefined);
+ // Exact parent preview for seed 3 after the first offer. See natural.py.
+ const job_id='b'.repeat(64),offer_digest='1586c6d03f1e9515fb97cc96db3a1bdeb6e19b46505b8f20a948faec21aac156';
+ const args={...plan,revision:saved.revision,offer_digest};
+ database.prepare("INSERT INTO jobs(owner,job_id,base_revision,action,args_json,status) VALUES (?,?,?,?,?,'pending')")
+  .run(owner,job_id,saved.revision,'life_action_decide',JSON.stringify(args));
+ assert.equal((await request(true,'retry_pending',{epoch,job_id})).result.status,'refused');
+ assert.equal(database.prepare("SELECT COUNT(*) n FROM jobs WHERE owner=? AND status='pending'").get(owner).n,0);
+ assert.deepEqual(state(),saved);
+ console.log('PASS cancelled care, one refusal, replay and old pending released');
+}
+
+async function studyChoice(request,state,epoch,owner){
+ const before=state();
+ const routes=(await request(true,'life_action_catalog')).result.study_options_v1;
+ assert.deepEqual((await request(false,'life_action_catalog')).structuredContent.study_options_v1,routes);
+ const shared={...routes.social,target_id:routes.contacts[0].target_id};
+ const q=(await request(false,'preview_living_moment',shared)).structuredContent;
+ assert.deepEqual(q.solo_study_v1,routes.solo);
+ const preview=(await request(true,'preview_life_action',routes.solo)).result;
+ assert.equal(preview.minutes,60);
+ assert.equal(preview.quoted_cents,0);
+ assert.deepEqual(state(),before);
+ const write={epoch,revision:before.revision,...routes.solo,offer_digest:preview.offer_digest};
+ assert.equal((await request(true,'life_action_decide',{...write,epoch:'0'.repeat(32)})).ok,false);
+ assert.deepEqual(state(),before);
+ interruptNext=true;
+ const saved=(await request(true,'living_moment_decide',{...shared,epoch,revision:before.revision,
+  offer_digest:q.offer_digest})).result;
+ assert.equal(saved.status,'pending');
+ for(const site of [true,false]){
+  const reply=await request(site,'life_action_catalog');
+  const catalog=site?reply.result:reply.structuredContent;
+  assert.equal(catalog.pending.job_id,saved.job_id);
+  assert.equal(catalog.study_options_v1,undefined);
+ }
+ const cancel=(await request(true,'cancel_pending',{epoch,job_id:saved.job_id,base_revision:before.revision,confirmed:true})).result;
+ assert.equal(cancel.status,'cancelled');
+ assert.deepEqual(state(),before);
+ const [web,chat]=await Promise.all([request(true,'life_action_decide',write),request(false,'life_action_decide',write)]);
+ const receipts=[web.result,chat.structuredContent].filter(r=>r?.card?.life_action_receipt);
+ assert.ok(receipts.length>=1);
+ for(const item of receipts){
+  assert.equal(item.card.life_action_receipt.impacts.minutes,60);
+  assert.equal(item.card.life_action_receipt.impacts.spent_cents,0);
+ }
+ const after=state();
+ assert.equal(after.revision,before.revision+1);
+ assert.equal(database.prepare("SELECT COUNT(*) n FROM jobs WHERE owner=? AND base_revision=? AND status='completed'")
+  .get(owner,before.revision).n,1);
+ assert.equal((await request(true,'living_moment_decide',{...shared,epoch,revision:before.revision,
+  offer_digest:q.offer_digest})).ok,false);
+ assert.deepEqual(state(),after);
+ console.log('PASS study catalog, stale epoch, pending suppression, cancellation, solo race and stale social token');
 }

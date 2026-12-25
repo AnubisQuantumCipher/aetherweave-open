@@ -345,6 +345,9 @@ class Ledger:
         self.spent = 0
         self.paid = Counter()
         self.sessions = Counter()
+        # Project only this actor's current year, including earlier steps in a
+        # detached plan. Loading old repeated offers does not replay their effects.
+        self.declined_care = {}
         self.spouse = self.housemate = None
         self.j = world.relationship_journey if world else None
         if world is None:
@@ -405,6 +408,8 @@ class Ledger:
                 self.housemate = name
         if year == self.year:
             self.sessions[k, name] += 1
+            if k == "care_visit" and effects["accepted"] == 0:
+                self.declined_care[name] = i
             self.spent += int(effects["spent_cents"])
             if k == "set_limit":
                 self.limit = s["amount_cents"]
@@ -444,7 +449,8 @@ class Ledger:
             **{k: [{"id": x, "label": x} for x in extensions.DOMAINS] for k in extensions.INTENTIONS},
             "buy_title": [x for x in locations if x["id"] not in self.titles],
             "move_home": locations,
-            "care_visit": [{"id": x["target_id"], "label": x["name"]} for x in contacts],
+            "care_visit": [{"id": x["target_id"], "label": x["name"]} for x in contacts
+                           if x["target_id"] not in self.declined_care],
             "wedding": partners,
             "share_home": partners,
         }
@@ -579,6 +585,11 @@ def apply(world, ledger, s, effects, delta):
         if not _free(world, npc):
             raise ValueError("The contact is unavailable in their current circumstances.")
         if k == "care_visit":
+            if name in ledger.declined_care:
+                index = ledger.declined_care[name]
+                if index >= len(world.event_log):
+                    raise ValueError("An earlier care offer in this preview would be declined. Remove the repeat.")
+                raise ValueError(f"Care was declined at event #{index}. Do not repeat this offer this year.")
             if ledger.sessions[k, name] >= 4:
                 raise ValueError("Four offers of care per contact per year.")
             yes = rel.trust >= 30 and rel.conflict < 45

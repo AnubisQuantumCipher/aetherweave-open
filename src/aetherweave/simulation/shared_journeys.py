@@ -301,6 +301,15 @@ def validate_committed_world(world: WorldState):
 
 def _travel_participants(world, target_id, mode):
     participants = _participants(world, target_id, mode)
+    # A refusal of shared travel applies across social/date and quote variants.
+    # Budget and leave outcomes lack a responding NPC. Alternatives stay open.
+    if mode != "solo":
+        for index, event in reversed(_rows(world)):
+            if (event.year == world.current_year and event.actor_id == target_id
+                    and event.involved == [world.protagonist_id, target_id]
+                    and event.tags[:3] == ["shared_journey", "travel", "response"]
+                    and event.tags[7:9] == ["decline", "low_trust"]):
+                raise ValueError(f"Shared travel was declined at event #{index}. Do not ask again this year.")
     if len(world.event_log) + 3 > MAX_EVENTS:
         raise ValueError("Insufficient history space for a trip.")
     if _request_counts(world, world.protagonist_id, "travel") >= MAX_PROPOSALS:
