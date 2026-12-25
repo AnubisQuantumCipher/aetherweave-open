@@ -1173,3 +1173,116 @@ def test_reading_hour_succession_does_not_transfer_attendance():
     assert inherited == record and own.actor_id == children[0].id != inherited.actor_id
     assert own.day == q["activity_day"] == (2 if record.contact_id == own.actor_id and record.contact_minutes else 1)
     assert engine_case.validate_portable(snapshot(), 5) == api.show_life_card()
+
+
+def pending_legacy(cash=10000.0):
+    world, children = legacy_fixtures.LegacyTest().fixture(cash=cash)
+    for person in world.characters.values():
+        person.finances.canonicalize()
+        person.career.canonicalize_wage()
+    api.current.set(Session(world=world, revision=1))
+    return api.continue_as_heir(1, children[0].id)["legacy"]
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("parent_name", "Someone else"), ("sibling_name", "Someone else"),
+    ("sibling_id", None), ("share_cents", 1), ("share_cents", 0),
+    ("inherited_cents", 500001), ("inherited_cents", 499980), ("memory", None),
+])
+@pytest.mark.parametrize("paused", [False, True])
+def test_bad_pending_inheritance_refused_at_admission_and_write(field, value, paused):
+    pending_legacy()
+    if paused:
+        api.new_life(2, 7)
+    original = snapshot()
+    packet = json.loads(original)
+    key = "paused" if paused else "active"
+    stored = json.loads(packet[key])
+    scene = (stored["lives"]["2"] if paused else stored)["legacy"]
+    scene[field] = value
+    packet[key] = json.dumps(stored)
+    modified = json.dumps(packet)
+    rev = 3 if paused else 2
+    with pytest.raises(ValueError, match="legacy"):
+        engine_case.validate_portable(modified, rev)
+    args = {"revision": rev, **({"slot": 2} if paused else {"choice_id": "share"})}
+    with pytest.raises(ValueError, match="legacy"):
+        engine_case.apply(dict(job_id="fixture", checkpoint=modified, base_revision=rev,
+                               checkpoint_sha256=hashlib.sha256(modified.encode()).hexdigest(),
+                               action="resume_life" if paused else "choose_legacy", args=args))
+    assert snapshot() == original
+
+
+@pytest.mark.parametrize(("cash", "expected"), [(0, 0), (0.01, 0), (0.03, 2), (0.05, 2), (10000, 500000)])
+def test_legacy_half_even_paused_roundtrip_and_once(cash, expected):
+    scene = pending_legacy(float(cash))
+    assert scene["inherited_cents"] == expected
+    api.new_life(2, 7)
+    checkpoint = snapshot()
+    assert engine_case.validate_portable(checkpoint, 3)["revision"] == 3
+    assert api.resume_life(3, 2)["legacy"] == scene
+    api.choose_legacy(4, "keep")
+    saved = snapshot()
+    with pytest.raises(ValueError, match="current stage"):
+        api.choose_legacy(5, "keep")
+    assert snapshot() == saved
+
+
+def test_lifetime_revision_archive_and_event_bounds():
+    from aetherweave.simulation import everyday_agency as agency
+    api.start_life(1)
+    for revision in range(1, 9):
+        api.new_life(revision, revision + 1)
+    full = snapshot()
+    assert len(api.current.get().paused) == 8
+    with pytest.raises(DecisionRefused, match="occupied"):
+        api.new_life(9, 10)
+    assert snapshot() == full
+    api.resume_life(9, 1)
+    api.current.get().revision = 999
+    api.play_one_year(999, "drift")
+    final = snapshot()
+    assert engine_case.validate_portable(final, 1000)["revision"] == 1000
+    with pytest.raises(ValueError, match="limit"):
+        api.play_one_year(1000, "drift")
+    assert snapshot() == final
+    with pytest.raises(ValueError, match="size"):
+        engine_case.validate_portable(" " * 1_100_001, 1000)
+    world = api.current.get().world
+    event = world.event_log[0]
+    world.event_log = [event] * agency.MAX_EVENTS
+    step = dict(kind="rest", subject="", amount_cents=0, minutes=60)
+    with pytest.raises(ValueError, match="evidence capacity"):
+        agency.preview(world, [step], 0)
+    assert len(world.event_log) == agency.MAX_EVENTS
+
+
+def test_historical_non_debited_estate_validates_without_rewrite():
+    # Pre-cent owner archive. The historical writer left the parent balance intact.
+    scene = pending_legacy()
+    envelope = json.loads(snapshot())
+    active = json.loads(envelope["active"])
+    people = active["world"]["characters"]
+    parent = people[active["legacy"]["parent_id"]]["finances"]
+    parent["liquid_savings"] = 10000.0
+    for person in people.values():
+        person["finances"].pop("money_cents", None)
+        job = person["career"].get("current_occupation")
+        if job:
+            job.pop("income_cents", None)
+    envelope["active"] = json.dumps(active)
+    old = json.dumps(envelope)
+    assert engine_case.validate_portable(old, 2)["legacy"] == scene
+    assert json.loads(json.loads(old)["active"]) == active
+
+
+def test_open_inheritance_rejects_wrong_recipient_at_display_and_settlement():
+    from dataclasses import replace
+    pending_legacy()
+    state = api.current.get()
+    state.legacy = replace(state.legacy, sibling_name="Wrong sibling")
+    original = snapshot()
+    for operation in (api.show_life_card, lambda: api.choose_legacy(2, "share")):
+        with pytest.raises(ValueError, match="legacy recipient"):
+            operation()
+        assert snapshot() == original

@@ -69,6 +69,7 @@ from __future__ import annotations
 
 from aetherweave.agents.base import AgentBase, RngFactory
 from aetherweave.models import money
+from aetherweave.simulation.annual_movements import mark
 from aetherweave.models import Event, Relationship, WorldState
 
 # The psychological coping traits this agent governs. Deliberately a
@@ -187,7 +188,9 @@ class CopingCascadeAgent(AgentBase):
                     if money.historical_replay():
                         fin.liquid_savings = fin.liquid_savings * (1.0 - _DRUNKARD_SAVINGS_BLEED)
                     else:
+                        pos = len(fin._money_journal)
                         fin.post("liquid_savings", debit=money.ratio(fin.cents("liquid_savings"), _DRUNKARD_SAVINGS_BLEED))
+                        mark(world, fin, pos, "coping_cost")
 
         if "isolated" in traits:
             stress_bump += _ISOLATED_STRESS_BUMP
@@ -218,7 +221,9 @@ class CopingCascadeAgent(AgentBase):
                         + prot.finances.annual_income * _WORKAHOLIC_SAVINGS_BONUS
                     )
                 else:
+                    pos = len(prot.finances._money_journal)
                     prot.finances.post("liquid_savings", credit=money.ratio(prot.finances.cents("annual_income"), _WORKAHOLIC_SAVINGS_BONUS))
+                    mark(world, prot.finances, pos, "extra_work_savings")
             events.extend(self._erode_ties(
                 world, year,
                 affection_decay=_WORKAHOLIC_AFFECTION_DECAY,

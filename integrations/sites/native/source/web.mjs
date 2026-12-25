@@ -77,6 +77,42 @@ function call(name,args={}){return request('/play',{name,args:mutations.has(name
 function button(label,fn,secondary=false,container=$('choices')){const b=document.createElement('button');b.textContent=label;if(busy){b.disabled=true;b.dataset.busy='1';}if(secondary)b.className='secondary';const offeredEpoch=current?.epoch;b.onclick=()=>{if(current?.epoch!==offeredEpoch){$('status').textContent='World generation changed. Refresh before choosing again.';$('game').hidden=true;$('retry-read').hidden=false;return;}fn();};container.append(b);}
 function action(label,name,args){button(label,()=>{const suffix=["play_one_year","play_planned_year"].includes(name)?" Advance one fictional year.":" No action beyond this exact selection.";if(confirm(label+"?"+suffix))run(name,args);});}
 function resetSection(title,story){$('choices').replaceChildren();$('name').textContent=title;$('story').textContent=story;$('welcome').hidden=true;$('quick-guide').hidden=true;}
+function annualMovementLines(summary){
+ const f=summary.finances,m=f.movements_v1;
+ if(!m)return [];
+ const unavailable=['Detailed balance changes unavailable for this receipt.'];
+ if(m.actor_id!==summary.protagonist_id||m.revision!==summary.revision||m.year!==summary.from_year||
+    m.budget_event_index!==(f.budget?.event_index??null)||!Array.isArray(m.entries)||m.entries.length>32)return unavailable;
+ const account={liquid_savings:'Cash',debt_principal:'Debt',annual_income:'Annual income record',
+  real_estate_value:'Property value',depreciating_assets:'Other asset value'};
+ const source={passive_growth:'Savings growth',debt_interest:'Debt interest',property_revaluation:'Revaluation',
+  asset_depreciation:'Depreciation',coping_cost:'Coping cost',extra_work_savings:'Extra work savings',
+  income_basis:'Annual income update',income_clear:'Income cleared',budget:'Household budget',
+  transfer_in:'Transfer received · purpose unclassified',transfer_out:'Transfer sent · purpose unclassified',
+  unclassified:'Unclassified movement'};
+ const balances={liquid_savings:f.cash_open_cents,debt_principal:f.debt_open_cents,annual_income:m.income_open_cents};
+ const lines=[];
+ for(const [index,r] of m.entries.entries()){
+  if(!r||r.index!==index||!Object.hasOwn(account,r.account)||
+     ![r.before_cents,r.credit_cents,r.debit_cents,r.after_cents].every(v=>Number.isSafeInteger(v)&&v>=0)||
+     r.before_cents+r.credit_cents-r.debit_cents!==r.after_cents||
+     (Object.hasOwn(balances,r.account)&&balances[r.account]!==r.before_cents))return unavailable;
+  balances[r.account]=r.after_cents;
+  const reason=Object.hasOwn(source,r.source)?source[r.source]:source.unclassified;
+  lines.push(account[r.account]+' · '+reason+' · '+goalMoney(r.before_cents)+' → '+goalMoney(r.after_cents)+
+   ' ('+amountText(r.credit_cents-r.debit_cents)+')');
+ }
+ if(balances.liquid_savings!==f.cash_close_cents||balances.debt_principal!==f.debt_close_cents||
+    balances.annual_income!==m.income_close_cents)return unavailable;
+ if(m.income_cleared_at_close){
+  const reason=m.income_cleared_at_close==='deceased'?'death':m.income_cleared_at_close==='incarcerated'?'incarceration':null;
+  if(!reason||m.income_close_cents!==0||!f.budget||!m.entries.some(r=>r.account==='annual_income'&&
+   r.source==='income_clear'&&r.debit_cents===f.budget.gross_cents&&r.after_cents===0))return unavailable;
+  lines.push('Income cleared after '+reason+'. Gross wages already settled this year were '+goalMoney(f.budget.gross_cents)+'. No cash was taken back by this update.');
+ }
+ if(lines.length)lines.unshift('Balance changes in order · budget entries are included above. Income updates do not pay cash again.');
+ return lines;
+}
 function yearText(summary){
  const f=summary.finances,b=f.budget;
  const lines=['Recorded this year · these events may be independent of your plan.',
@@ -115,7 +151,7 @@ function yearText(summary){
    ...['gross','tax','essential','discretionary','debt_service','borrowing','savings','draw','unmet'].map(k=>metricText([k+'_cents',b[k+'_cents']])),
    'Other cash change '+amountText(f.other_cash_change_cents)+' · Other debt change '+amountText(f.other_debt_change_cents),f.timing);
  }
- lines.push(f.scope);
+ lines.push(...annualMovementLines(summary),f.scope);
  return lines.filter(Boolean).join(goalNL);
 }
 function render(result){

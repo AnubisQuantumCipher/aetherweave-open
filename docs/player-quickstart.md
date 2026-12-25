@@ -235,3 +235,24 @@ Recovery: v0.30 introduced inventory-bearing history. Reading-bearing worlds
 require a compatible reading-aware reader and an exact verified writer.
 Keep the combined compatible reading/inventory pause build; never downgrade
 to older software or erase a live world to reopen it.
+
+
+### Understand annual finances and inheritance
+
+After a confirmed annual decision, ask “What exactly happened to my money?
+Show the opening and closing balances, the settled wages and withholding,
+any prepaid charges, and the actual ordered movements.” The receipt separates
+income bookkeeping from cash postings. The ordinary household budget already
+contains its posted savings/debt effects; never add or subtract those again.
+A recorded outgoing transfer establishes direction and amount, not motive.
+If death or incarceration clears the annual income record, that update does
+not reclaim previously settled wages. A standalone restored older checkpoint
+cannot reconstruct the transient posting evidence; the game honestly omits
+the unsupported historical breakdown.
+
+When a life ends and an eligible heir continues, ask for the exact pending
+inheritance decision. The offer is bound to the recorded deceased parent, heir,
+eligible sibling, memory reference and exact allowed sharing amount. The heir
+can keep or explicitly share only the offered amount; sharing is a one-time
+transfer. A contradictory record is refused, not silently rewritten. Resume
+an archived life rather than starting over or retrying a completed decision.

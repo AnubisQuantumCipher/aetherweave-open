@@ -125,6 +125,7 @@
   "src/aetherweave/simulation/actions.py",
   "src/aetherweave/simulation/ambient_life.py",
   "src/aetherweave/simulation/annual_choices.py",
+  "src/aetherweave/simulation/annual_movements.py",
   "src/aetherweave/simulation/autoplay.py",
   "src/aetherweave/simulation/budget_policy.py",
   "src/aetherweave/simulation/challenges.py",

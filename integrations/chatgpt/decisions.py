@@ -12,7 +12,7 @@ from aetherweave.simulation import year_plan as planning
 from aetherweave.simulation.life_journal import year_summary
 from aetherweave.simulation import ambient_life as ambient
 from continuity import MAX_PAUSED, Life, Session, advance_favor, offer_card, resolve_favor, schedule_favor
-from legacy import eligible_heirs, open_legacy, resolve_legacy
+from legacy import eligible_heirs, open_legacy, resolve_legacy, validate_legacy
 Revision = Annotated[int, Field(strict=True, ge=1, le=1000)]
 Seed = Annotated[int, Field(strict=True, ge=0, le=999_999)]
 GoalCents = Annotated[int, Field(strict=True, ge=0, le=10**12)]
@@ -47,6 +47,8 @@ def _card(state: Session) -> dict[str, Any]:
         return {"stage": "start"}
     person = world.protagonist()
     year = world.current_year
+    if state.legacy is not None:
+        validate_legacy(world, state.legacy)
     favor = state.favor
     stage = ("ended" if person.death_year is not None else "legacy" if state.legacy is not None
              else "favor" if favor is not None and favor.offered else "playing")
@@ -793,17 +795,8 @@ def validate_lives(state):
                 "Ambiguous protagonist")
         require(life.ambient is None or life.ambient.seed == w.seed, "Invalid ambient owner")
         if life.legacy is not None:
-            scene = life.legacy
-            parent = w.characters.get(scene.parent_id)
-            require(life.favor is None and actor.death_year is None and scene.heir_id == actor.id
-                    and parent is not None and parent.death_year == scene.death_year
-                    and 0 <= scene.share_cents <= min(100_000, scene.inherited_cents // 10),
-                    "Invalid legacy state")
-            from aetherweave.models import FamilyTree
-            children = FamilyTree.from_graph(w.graph, character_ids=w.characters).children_of(parent.id)
-            require(actor.id in children and actor.birth_year <= w.current_year and
-                    (not scene.share_cents or (scene.sibling_id in children and scene.sibling_id != actor.id)),
-                    "Invalid inheritance participants")
+            require(life.favor is None, "Invalid legacy state")
+            validate_legacy(w, life.legacy)
         if life.favor is not None:
             f = life.favor
             require(f.heir_id == actor.id and f.sibling_id != actor.id and f.sibling_id in w.characters
@@ -837,6 +830,7 @@ def execute(state, action, args):
     if action in {"play_one_year", "play_planned_year"}:
         from aetherweave.simulation.annual_choices import participation_receipt
         plan = args["choice_id"] if action == "play_one_year" else args["plan_id"]
+        require("movements_v1" in card["year_summary"]["finances"], "Missing annual movement evidence")
         contacts = participation_receipt(old.world, state.world, plan)
         if contacts:
             card["year_summary"]["participation"] = contacts

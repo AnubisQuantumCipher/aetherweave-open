@@ -193,3 +193,115 @@ def test_wrong_income_post_aborts_annual_turn(game, monkeypatch):
         game.play_planned_year(14, "education_study")
     assert "settlement wage" in str(rejected.value.__cause__)
     assert game.current.get().payloads() == previous
+
+
+def test_same_session_prefix_and_restored_history(game):
+    from aetherweave.models import WorldState
+    game.start_life(42)
+    for revision in range(1, 15):
+        game.play_planned_year(revision, "health_focus")
+    old = game.current.get().world.model_copy(deep=True)
+    prefix = old.protagonist().finances._money_journal
+    assert prefix
+    receipt = game.play_one_year(15, "drift")["year_summary"]
+    new = game.current.get().world
+    committed = game.current.get().payloads()
+    movements = receipt["finances"]["movements_v1"]
+    assert movements["actor_id"] == new.protagonist_id
+    assert (movements["year"], movements["revision"]) == (old.current_year, 16)
+    rows = movements["entries"]
+    assert len(rows) == len(new.protagonist().finances._money_journal) - len(prefix)
+    assert [r["index"] for r in rows] == list(range(len(rows)))
+    assert life_journal.year_summary(old, new, 16)["finances"] == receipt["finances"]
+    assert game.show_life_card()["revision"] == 16
+    assert game.current.get().payloads() == committed
+    raw = new.model_dump_json()
+    assert "_annual_trace" not in raw and "movements_v1" not in raw
+    restored = WorldState.model_validate_json(raw)
+    assert "movements_v1" not in life_journal.year_summary(old, restored, 16)["finances"]
+    assert restored.model_dump_json() == raw
+
+
+@pytest.mark.parametrize("fault", ["actor", "year", "budget", "mark", "duplicate", "row", "source"])
+def test_movement_faults_fail_closed(game, fault):
+    game.start_life(42)
+    for rev in range(1, 14):
+        game.play_planned_year(rev, "health_focus")
+    old = game.current.get().world.model_copy(deep=True)
+    game.play_planned_year(14, "education_study")
+    saved = game.current.get().payloads()
+    after = game.current.get().world.model_copy(deep=True)
+    trace = after._annual_trace
+    idx = trace.budget_start
+    assert idx < trace.budget_stop
+    if fault == "actor":
+        trace.actor = "wrong"
+    elif fault == "year":
+        trace.year -= 1
+    elif fault == "budget":
+        trace.budget_start += 1
+    elif fault == "mark":
+        del trace.marks[idx]
+    elif fault == "duplicate":
+        trace.marks[trace.budget_stop + 1] = trace.marks[idx]
+    elif fault == "row":
+        trace.marks[idx] = ("budget", ())
+    else:
+        trace.marks[idx] = ("passive_growth", trace.marks[idx][1])
+    with pytest.raises(ValueError):
+        life_journal.year_summary(old, after, 15)
+    assert game.current.get().payloads() == saved
+
+
+def test_bounded_unclassified_movements_and_paired_transfer():
+    from aetherweave.simulation import annual_movements as am
+    before = create_initial_world(1, canonical_money=True)
+    after = before.model_copy(deep=True)
+    actor = after.protagonist()
+    after._annual_trace = am.Trace(actor.id, after.current_year, 0, stop=am.MAX_ROWS)
+    after.current_year += 1
+    other = next(p for p in after.characters.values() if p.id != actor.id)
+    for _ in range(am.MAX_ROWS - 1):
+        actor.finances.post("liquid_savings", credit=1)
+    actor.finances.transfer_to(other.finances, 1, donor_id=actor.id, recipient_id=other.id)
+    result = am.receipt(before, after, 2, None)
+    assert len(result["entries"]) == 32
+    assert all(row["source"] == "unclassified" for row in result["entries"][:-1])
+    transfer = result["entries"][-1]
+    assert transfer["source"] == "transfer_out" and transfer["debit_cents"] == 1
+    assert "recipient_id" not in transfer
+    unpaired = after.model_copy(deep=True)
+    unpaired.characters[other.id].finances._money_journal.pop()
+    with pytest.raises(ValueError):
+        am.receipt(before, unpaired, 2, None)
+    actor.finances.post("liquid_savings", credit=1)
+    after._annual_trace.stop += 1
+    with pytest.raises(ValueError, match="capacity"):
+        am.receipt(before, after, 2, None)
+
+
+def test_receipt_overflow_aborts_without_charge(game, monkeypatch):
+    from aetherweave.simulation import annual_movements as am
+    game.start_life(42)
+    saved = game.current.get().payloads()
+    monkeypatch.setattr(am, "MAX_BYTES", 8)
+    with pytest.raises(ValueError, match="exceeds capacity"):
+        game.play_one_year(1, "drift")
+    assert game.current.get().payloads() == saved
+
+
+def test_closed_year_cannot_absorb_another_step(game):
+    from aetherweave.simulation import annual_movements as am
+    game.start_life(1)
+    old = game.current.get().world.model_copy(deep=True)
+    game.play_one_year(1, "drift")
+    newer = game.current.get().world.model_copy(deep=True)
+    trace = newer._annual_trace
+    fin = newer.protagonist().finances
+    assert trace.stop == len(fin._money_journal)
+    marks = trace.marks.copy()
+    fin.post("liquid_savings", credit=1)
+    am.mark(newer, fin, trace.stop, "budget")
+    assert trace.marks == marks
+    with pytest.raises(ValueError, match="annual journal"):
+        life_journal.year_summary(old, newer, 2)

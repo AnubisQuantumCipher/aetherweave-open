@@ -430,12 +430,17 @@ def year_summary(before: WorldState, after: WorldState, revision: int) -> dict[s
             "origin": e.origin[:120], "description": e.description[:240],
             "description_truncated": len(e.description) > 240,
         })
+    from .annual_movements import receipt
+    finances = _year_finances(before, after, start)
+    movements = receipt(before, after, revision, finances["budget"])
+    if movements is not None:
+        finances["movements_v1"] = movements
     return {
         "revision": revision, "protagonist_id": after.protagonist_id,
         "from_year": before.current_year, "to_year": after.current_year,
         "event_count": end - start, "events": events,
         "next_cursor": _cursor(after, revision, "journal", stop - 1) if stop < end else None,
-        "finances": _year_finances(before, after, start),
+        "finances": finances,
         "instruction": ("Report recorded milestones including family and achievements. "
                         "Occurrence during this year alone establishes neither plan causation "
                         "nor player involvement. Read life_journal with next_cursor for more. "

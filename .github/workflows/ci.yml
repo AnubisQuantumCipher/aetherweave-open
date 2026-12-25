@@ -212,6 +212,27 @@ jobs:
           PYTHONPATH="$GITHUB_WORKSPACE/integrations/chatgpt" "$GITHUB_WORKSPACE/.venv/bin/python" tests/verify-reading-renewal.py "$RUNNER_TEMP/reading-capacity.json" "$RUNNER_TEMP/reading-renewed.json"
           node tests/retry-d1-hosted-check.mjs
           PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH" node tests/shared-surfaces.mjs --intents
+      - name: Lifetime inheritance and annual movement reconciliation
+        run: |
+          root="$GITHUB_WORKSPACE"
+          suite="$root/integrations/sites/native/tests/lifetime-movements"
+          scratch="$RUNNER_TEMP/lifetime-movements"
+          mkdir -p "$scratch/home"
+          export HOME="$scratch/home" XDG_DATA_HOME="$scratch/home/data" PYTHONDONTWRITEBYTECODE=1
+          export PYTHONPATH="$root/src:$root/tests:$root/integrations/chatgpt:$root/integrations/sites/native/source"
+          unset AETHERWEAVE_ALPHA_DB AETHERWEAVE_MCP_READ_ONLY AETHERWEAVE_MCP_LEGACY_CARD
+          cd "$scratch"
+          "$root/.venv/bin/python" "$suite/capture-cases.py" > audit.jsonl
+          "$root/.venv/bin/python" "$suite/verify-trace.py" audit.jsonl
+          "$root/.venv/bin/python" "$suite/packed-movement.py"
+          "$root/.venv/bin/python" "$suite/death-fixtures.py" "$scratch" > death-fixtures.json
+          "$root/.venv/bin/python" "$suite/inheritance-fixture.py" > inheritance-fixture.json
+          cd "$root"
+          node "$suite/render.mjs" "$scratch"
+          cd integrations/sites/native
+          node "$suite/inheritance-hosted.mjs" "$scratch/inheritance-fixture.json"
+          node "$suite/movements-hosted.mjs" "$scratch"
+          node "$suite/death-hosted.mjs" "$scratch"
       - name: Shared Site and MCP with disposable SQLite and reference engine
         run: PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH" node tests/shared-surfaces.mjs
       - name: Marriage authority through actual hosted worker

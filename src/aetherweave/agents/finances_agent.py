@@ -11,6 +11,7 @@ from __future__ import annotations
 from aetherweave.agents.base import AgentBase, RngFactory
 from aetherweave.models import Event, WorldState
 from aetherweave.models import money
+from aetherweave.simulation.annual_movements import mark
 from decimal import Decimal
 from aetherweave.simulation.rules.finance_growth import apply_passive_growth
 from aetherweave.simulation.budget_policy import WageBasis, allocate
@@ -37,7 +38,9 @@ class FinancesAgent(AgentBase):
         fin = prot.finances.model_copy()
         fin.education_years = float(min(25, max(0, prot.education_record.years_attended)))
         if prot.death_year is not None or (ctx is not None and ctx.status == "incarcerated"):
+            pos = len(fin._money_journal)
             fin.set_cents("annual_income", 0)
+            mark(world, fin, pos, "income_clear")
             prot.finances = fin
             return []
         occupation = prot.career.current_occupation
@@ -53,15 +56,19 @@ class FinancesAgent(AgentBase):
         if employed and getattr(world, "_adult_study_attended", False):
             income *= Decimal("0.70")
         income_cents = money.round_cents(income)
+        pos = len(fin._money_journal)
         fin.set_cents("annual_income", income_cents)
+        mark(world, fin, pos, "income_basis")
         if employed:
             fin.work_experience_years = min(70.0, fin.work_experience_years + 1.0)
         factor = 1.0 if ctx is None else ctx.investment_growth_factor
+        pos = len(fin._money_journal)
         fin = apply_passive_growth(fin, growth_factor=factor)
         rng = rng_factory("finances")
         fin.set_cents("real_estate_value", money.ratio(fin.cents("real_estate_value"), Decimal("1.03") + money.decimal(rng.uniform(-0.01, 0.01))))
         fin.set_cents("depreciating_assets", money.ratio(fin.cents("depreciating_assets"), Decimal("0.90")))
         fin.set_cents("debt_principal", money.ratio(fin.cents("debt_principal"), 1 + money.decimal(fin.debt_rate)))
+        mark(world, fin, pos, "revalue")
         if age < 18:
             prot.finances = fin
             return []
@@ -92,6 +99,7 @@ class FinancesAgent(AgentBase):
             discretionary_rate=0.30 if budgeting else _DISCRETIONARY_RATE,
             tax_rate=_INCOME_TAX_RATE,
         )
+        pos = len(fin._money_journal)
         fin.post("debt_principal", debit=allocation.debt_payment_cents)
         fin.post("liquid_savings", credit=allocation.savings_credit_cents)
         fin.post("liquid_savings", debit=allocation.savings_draw_cents)
@@ -104,6 +112,7 @@ class FinancesAgent(AgentBase):
             if fin.cents("debt_principal") != next_debt:
                 raise ValueError("Consumer credit posting disagrees with authority")
             unmet -= borrowing
+        mark(world, fin, pos, "budget")
         prot.finances = fin
         events: list[Event] = []
         if world.schema_version >= 2:

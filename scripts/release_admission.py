@@ -52,6 +52,7 @@ REQUIRED = {
         "Respectful connection and annual participation authority",
         "Care travel refusal and independent study authority",
         "Community reading, compatible recovery and exact retry receipts",
+        "Lifetime inheritance and annual movement reconciliation",
         "Shared Site and MCP with disposable SQLite and reference engine",
         "Run node test-epoch.mjs", "Run python3 test-wasm-profile.py",
         "Run node test-financial-hosted.mjs", "Run node test-capacity.mjs",

@@ -285,3 +285,32 @@ assert.match(run("readingText({day:1,outcome:'withdrew',contact_minutes:30,discu
 assert.match(run("readingText({day:2,outcome:'discussed',contact_minutes:60,discussion_minutes:30,settled:true,step_index:7})"),
  /Recorded reading hour #7.*30 minutes together/);
 console.log('PASS reading hour preview and settled attendance distinction');
+
+context.annualExample={revision:44,protagonist_id:'p',from_year:2036,to_year:2037,events:[],
+ finances:{cash_open_cents:9685596,cash_close_cents:9936876,debt_open_cents:0,debt_close_cents:0,
+  budget:{event_index:183,gross_cents:3297000},movements_v1:{
+   actor_id:'p',year:2036,revision:44,budget_event_index:183,income_open_cents:3261000,
+   income_close_cents:0,income_cleared_at_close:'deceased',entries:[
+    {index:0,account:'annual_income',source:'income_basis',before_cents:3261000,credit_cents:36000,debit_cents:0,after_cents:3297000},
+    {index:1,account:'liquid_savings',source:'budget',before_cents:9685596,credit_cents:251280,debit_cents:0,after_cents:9936876},
+    {index:2,account:'annual_income',source:'income_clear',before_cents:3297000,credit_cents:0,debit_cents:3297000,after_cents:0}]}}};
+const movementText=()=>run("annualMovementLines(annualExample).join(' ')");
+assert.match(movementText(),/cleared after death.*\$32970\.00.*No cash was taken back/);
+const movement=context.annualExample.finances.movements_v1;
+movement.income_cleared_at_close='incarcerated';
+assert.match(movementText(),/after incarceration/);
+movement.entries[1].source='transfer_in';
+assert.match(movementText(),/Transfer received · purpose unclassified/);
+movement.entries[1].source='unclassified';
+assert.match(movementText(),/Unclassified movement/);
+for(const key of ['actor_id','revision','year','budget_event_index']){
+ const old=movement[key];
+ movement[key]='unrelated';
+ assert.match(movementText(),/unavailable/);
+ movement[key]=old;
+}
+movement.entries[1].credit_cents++;
+assert.match(movementText(),/unavailable/);
+delete context.annualExample.finances.movements_v1;
+assert.equal(movementText(),'');
+console.log('PASS movement amounts, actor, period, budget, clearance and absent historical detail');

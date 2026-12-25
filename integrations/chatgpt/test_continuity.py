@@ -93,6 +93,12 @@ async def main(path, *, stop_at_offer=False):
         with store.session() as disk:
             assert disk.revision == state["revision"]
             assert disk.world.protagonist_id == summary["protagonist_id"]
+            m = summary["finances"]["movements_v1"]
+            assert (m["actor_id"], m["revision"], m["year"]) == (
+                disk.world.protagonist_id, disk.revision, disk.world.current_year-1)
+            assert m["income_close_cents"] == disk.world.protagonist().finances.cents("annual_income")
+            assert len(m["entries"]) <= 32
+            assert "movements_v1" not in disk.payloads()[0]
             for receipt in summary["events"]:
                 entry = disk.world.event_log[receipt["event_index"]]
                 assert (entry.year, entry.title[:120], entry.origin[:120], entry.description[:240]) == (

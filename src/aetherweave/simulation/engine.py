@@ -52,7 +52,7 @@ from aetherweave.simulation.rules import (
 from aetherweave.simulation.rules.inheritance import (
     DEFAULT_DYNASTIC_INHERITANCE_RATE,
     blend_traits,
-    inherit_dynastic_wealth,
+    inherit_dynastic_wealth as inherit_dynastic_wealth,
     inherit_reputation,
 )
 from aetherweave.utils.rng import make_rng
@@ -519,6 +519,8 @@ class Director:
         ws._annual_focus = action.category.strip().lower() if action is not None else ""
         ws._adult_study_attended = False
         ws._annual_wage_basis = None
+        from .annual_movements import Trace, mark
+        ws._annual_trace = Trace(ws.protagonist_id, year, len(prot.finances._money_journal)) if corrected else None
 
         # rng_factory closes over (seed, year) so agents only pass category.
         def rng_factory(category: str) -> random.Random:
@@ -611,12 +613,16 @@ class Director:
                 prot.death_year = year
                 prot.health.vitality = 0.0
                 prot.career.current_occupation = None
+                pos = len(prot.finances._money_journal)
                 prot.finances.set_cents("annual_income", 0)
+                mark(ws, prot.finances, pos, "income_clear")
                 events.append(terminal)
                 ws.event_log.append(terminal)
             final_ctx = derive_life_context(ws)
             if final_ctx.income_must_be_zero:
+                pos = len(prot.finances._money_journal)
                 prot.finances.set_cents("annual_income", 0)
+                mark(ws, prot.finances, pos, "income_clear")
             if final_ctx.status == "incarcerated":
                 prot.career.current_occupation = None
             ws._life_context = final_ctx
@@ -746,6 +752,9 @@ class Director:
         if settled:
             result.events.extend(settled)
             result.narrative += " " + " ".join(e.description for e in settled)
+        if corrected:
+            # Close the collector before another action can use this world.
+            ws._annual_trace.stop = len(ws.protagonist().finances._money_journal)
         return result
 
 
@@ -1168,7 +1177,6 @@ def default_director(world: WorldState) -> "Director":
         NarrativeWeaver,
         PhoebeChillax,
         RandyRandom,
-        Storyteller,
     )
     from aetherweave.llm import get_client
 

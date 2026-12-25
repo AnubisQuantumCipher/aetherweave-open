@@ -1,0 +1,9 @@
+# AetherWeave v0.35.0 — Every Cent Counts
+
+Preview milestone: understandable annual balances and reliable inheritance decisions.
+
+- Annual receipts show bounded actor-specific ordered movements, grounded in the actual posting journal. Opening, credit, debit and closing cents reconcile; wage record changes do not pay cash twice. Budget postings are already counted in the budget; transfers disclose direction and amount without inventing purpose. When income clears on death or incarceration, explain that the prior settled cash was not clawed back. Legacy/portable historical restores do not manufacture unavailable transient posting provenance.
+- Pending inheritance is validated against the recorded parent, heir, sibling, memory and exact permitted cent amounts. Inconsistent restored decisions are refused without rewriting the original state. Current estate settlement and legacy float-only reading remain distinguished; consistency is not proof of authenticity of every user-supplied historical balance.
+- Twelve frozen synthetic lifetime campaigns retained all 767 committed checkpoint hashes and 677 annual receipt trajectories, including all 266 turns with non-budget movements. Both actual hosted profiles independently exercised current and historical inheritance cases, exact successor outcomes, paid retry authority, and representative annual receipts. The synthetic results do not establish human enjoyment or all possible lives.
+- No new persistent schema, database migration, economic rule or consent policy. Retain the exact reading/inventory-compatible pause build and the applicable reader floor. Never downgrade or silently clear pending progress.
+- Physical phones, independent customer use, verified distribution and unrestricted action coverage remain unproved. Preview status is intentional.

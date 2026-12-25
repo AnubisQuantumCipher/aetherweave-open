@@ -1,7 +1,6 @@
 """A one-time, simulated decision about a recorded inheritance."""
 
 from dataclasses import dataclass
-from math import floor
 
 from aetherweave.models import Event, Relationship, WorldState
 from aetherweave.simulation.engine import continue_as_child, living_children_of_protagonist
@@ -40,17 +39,7 @@ class Legacy:
         }
 
 
-def open_legacy(staged: WorldState, heir_id: str) -> Legacy:
-    """Promote the heir on a staged world; derive displayed facts from that handoff."""
-    parent = staged.protagonist()
-    if parent.death_year is None:
-        raise ValueError("The parent is still alive.")
-    heirs = eligible_heirs(staged)
-    if heir_id not in {child.id for child in heirs}:
-        raise ValueError("That heir is not eligible for this life.")
-    heir = staged.characters[heir_id]
-    before = heir.finances.cents("liquid_savings")
-    sibling = next((child for child in heirs if child.id != heir_id), None)
+def _memory(staged, parent):
     # Search only recent, attributed history; an empty result is honest.
     offset = max(0, len(staged.event_log) - 256)
     memory = None
@@ -63,6 +52,57 @@ def open_legacy(staged: WorldState, heir_id: str) -> Legacy:
         memory = {"event_index": index, "year": event.year,
                   "title": event.title, "origin": event.origin}
         break
+    return memory
+
+
+def validate_legacy(world: WorldState, scene: Legacy) -> None:
+    """Check an unresolved choice against the same family and settlement as the writer."""
+    from aetherweave.models import money
+
+    parent = world.characters.get(scene.parent_id)
+    actor = world.protagonist()
+    if (parent is None or parent.death_year is None or parent.death_year != scene.death_year
+            or actor.id != scene.heir_id or actor.death_year is not None
+            or parent.name != scene.parent_name or actor.birth_year > world.current_year):
+        raise ValueError("Invalid legacy identities")
+    # Handoff preserves kinship and the event prefix. No time may pass before choice.
+    family = world.model_copy(update={"protagonist_id": parent.id})
+    heirs = eligible_heirs(family)
+    if actor.id not in {child.id for child in heirs} or scene.memory != _memory(world, parent):
+        raise ValueError("Invalid legacy evidence")
+    sibling = next((child for child in heirs if child.id != actor.id), None)
+    expected = (sibling.id, sibling.name) if sibling else (None, None)
+    if expected != (scene.sibling_id, scene.sibling_name):
+        raise ValueError("Invalid legacy recipient")
+    amount = money.checked(scene.inherited_cents)
+    available = actor.finances.cents("liquid_savings")
+    if amount > available:
+        raise ValueError("Invalid legacy funding")
+    # Historical float-only saves did not debit the parent. Do not apply
+    # the current residual equation to an estate that predates settlement.
+    if parent.finances.money_cents is not None:
+        # Current writer debits the estate. Reconstruct the pre-debit net
+        # and require the default half-even bequest, including odd cents.
+        original = max(0, parent.finances.net_worth_cents + amount)
+        whole, odd = divmod(original, 2)
+        if amount != whole + int(odd == 1 and whole % 2 == 1):
+            raise ValueError("Invalid legacy settlement")
+    if scene.share_cents != (min(100_000, amount // 10, available) if sibling else 0):
+        raise ValueError("Invalid legacy share")
+
+
+def open_legacy(staged: WorldState, heir_id: str) -> Legacy:
+    """Promote the heir on a staged world; derive displayed facts from that handoff."""
+    parent = staged.protagonist()
+    if parent.death_year is None:
+        raise ValueError("The parent is still alive.")
+    heirs = eligible_heirs(staged)
+    if heir_id not in {child.id for child in heirs}:
+        raise ValueError("That heir is not eligible for this life.")
+    heir = staged.characters[heir_id]
+    before = heir.finances.cents("liquid_savings")
+    sibling = next((child for child in heirs if child.id != heir_id), None)
+    memory = _memory(staged, parent)
     continue_as_child(staged, heir_id)
     heir = staged.protagonist()  # root replacement invalidates prior references
     actual = max(0, staged.protagonist().finances.cents("liquid_savings") - before)
@@ -75,9 +115,8 @@ def open_legacy(staged: WorldState, heir_id: str) -> Legacy:
 
 def resolve_legacy(staged: WorldState, legacy: Legacy, choice_id: str) -> str:
     """Apply a fictional transfer and its relationship change, without advancing time."""
+    validate_legacy(staged, legacy)
     heir = staged.protagonist()
-    if heir.id != legacy.heir_id or heir.death_year is not None:
-        raise ValueError("This legacy belongs to a different life.")
     if choice_id == "keep":
         story = ("You kept the inheritance." if legacy.inherited_cents
                  else "You began your own chapter.")
