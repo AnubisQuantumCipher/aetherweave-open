@@ -35,7 +35,7 @@ def test_family_exact_and_finance_read():
 def test_open_commitment_and_recorded_resolution_not_invented():
     world = create_initial_world(42)
     target = next(c["id"] for c in relationships.contacts(world)
-                  if any(o["id"] == "make_promise" for o in relationships.scene(world, c["id"])["choices"]))
+                  if c["age"] >= 5 and any(o["id"] == "make_promise" for o in relationships.scene(world, c["id"])["choices"]))
     relationships.interact(world, target, "make_promise")
     before = world.model_dump_json()
     view = chronicle(world, 2, "threads")
@@ -44,6 +44,11 @@ def test_open_commitment_and_recorded_resolution_not_invented():
     assert view["recent_relationship_events"][0]["event_index"] == proof
     assert world.model_dump_json() == before
     default_director(world).run_year(None)
+    from aetherweave.simulation import living_moments as moments
+    args = (target, ["walk"], "social", 0)
+    quote = moments.preview(world, *args)
+    assert quote["response"] == "accept"
+    moments.decide(world, *args, quote["offer_digest"])
     relationships.interact(world, target, "keep_promise", proof)
     before = world.model_dump_json()
     view = chronicle(world, 4, "threads")

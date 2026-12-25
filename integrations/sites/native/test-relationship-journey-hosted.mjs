@@ -43,6 +43,9 @@ try {
   let scene=ok(await call(who,'relationship_scene',{target_id}));let promise=scene.choices.find(q=>q.id==='make_promise');assert.ok(promise);
   c=ok(await call(who,'relationship_interact',{revision:c.revision,target_id,action:'make_promise',evidence:promise.evidence})).card;
   c=ok(await call(who,'play_one_year',{revision:c.revision,choice_id:'drift'})).card;assert.equal(c.year,2015);
+  const walk={target_id,activities:['walk'],mode:'social',budget_cents:0};
+  const q=ok(await call(who,'preview_living_moment',walk));assert.equal(q.response,'accept');
+  c=ok(await call(who,'living_moment_decide',{...walk,revision:c.revision,offer_digest:q.offer_digest})).card;
   scene=ok(await call(who,'relationship_scene',{target_id}));let keep=scene.choices.find(q=>q.id==='keep_promise');assert.ok(keep);
   c=ok(await call(who,'relationship_interact',{revision:c.revision,target_id,action:'keep_promise',evidence:keep.evidence})).card;
   const a={target_id,step:'commit_relationship'};const offer=ok(await call(who,'preview_relationship_journey',a));assert.equal(offer.response,'accept');

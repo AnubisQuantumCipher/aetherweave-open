@@ -11,7 +11,7 @@ import math
 from typing import Any
 
 from aetherweave.agents.education_agent import education_focus_allowed
-from aetherweave.simulation.annual_choices import contact_candidates
+from aetherweave.simulation.annual_choices import participation
 from aetherweave.simulation import life_paths, life_guide
 from aetherweave.agents.skill_ladder_agent import SkillLadderAgent, load_skills_catalog
 from aetherweave.models import ActionIntent, SkillProgress, WorldState, YearResult
@@ -47,6 +47,8 @@ def _choices(world: WorldState) -> list[Choice]:
     context = derive_life_context(world)
     if context.status == "deceased":
         return []
+    family = participation(world, "family", menu=True)
+    family_count = sum(row["status"] == "participates" for row in family[:3])
     out = [
         Choice("restore_balance", "Make room for rest and recovery", "rest",
                f"Recorded stress is {char.health.stress_load:.0%}.",
@@ -57,8 +59,8 @@ def _choices(world: WorldState) -> list[Choice]:
                "Directly improves vitality by up to 1.8, mental stability by up to 1.5, and reduces stress by up to seven points before other annual outcomes."),
         Choice("family_time", "Make family a priority", "family",
                f"Recorded family priority is {char.values_alignment.get('family', .5):.0%}.",
-               "Strengthens family priority by up to 6 points and spends time with up to three existing family contacts; "
-               "does not guarantee a reciprocal relationship improvement."),
+               f"Strengthens family priority by up to 6 points. Expected participants besides you: {family_count}. "
+               "The year advances even if nobody joins."),
     ]
     if age >= 16 and context.status in {"free", "unemployed"}:
         out.append(Choice(
@@ -81,17 +83,19 @@ def _choices(world: WorldState) -> list[Choice]:
                           f"Recorded savings: ${char.finances.liquid_savings:,.0f}; outstanding debt: ${char.finances.debt_principal:,.0f}.",
                           "Reduces the discretionary share of after-tax income above essentials from 70% to 30%; adds up to 1.5 stress points. No cash or income is created."))
     if context.status in {"free", "unemployed", "retired"}:
-        if contact_candidates(world, world.current_year, "social"):
+        groups = {"family": family, "social": participation(world, "social", menu=True)}
+        if any(row["status"] == "participates" for row in groups["social"][:3]):
             out.append(Choice("social_time","Make time for friends","social",
                               "You have existing living non-family contacts.",
-                              "Spends time with up to three existing contacts without assuming a reciprocal response."))
+                              "Only willing friends join. A declined outing is respected for the rest of the year."))
         # Stable bounded selection across both categories, never create a
         # person or relationship from a text request.
         for category in ("family","social"):
-            for rel in contact_candidates(world, world.current_year, category)[:2]:
-                target = rel.to_id
-                if len(f"bond:{target}") > 80:
-                    continue
+            # These are named choices only. Group turns retain their original roster.
+            willing = [r for r in groups[category] if r["status"] == "participates" and len(r["target_id"]) <= 75]
+            for row in willing[:2]:
+                target = row["target_id"]
+                rel = world.graph.get(char.id, target)
                 person = world.characters[target]
                 out.append(Choice(f"bond:{target}",f"Spend the year making time for {person.name}",category,
                                   f"Recorded outgoing trust: {rel.trust:.0f}/100.",
@@ -165,6 +169,10 @@ def describe(world: WorldState) -> dict[str, Any]:
     }
 
 
+class UnavailablePlan(ValueError):
+    """An earlier offer is no longer available. Release its queued reservation."""
+
+
 def run(world: WorldState, plan_id: str) -> tuple[YearResult, dict[str, Any]]:
     """Apply an offered plan atomically, including its pre-turn setup."""
     staged = world.model_copy(deep=True)
@@ -179,7 +187,7 @@ def _run_staged(world: WorldState, plan_id: str) -> tuple[YearResult, dict[str, 
         raise ValueError("Select a year-plan ID from the current card.")
     selected = next((c for c in _choices(world) if c.id == plan_id), None)
     if selected is None:
-        raise ValueError("Select a year-plan ID from the current card.")
+        raise UnavailablePlan("That plan is unavailable. Read the current year plan and choose again.")
     char = world.protagonist()
     before_path = life_paths.snapshot(world)
     prior_count = len(world.event_log)

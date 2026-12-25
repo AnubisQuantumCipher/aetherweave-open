@@ -29,7 +29,13 @@ const DB={
 };
 const bridge=`
 import json, sys, engine_case as engine
-mode, args=json.load(sys.stdin)
+size=int(sys.argv[1])
+if not 0 < size <= 3000000:
+    raise ValueError('invalid fixture length')
+payload=sys.stdin.buffer.read(size)
+if len(payload)!=size:
+    raise ValueError('truncated fixture')
+mode, args=json.loads(payload.decode('utf-8'))
 if mode=='apply':
     result=engine.apply(args, report_refusal=True)
     result.update(job_id=args['job_id'],base_revision=args['base_revision'])
@@ -43,7 +49,10 @@ print(json.dumps(result,allow_nan=False))
 `;
 const path=['../../../../src/','../../../chatgpt/','./'].map(x=>fileURLToPath(new URL(x,source))).join(':');
 function invoke(mode,args){
- const output=execFileSync('python',['-c',bridge],{input:JSON.stringify([mode,args]),
+ // A synchronous child must not depend on the parent closing a large stdin pipe.
+ const input=Buffer.from(JSON.stringify([mode,args]),'utf8');
+ assert.ok(input.length<=3000000);
+ const output=execFileSync('python',['-c',bridge,String(input.length)],{input,
   env:{...process.env,PYTHONPATH:path},timeout:3600000,maxBuffer:1500000});
  return JSON.parse(output);
 }
@@ -117,6 +126,9 @@ async function exercise(){
  await cancelPending(request,state,epoch);
  await roomRace(request,state,epoch,DB,owner);
  await schoolRead(request,state,epoch);
+ await respectRefusal(request,state,epoch);
+ await annualRefusal(request,state,epoch,owner);
+ await pendingKeep(request,state,epoch,owner);
 }
 
 async function schoolRead(request,state,epoch){
@@ -258,3 +270,92 @@ async function race(request,state,epoch){
  assert.equal(state().revision,5);
 }
 setImmediate(()=>exercise().finally(()=>database.close()));
+
+async function respectRefusal(request,state,epoch){
+ // Continue the same disposable seed 3 from age 10 to the observed adult refusal.
+ for(let i=0;i<8;i++){
+  const turn=(await request(true,'play_one_year',{epoch,revision:state().revision,choice_id:'drift'})).result;
+  assert.equal(turn.card.age,11+i);
+ }
+ const before=state();
+ const walk={target_id:'friend_0_of_prot_3',mode:'social',activities:['walk'],budget_cents:0};
+ const quote=(await request(false,'preview_living_moment',walk)).structuredContent;
+ assert.equal(quote.response,'decline');
+ assert.match(quote.feedback,/current relationship record/);
+ assert.deepEqual(state(),before);
+ const write={...walk,epoch,revision:before.revision,offer_digest:quote.offer_digest};
+ const declined=(await request(true,'living_moment_decide',write)).result;
+ assert.equal(declined.card.moment_receipt.response,'decline');
+ const saved=state();
+ assert.equal(saved.revision,before.revision+1);
+ const {target_id}=walk;
+ const contact=(await request(false,'inspect_contact',{target_id})).structuredContent;
+ assert.equal(contact.outing_boundary.event_index,declined.card.moment_receipt.event_index);
+ assert.deepEqual(contact.outing_options.modes,[]);
+ assert.equal((await request(false,'living_moment_decide',write)).isError,true);
+ assert.deepEqual(state(),saved);
+ const args={epoch,revision:saved.revision,target_id,action:'appreciate',evidence:null};
+ const result=(await request(false,'relationship_interact',args)).structuredContent;
+ assert.equal(result.card.relationship_receipt.impacts.trust_delta,1);
+ const final=state();
+ assert.equal(final.revision,saved.revision+1);
+ assert.equal((await request(true,'relationship_interact',args)).ok,false);
+ assert.deepEqual((await request(true,'relationship_scene',{target_id})).result.outing_boundary,contact.outing_boundary);
+ assert.deepEqual(state(),final);
+ console.log('PASS cross-surface refusal, appreciation, stale retry and boundary persistence');
+}
+
+async function pendingKeep(request,state,epoch,owner){
+ const start=(await request(true,'new_life',{epoch,revision:state().revision,seed:42})).result;
+ assert.equal(start.card.age,5);
+ const target_id='mother_of_prot_42';
+ const promise=(await request(true,'relationship_interact',{epoch,revision:start.revision,target_id,action:'make_promise',evidence:null})).result;
+ const evidence=promise.card.relationship_receipt.event_index;
+ const year=(await request(true,'play_one_year',{epoch,revision:promise.revision,choice_id:'drift'})).result;
+ const before=state(), job_id='d'.repeat(64);
+ const args={revision:year.revision,target_id,action:'keep_promise',evidence};
+ database.prepare("INSERT INTO jobs(owner,job_id,base_revision,action,args_json,status) VALUES (?,?,?,?,?,'pending')")
+  .run(owner,job_id,before.revision,'relationship_interact',JSON.stringify(args));
+ const pending=(await request(false,'relationship_scene',{target_id})).structuredContent;
+ assert.equal(pending.pending.job_id,job_id);
+ assert.deepEqual(pending.choices,[]);
+ assert.equal((await request(true,'retry_pending',{epoch,job_id})).result.status,'refused');
+ assert.deepEqual(state(),before);
+ assert.equal(database.prepare("SELECT COUNT(*) n FROM jobs WHERE owner=? AND status='pending'").get(owner).n,0);
+ const walk={target_id,activities:['walk'],mode:'social',budget_cents:0};
+ const q=(await request(false,'preview_living_moment',walk)).structuredContent;
+ assert.equal(q.response,'accept');
+ const done=(await request(true,'living_moment_decide',{epoch,...walk,revision:before.revision,offer_digest:q.offer_digest})).result;
+ const fresh={...args,revision:done.revision,epoch};
+ const kept=(await request(false,'relationship_interact',fresh)).structuredContent;
+ assert.equal(kept.card.relationship_receipt.impacts.social_completion_index,done.card.moment_receipt.event_index);
+ const final=state();
+ assert.equal(final.revision,before.revision+2);
+ assert.equal((await request(true,'relationship_interact',fresh)).ok,false);
+ assert.deepEqual(state(),final);
+ console.log('PASS old pending keep refused and released, fresh consent, exact acknowledgement and stale replay');
+}
+
+async function annualRefusal(request,state,epoch,owner){
+ const before=state(),plan_id='bond:friend_0_of_prot_3';
+ const site=(await request(true,'year_plan')).result;
+ const chat=(await request(false,'year_plan')).structuredContent;
+ for(const view of [site,chat])assert.equal(view.choices.some(c=>c.id===plan_id),false);
+ assert.deepEqual(state(),before);
+ const job_id='e'.repeat(64),args={revision:before.revision,plan_id};
+ database.prepare("INSERT INTO jobs(owner,job_id,base_revision,action,args_json,status) VALUES (?,?,?,?,?,'pending')")
+  .run(owner,job_id,before.revision,'play_planned_year',JSON.stringify(args));
+ assert.equal((await request(true,'retry_pending',{epoch,job_id})).result.status,'refused');
+ assert.deepEqual(state(),before);
+ assert.equal(database.prepare("SELECT COUNT(*) n FROM jobs WHERE owner=? AND status='pending'").get(owner).n,0);
+ const replacement={epoch,revision:before.revision,plan_id:'family_time'};
+ const turn=(await request(false,'play_planned_year',replacement)).structuredContent;
+ const info=turn.card.year_summary.participation;
+ assert.equal(info.rule,'annual_contact_v1');
+ assert.equal(info.event_index,turn.card.plan_receipt.path_evidence.event_index);
+ assert.equal(state().revision,before.revision+1);
+ const after=state();
+ assert.equal((await request(true,'play_planned_year',replacement)).ok,false);
+ assert.deepEqual(state(),after);
+ console.log('PASS unavailable legacy annual bond released, unrelated family choice and stale replay');
+}

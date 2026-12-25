@@ -47,7 +47,7 @@ def test_targeted_followup_does_not_guarantee_relationship_change():
 
 def test_exact_memory_year_and_direction_survive_reload():
     world = create_initial_world(42)
-    target = r.contacts(world)[0]["id"]
+    target = next(c["id"] for c in r.contacts(world) if c["age"] >= 5)
     unrelated = next(i["id"] for i in r.contacts(world) if i["id"] != target)
     event = r.interact(world, target, "make_promise")
     promise_index = len(world.event_log) - 1

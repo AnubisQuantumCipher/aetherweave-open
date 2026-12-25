@@ -58,12 +58,68 @@ def _records(world):
     return [(i,e) for i,e in enumerate(world.event_log[:MAX_EVENTS]) if e.origin == ORIGIN]
 
 
+TIME_TAG = "social_time_v1"
+TIME_INDEX = "social_completion_index"
+
+
+def _matches_time(promise, index, done, pair, year, completion):
+    # The caller validates the full request -> NPC response -> completion chain.
+    return (promise.origin == "rule:living_relationships" and promise.tags == ["living_relationship", "promise"]
+            and promise.actor_id == pair[0] and promise.involved == pair and promise.cause_id is None
+            and promise.year + 1 == year == promise.impacts.get("due_year") and index < completion - 2
+            and done.origin == ORIGIN and done.year == year and done.involved == pair
+            and done.tags[:3] == ["living_moment", "completed", "social"]
+            and done.tags[5:] == ["accept", "ready"])
+
+
+def _validate_time_links(events):
+    used = set()
+    resolutions = Counter(e.cause_id for e in events if e.origin == "rule:living_relationships"
+                          and e.tags[:1] == ["living_relationship"]
+                          and e.tags[1:2] in (["kept"], ["broken"], ["missed"], ["cancelled"]))
+    for i, event in enumerate(events):
+        marked = TIME_TAG in event.tags or TIME_INDEX in event.impacts
+        if event.origin != "rule:living_relationships" or event.tags[:2] != ["living_relationship", "kept"]:
+            if marked:
+                raise ValueError("Unexpected shared-time evidence")
+            continue
+        if not marked:
+            if event.title == "Promise kept through recorded outing":
+                raise ValueError("Missing shared-time evidence")
+            continue  # Historical keeps cannot establish a new outing.
+        source = event.cause_id
+        value = event.impacts.get(TIME_INDEX)
+        if (event.tags != ["living_relationship", "kept", TIME_TAG] or len(event.involved) != 2
+                or set(event.impacts) != {"trust_delta", "affection_delta", TIME_INDEX}
+                or not 0 <= event.impacts["trust_delta"] <= 8.000001
+                or not 0 <= event.impacts["affection_delta"] <= 6.500001
+                or event.actor_id != event.involved[0] or type(source) is not int
+                or type(value) not in (float, int) or not 0 <= source < value < i
+                or value != int(value) or value in used or resolutions[source] != 1
+                or not _matches_time(events[source], source, events[int(value)], event.involved, event.year, value)):
+            raise ValueError("Invalid or reused shared-time evidence")
+        used.add(value)
+
+
+def completed_time(world, target, source):
+    """Return one unused due-year social completion, never a preview or an intention."""
+    validate_committed_world(world)
+    events = world.event_log
+    pair = [world.protagonist_id, target]
+    if type(source) is not int or not 0 <= source < len(events) <= MAX_EVENTS:
+        raise ValueError("Invalid promise reference")
+    used = {e.impacts[TIME_INDEX] for e in events if TIME_INDEX in e.impacts}
+    return next((i for i, e in _records(world) if i not in used and
+                 _matches_time(events[source], source, e, pair, world.current_year, i)), None)
+
+
 def validate_committed_world(world: WorldState):
-    if any(e.origin==ORIGIN for e in world.event_log[MAX_EVENTS:]):
+    if any(e.origin == ORIGIN or TIME_TAG in e.tags or TIME_INDEX in e.impacts for e in world.event_log[MAX_EVENTS:]):
         raise ValueError("Moment exceeds evidence limit")
     rows = _records(world)
     # No new moment records can be created beyond the bounded evidence domain.
     if not rows:
+        _validate_time_links(world.event_log[:MAX_EVENTS])
         return
     all_rows = {i:e for i,e in rows}
     counts, pairs = Counter(), Counter()
@@ -123,6 +179,7 @@ def validate_committed_world(world: WorldState):
             seen.add(index+2)
     if seen!=set(all_rows):
         raise ValueError("Unpaired moment evidence")
+    _validate_time_links(world.event_log[:MAX_EVENTS])
 
 
 def status(world: WorldState):
@@ -135,6 +192,50 @@ def status(world: WorldState):
     return {"year":world.current_year,"remaining_proposals":max(0,MAX_PER_YEAR-used),"catalog":[
         {"id":a,"label":s[0],"cost_cents":s[1],"minutes":s[2]} for a,s in CATALOG.items()],
         "recent":recent[-8:],"note":"One bounded outing, not a new calendar clock. Read-only; preview exact sequence before confirming."}
+
+
+def relationship_barriers(edge):
+    """Shared social readiness checks on the contact's directed relationship."""
+    conditions = []
+    if edge.trust < 25:
+        conditions.append("trust is low")
+    if edge.affection < -10:
+        conditions.append("affection is strained")
+    if edge.conflict >= 55:
+        conditions.append("conflict is high")
+    return conditions
+
+
+def _decline_feedback(edge):
+    """Explain only active game checks. Never infer an NPC's motives."""
+    conditions = relationship_barriers(edge)
+    if not conditions:
+        return ""
+    return ("The current relationship record shows " + " and ".join(conditions)
+            + ". Recording a refusal uses one proposal, costs $0 and takes no outing time. "
+            "Give this person space for the rest of the year.")
+
+
+def outing_refusals(world: WorldState) -> dict[str, int]:
+    """First current-year response per contact, bounded by MAX_PER_YEAR."""
+    validate_committed_world(world)
+    refused = {}
+    for index, event in _records(world):
+        if (event.year == world.current_year and event.involved[0] == world.protagonist_id
+                and event.tags[1] == "response" and event.tags[5] == "decline"):
+            refused.setdefault(event.involved[1], index)
+    return refused
+
+
+def outing_boundary(world: WorldState, target: str) -> dict | None:
+    """A recorded no closes this pair's outings in either mode until year end."""
+    index = outing_refusals(world).get(target) if type(target) is str else None
+    if index is None:
+        return None
+    return {"event_index": index, "year": world.current_year,
+            "note": f"Outing declined in {world.current_year} (response #{index}). "
+                    "No more outings with this person this year. You can leave it here. "
+                    "A kind gesture does not imply agreement to a future outing."}
 
 
 def _participants(world: WorldState, target_id: str, mode: Mode):
@@ -164,6 +265,9 @@ def _participants(world: WorldState, target_id: str, mode: Mode):
 
 def outing_options(world: WorldState, target: str) -> dict:
     """Offer modes and age-appropriate activities. Preview still checks aggregate cost."""
+    boundary = outing_boundary(world, target)
+    if boundary:
+        return {"modes": [], "activities": [], "boundary": boundary}
     modes = []
     activities = []
     for mode in ("social", "date"):
@@ -178,9 +282,12 @@ def outing_options(world: WorldState, target: str) -> dict:
 
 
 def preview(world: WorldState,target_id: str,activities: list[Activity],mode: Mode,budget_cents: int):
-    specs=_agenda(activities);validate_committed_world(world)
+    specs=_agenda(activities)
     if type(budget_cents) is not int or not 0 <= budget_cents <= 100_000:
         raise ValueError("Invalid or unavailable outing proposal.")
+    boundary = outing_boundary(world, target_id)
+    if boundary:
+        raise ValueError(boundary["note"])
     player, npc, a, b, age, count = _participants(world, target_id, mode)
     p = world.protagonist_id
     cost=sum(s[1] for s in specs);minutes=sum(s[2] for s in specs)
@@ -191,8 +298,9 @@ def preview(world: WorldState,target_id: str,activities: list[Activity],mode: Mo
         raise ValueError("The agenda exceeds the player-approved fictional budget or available savings.")
     openness,_,extraversion,_,_=npc.traits.to_ocean_unit()
     pref=(openness+extraversion)/2
-    if b.trust<25 or b.affection<-10 or b.conflict>=55:
-        response,reason="decline","low_trust"
+    feedback = _decline_feedback(b)
+    if feedback:
+        response, reason = "decline", "relationship_boundary"
     elif "gym" in activities and (npc.health.vitality<40 or player.health.vitality<40):
         response,reason="alternative","needs_rest"
     elif ("museum" in activities and openness<0.25 or "movie" in activities and pref<0.2):
@@ -205,6 +313,8 @@ def preview(world: WorldState,target_id: str,activities: list[Activity],mode: Mo
            "payer":"player for both","response":response,"reason":reason,
            "alternative_activities":["walk"] if response=="alternative" else [],
            "remaining_proposals":MAX_PER_YEAR-count}
+    if feedback:
+        offer["feedback"] = feedback
     offer["offer_digest"]=_digest([offer,world.seed,len(world.event_log),cash,
         b.trust,b.affection,b.conflict,a.trust,npc.traits.model_dump(),
         player.health.model_dump(),npc.health.model_dump(),world.relationship_journey.digest() if world.relationship_journey else None])
@@ -217,6 +327,10 @@ def decide(world: WorldState,target_id:str,activities:list[Activity],mode:Mode,b
         raise ValueError("Stale or altered moment offer; preview again.")
     p=world.protagonist_id;n=target_id;year=world.current_year
     response=offer["response"];reason=offer["reason"];name=world.characters[n].name
+    # Preserve the legacy wire vocabulary. The old aggregate code does
+    # not identify which checks fired. Only the fresh forecast does.
+    if response == "decline":
+        reason = "low_trust"
     agenda=", then ".join(offer["labels"])
     def append(phase,actor,cause,desc,impacts=None):
         i=len(world.event_log)
@@ -227,7 +341,7 @@ def decide(world: WorldState,target_id:str,activities:list[Activity],mode:Mode,b
     request=append("request",p,None,f"You invited {name} to {agenda}.",
                    {"quoted_cents":float(offer["quoted_cents"]),"minutes":float(offer["minutes"])})
     answer=append("response",n,request,f"{name} "+("accepted the exact outing." if response=="accept" else
-        "declined the outing." if response=="decline" else "suggested a different outing; a new proposal is needed."))
+        "declined the outing. No time or money spent. Give them space this year." if response=="decline" else "suggested a different outing; a new proposal is needed."))
     if response!="accept":
         validate_committed_world(world)
         return world.event_log[answer]

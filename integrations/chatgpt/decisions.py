@@ -245,9 +245,15 @@ def _relationship_interact(state, next_revision, revision: Revision, target_id: 
     if state.legacy is not None or (state.favor is not None and state.favor.offered):
         raise DecisionRefused("Resolve the pending family decision first.")
     staged = world.model_copy(deep=True)
-    event = relationships.interact(staged, target_id, action, evidence)
+    try:
+        event = relationships.interact(staged, target_id, action, evidence)
+    except ValueError as exc:
+        raise DecisionRefused(str(exc)) from exc
     state.world, state.revision, state.story = staged, next_revision, event.description
-    return _card(state)
+    return {**_card(state), "relationship_receipt": {
+        "event_index": len(staged.event_log) - 1, "year": event.year,
+        "target_id": target_id, "action": action, "cause_id": event.cause_id,
+        "impacts": dict(event.impacts), "note": "Recorded changes only. No future agreement implied."}}
 
 
 def _play_planned_year(state, next_revision, revision: Revision, plan_id: Annotated[str, Field(max_length=80)]) -> dict[str, Any]:
@@ -259,7 +265,10 @@ def _play_planned_year(state, next_revision, revision: Revision, plan_id: Annota
         raise DecisionRefused("Resolve the pending family decision before advancing time.")
     staged = world.model_copy(deep=True)
     staged.schema_version = 2
-    result, receipt = planning.run(staged, plan_id)
+    try:
+        result, receipt = planning.run(staged, plan_id)
+    except planning.UnavailablePlan as exc:
+        raise DecisionRefused(str(exc)) from exc
     state.favor = advance_favor(staged, state.favor)
     state.world, state.revision, state.story = staged, next_revision, result.narrative
     if state.favor is not None and state.favor.offered:
@@ -443,7 +452,19 @@ def living_moment_preview_for(state, target_id, activities, mode, budget_cents):
     world = _current(state, state.revision)
     if _card(state)["stage"] != "playing":
         raise DecisionRefused("Resolve the current family decision first.")
-    return {**moments.preview(world,target_id,activities,mode,budget_cents),"revision":state.revision}
+    result = {**moments.preview(world,target_id,activities,mode,budget_cents),"revision":state.revision}
+    if result["response"] == "decline":
+        result.update(predicted_spend_cents=0, predicted_outing_minutes=0)
+        scene = contact_read(state, target_id, "")
+        actions = {choice["id"]: choice for choice in scene["choices"]}
+        for key in ("close_promise", "apologize", "appreciate"):
+            if key in actions:
+                result["contact_option"] = {
+                    "tool": "inspect_contact", "target_id": target_id, "choice": actions[key],
+                    "note": "You can leave this preview without sending an invitation. "
+                            "This separate choice is free and takes no year. It cannot secure agreement."}
+                break
+    return result
 
 
 def _living_moment_decide(state,next_revision,revision,target_id,activities,mode,budget_cents,offer_digest):
@@ -596,6 +617,11 @@ def _validate(old, new, action, args, expected):
     cutoff = person.death_year if person.death_year is not None else w.current_year
     require(0 <= cutoff - person.birth_year <= 200, "Invalid session age")
     validate_lives(new)
+    if action == "relationship_interact":
+        replay = old.world.model_copy(deep=True)
+        event = relationships.interact(replay, args["target_id"], args["action"], args.get("evidence"))
+        require(replay.model_dump() == w.model_dump() and new.story == event.description,
+                "Relationship settlement differs from the offered action")
     if action in {"start_life", "new_life"}:
         from aetherweave.models.money import verify_snapshot, verify_transition
         verify_snapshot(w, canonical=True)
@@ -742,5 +768,11 @@ def execute(state, action, args):
     card = _WRITERS[action](state, expected[1], **args)
     _validate(old, state, action, args, expected)
     require(all(card.get(k) == v for k, v in _card(state).items()), "Card and final state disagree")
+    if action in {"play_one_year", "play_planned_year"}:
+        from aetherweave.simulation.annual_choices import participation_receipt
+        plan = args["choice_id"] if action == "play_one_year" else args["plan_id"]
+        contacts = participation_receipt(old.world, state.world, plan)
+        if contacts:
+            card["year_summary"]["participation"] = contacts
     state._permit = (old.payloads(), state.payloads())
     return card

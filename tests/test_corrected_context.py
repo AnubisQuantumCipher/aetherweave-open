@@ -17,7 +17,7 @@ def adult(seed=42, version=2):
 
 def test_terminal_year_closes_after_living_events_and_preserves_evidence(monkeypatch):
     w = adult()
-    target = living_relationships.contacts(w)[0]["id"]
+    target = next(c["id"] for c in living_relationships.contacts(w) if c["age"] >= 5)
     living_relationships.interact(w, target, "make_promise")
     source_index = len(w.event_log)-1
     monkeypatch.setattr(engine, "mortality_probability", lambda *a, **k: 1.0)

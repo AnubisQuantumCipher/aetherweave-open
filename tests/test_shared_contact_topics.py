@@ -133,6 +133,11 @@ def test_player_promise_is_not_an_npc_offer(family):
     world, target, _ = family
     living_relationships.interact(world, target, "make_promise")
     world.current_year += 1
+    from aetherweave.simulation import living_moments as moments
+    args = (target, ["walk"], "social", 0)
+    quote = moments.preview(world, *args)
+    assert quote["response"] == "accept"
+    moments.decide(world, *args, quote["offer_digest"])
     view = conversational.contact_brief(world, 10, target, "my promise")
     assert "You promised" in view["reply"] and "npc_offer" not in view
     assert living_relationships.scene(world, target, "Did you promise me?")["topic_context"] is None

@@ -2,7 +2,6 @@
 from pathlib import Path
 import sys
 import json
-import hashlib
 import pytest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'integrations/sites/native/source'),str(ROOT/'integrations/chatgpt'),str(ROOT/'src')]
@@ -47,6 +46,10 @@ def develop(c):
     assert api.relationship_journey_status()['stage']=='dating'
     c=api.relationship_interact(c['revision'],TARGET,'make_promise',None)
     c=api.play_one_year(c['revision'],'drift')
+    args = (TARGET, ["walk"], "social", 0)
+    q = api.preview_living_moment(*args)
+    assert q["response"] == "accept"
+    c = api.living_moment_decide(c["revision"], *args, q["offer_digest"])
     k=next(q for q in api.relationship_scene(TARGET)['choices'] if q['id']=='keep_promise')
     c=api.relationship_interact(c['revision'],TARGET,'keep_promise',k['evidence'])
     p=api.preview_relationship_journey(TARGET,'commit_relationship');assert p['response']=='accept'

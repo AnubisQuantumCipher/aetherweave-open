@@ -84,6 +84,13 @@ function yearText(summary){
   summary.next_cursor?'More events are available in the life journal.':null,
   'Cash '+amountText(f.cash_open_cents)+' → '+amountText(f.cash_close_cents)+
   ' · Debt '+amountText(f.debt_open_cents)+' → '+amountText(f.debt_close_cents)];
+ const participation=summary.participation;
+ if(participation?.rule==='annual_contact_v1'&&participation.year===summary.from_year){
+  const names=participation.contacts.filter(c=>c.status==='participates').map(c=>c.name);
+  lines.push('Shared time #'+participation.event_index+' · '+(names.length?names.join(', '):'No participants'));
+  for(const c of participation.contacts)if(c.status==='prior_refusal')
+   lines.push(c.name+' · respected response #'+c.response_index+' · no further request');
+ }
  const paid=f.inventory_count_v1;
  if(paid)lines.push('Inventory job #'+paid.step_index+' · Already paid '+goalMoney(paid.task_net_cents)+
   ' after withholding '+goalMoney(paid.withheld_cents)+' · '+paid.note,
@@ -115,6 +122,11 @@ function render(result){
  current=result.card??result;
  const first=current.stage==='start',pending=Boolean(result.pending);
  resetSection(first?'Begin your story':current.name+' · age '+current.age+' · '+current.year,first?'Your account has no saved life. Start one when you are ready.':(current.story??'')+(current.ruleset_version===1?'\\n\\n'+current.ruleset_notice:''));
+ const receipt=current.relationship_receipt;
+ if(receipt&&receipt.year===current.year){
+  const delta=v=>Number.isFinite(v)?(v>0?'+':'')+v.toFixed(2):'unknown';
+  $('story').textContent+=goalNL+goalNL+'Recorded #'+receipt.event_index+' · Trust '+delta(receipt.impacts.trust_delta)+' · Affection '+delta(receipt.impacts.affection_delta)+goalNL+receipt.note;
+ }
  if(current.year_summary&&current.year_summary.revision===current.revision)$('story').textContent+=goalNL+goalNL+yearText(current.year_summary);
  $('navigation').hidden=first;$('contacts').hidden=first||pending;$('goal').hidden=first||pending;$('family').hidden=first||pending;$('plan').hidden=(!['playing','ended'].includes(current.stage))||pending;
  $('journal').hidden=first||pending;$('recap').hidden=first||pending;$('ambient').hidden=current.stage!=='playing'||pending;
@@ -156,6 +168,8 @@ function renderContacts(data){
 function renderScene(x,id){
  if(x.pending){resetSection('Decision pending','Refresh your saved life before choosing another action.');return;}
  resetSection(x.name,'Simulated reply · '+x.reply+(x.topic_note?goalNL+x.topic_note:'')+'\\n\\n'+(x.memories??[]).map(m=>m.year+': '+m.description+' ['+m.scope+']').join('\\n'));
+ if(x.promise_note)$('story').textContent+=goalNL+goalNL+x.promise_note;
+ if(x.outing_boundary)$('story').textContent+=goalNL+goalNL+x.outing_boundary.note;
  if(x.trust_note){$('story').textContent+=goalNL+goalNL+x.trust_note;for(const t of x.trust_history??[])$('story').textContent+=goalNL+t.year+': '+(t.delta_trust>0?'+':'')+t.delta_trust+' trust ('+t.delta_kind.replaceAll('_',' ')+') '+(t.event_index==null?'':'evidence #'+t.event_index);if(x.next_step)$('story').textContent+=goalNL+'Available next step: '+x.next_step.label;}
  button('Inspect recorded trust',()=>read('inspect_contact',{target_id:id},v=>renderScene(v,id)),true);
  const input=document.createElement('input');input.maxLength=200;input.placeholder='Ask about a memory';input.setAttribute('aria-label','Memory topic');$('choices').append(input);
@@ -387,8 +401,13 @@ function renderMomentStatus(x){
 function renderMomentPreview(x){
  if(x.pending){resetSection('A decision is pending','No outing can be offered.');return;}
  if(x.error){resetSection('Outing unavailable',x.error);return;}goalFresh(x);
- resetSection('Living moment · preview',[x.participant_name,(x.labels??[]).join(' → '),'Fictional total: $'+(x.quoted_cents/100).toFixed(2)+' · '+x.minutes+' min','Predicted response until confirmed · '+x.response+' · '+x.reason.replaceAll('_',' '),x.alternative_activities?.length?'Suggested different outing: '+x.alternative_activities.join(', '):'',x.note].filter(Boolean).join(goalNL));
+ resetSection('Living moment · preview',[x.participant_name,(x.labels??[]).join(' → '),'Quoted outing · $'+(x.quoted_cents/100).toFixed(2)+' · '+x.minutes+' min',x.response==='decline'?'If recorded · $0.00 spent · 0 minutes together':'','Predicted response until confirmed · '+x.response,x.feedback??x.reason.replaceAll('_',' '),x.alternative_activities?.length?'Suggested different outing: '+x.alternative_activities.join(', '):'',x.note].filter(Boolean).join(goalNL));
  if(x.offer_digest)button('Confirm exact outing and response',()=>{try{goalFresh(x);if(confirm('Record this exact fictional response and, if accepted, spend $'+(x.quoted_cents/100).toFixed(2)+'? No year advances.'))run('living_moment_decide',{revision:x.revision,target_id:x.target_id,activities:x.activities,mode:x.mode,budget_cents:x.budget_cents,offer_digest:x.offer_digest});}catch(e){$('status').textContent=e.message;}},false);
+ const option=x.contact_option;
+ if(option?.tool==='inspect_contact'&&option.target_id===x.target_id&&x.response==='decline'){
+  $('story').textContent+=goalNL+option.note;
+  button('Review free option · '+option.choice.label,()=>openScene(x.target_id),true);
+ }
  button('Return to contact',()=>openScene(x.target_id),true);
 }
 function goalFresh(x){if(x.epoch!==current?.epoch||x.revision!==current?.revision)throw Error('Saved world changed. Refresh before choosing again.');}

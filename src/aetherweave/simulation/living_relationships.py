@@ -17,15 +17,16 @@ MAX_EVENTS = 20_000
 MAX_CONTACTS = 12
 MAX_MEMORIES = 6
 MAX_PENDING = 8
-ACTIONS = ("appreciate", "apologize", "make_promise", "keep_promise", "break_promise", "gift_support")
+ACTIONS = ("appreciate", "apologize", "make_promise", "keep_promise", "close_promise", "break_promise", "gift_support")
 RESOLVED = {"kept", "broken", "missed", "cancelled"}
 LABELS = {
     "appreciate": "Tell them you appreciate them",
     "apologize": "Apologize for a recorded hurt",
-    "make_promise": "Promise to spend meaningful time together next year",
-    "keep_promise": "Keep your promise by spending meaningful time together",
+    "make_promise": "Promise to make time next year (requires a completed social outing, no agreement yet)",
+    "keep_promise": "Acknowledge time already spent together",
+    "close_promise": "Close without meeting (no penalty or relationship points)",
     "break_promise": "Tell them you cannot keep your promise",
-    "gift_support": "Give them $50 from your fictional savings",
+    "gift_support": "Give $50 from your fictional savings (no relationship points or agreement)",
 }
 
 
@@ -337,10 +338,25 @@ def _open_for(world: WorldState, target: str, pending: dict[int, Event]) -> list
 
 def _hurt(world: WorldState, target: str) -> int | None:
     actor = world.protagonist_id
-    apologized = {e.cause_id for e in _ledger(world) if _kind(e) == "apologize"}
+    from collections import Counter
+
+    ledger = _ledger(world)
+    apologized = {e.cause_id for e in ledger if _kind(e) == "apologize"}
+    resolutions = Counter(e.cause_id for e in ledger if _kind(e) in RESOLVED)
     for i in range(len(world.event_log) - 1, -1, -1):
         e = world.event_log[i]
-        if i not in apologized and e.involved == [actor, target] and _kind(e) in {"broken", "missed"}:
+        if i in apologized or _kind(e) not in {"broken", "missed"}:
+            continue
+        source = e.cause_id
+        if type(source) is not int or not 0 <= source < i or resolutions[source] != 1:
+            continue
+        promise = ledger[source]
+        if (e.actor_id == promise.actor_id == actor and e.involved == promise.involved == [actor, target]
+                and promise.tags == ["living_relationship", "promise"] and promise.origin == ORIGIN
+                and promise.cause_id is None and promise.impacts.get("due_year") == promise.year + 1
+                and e.tags == ["living_relationship", _kind(e)]
+                and promise.year < e.year <= world.current_year
+                and (e.year == promise.year + 1 or _kind(e) == "missed")):
             return i
     return None
 
@@ -353,7 +369,7 @@ def _spent(world: WorldState, target: str) -> bool:
     )
 
 
-def _reply(active: bool, trust: float, affection: float, extraversion: float, topic: str,
+def _reply(world: WorldState, active: bool, trust: float, affection: float, extraversion: float, topic: str,
            context: dict[str, Any] | None) -> str:
     if not active:
         reply = "This person is no longer available for a conversation. The shared history remains."
@@ -382,9 +398,12 @@ def _reply(active: bool, trust: float, affection: float, extraversion: float, to
             reply = (f"{child} was born in {context['year']}. That entry doesn’t say how things are going now. "
                      "What part of welcoming a new family member would you like to talk about?")
         elif context["scope"] == "shared_event" and context["kind"] == "promise":
-            reply = "You promised time together. What would you like to do about it?"
+            reply = "You promised to make time. That leaves the choice to both of us."
         elif context["scope"] == "shared_event" and context["kind"] == "kept":
-            reply = "You made time for me. What part of that time stands out to you?"
+            from .living_moments import TIME_TAG
+            linked = TIME_TAG in world.event_log[context["event_index"]].tags
+            reply = ("You made time for me. What did that commitment mean to you?" if linked else
+                     "The record marks your promise as kept. What did that commitment mean to you?")
         elif context["scope"] == "shared_event" and context["kind"] in {"broken", "missed"}:
             reply = "That time together fell through. What would you like me to understand?"
         elif context["scope"] == "parent_generation_event":
@@ -410,7 +429,7 @@ def scene(world: WorldState, target: str, topic: str = "", *, memory_year: int |
     memories, context = _memories(world, target, topic, memory_year)
     trust = rel.trust if rel else 40.0
     affection = rel.affection if rel else 0.0
-    reply = _reply(active, trust, affection, npc.traits.extraversion, topic, context)
+    reply = _reply(world, active, trust, affection, npc.traits.extraversion, topic, context)
     sources = context.get("sources") if context else None
     primary = sources[0] if sources else context
     direct_commitments = [(i, e) for i, e in enumerate(_ledger(world))
@@ -420,19 +439,36 @@ def scene(world: WorldState, target: str, topic: str = "", *, memory_year: int |
     summary = (f"{kept} commitment(s) kept and {failed} broken or missed between you two."
                if direct_commitments else "No resolved commitment between you two is recorded yet.")
     options: list[dict[str, Any]] = []
+    followup = {}
     if active and not _spent(world, target):
         if promises:
             i, e = promises[0]
             due = int(e.impacts["due_year"])
             if world.current_year == due:
-                options.extend({"id": k, "label": LABELS[k], "evidence": i} for k in ("keep_promise", "break_promise"))
+                from .living_moments import completed_time
+                done = completed_time(world, target, i)
+                if done is None:
+                    followup["promise_note"] = (
+                        f"Your promise #{i} is due. Only an accepted, completed social outing this year "
+                        "counts. You can close it without asking or losing trust. "
+                        "Leaving it unresolved can count as missed.")
+                    options.append({"id": "close_promise", "label": LABELS["close_promise"], "evidence": i})
+                else:
+                    followup["promise_note"] = (
+                        f"Social outing #{done} is complete. Acknowledge it for promise #{i} before advancing. "
+                        "No additional time or money will be spent.")
+                    options.append({"id": "keep_promise", "label": f"{LABELS['keep_promise']} (outing #{done})",
+                                    "evidence": i, "completion_index": done})
+                options.append({"id": "break_promise", "label": LABELS["break_promise"], "evidence": i})
             elif world.current_year < due:
                 options.append({"id": "break_promise", "label": LABELS["break_promise"], "evidence": i})
         else:
             options.append({"id": "appreciate", "label": LABELS["appreciate"], "evidence": None})
             hurt = _hurt(world, target)
             if hurt is not None:
-                options.append({"id": "apologize", "label": LABELS["apologize"], "evidence": hurt})
+                year = world.event_log[hurt].year
+                options.append({"id": "apologize", "label": f"Apologize for the unkept promise in {year} (#{hurt})",
+                                "evidence": hurt})
             player = world.protagonist()
             balance = player.finances.liquid_savings
             recipient = npc.finances.liquid_savings
@@ -440,7 +476,9 @@ def scene(world: WorldState, target: str, topic: str = "", *, memory_year: int |
                     and math.isfinite(recipient) and abs(recipient) <= 1e12
                     and balance-(balance-50.0)==50.0 and (recipient+50.0)-recipient==50.0):
                 options.append({"id": "gift_support", "label": LABELS["gift_support"], "evidence": None})
-            if len(pending) < MAX_PENDING and trust >= 15:
+            if (len(pending) < MAX_PENDING and trust >= 15 and rel is not None
+                    and world.graph.get(actor, target) is not None
+                    and max(npc.birth_year, player.birth_year) + 5 <= world.current_year + 1):
                 options.append({"id": "make_promise", "label": LABELS["make_promise"], "evidence": None})
     from aetherweave.simulation import relationship_journey as journey
     from aetherweave.simulation import shared_ambitions as ambition
@@ -452,7 +490,13 @@ def scene(world: WorldState, target: str, topic: str = "", *, memory_year: int |
     invitation_blocker = journey.invitation_blocker(world, target)
     goal_blocker = ambition.participant_blocker(world, target)
     outings = outing_options(world, target)
-    followup = {}
+    boundary = outings.pop("boundary", None)
+    if boundary:
+        followup["outing_boundary"] = boundary
+        # Do not offer a new promise of shared time after a refusal.
+        options = [item for item in options if item["id"] != "make_promise"]
+        if any(item["id"] == "close_promise" for item in options):
+            followup["promise_note"] = "You can close the promise now. It will also close without penalty at year end."
     if context and active and rel and trust >= 30 and affection >= -10 and rel.conflict < 55:
         activity = {"bullying": "walk", "birth": "park"}.get(_topic_request(topic)[0])
         if len(context.get("sources", [])) == 2:
@@ -498,9 +542,12 @@ def _emit(world: WorldState, actor: str, target: str, kind: str, summary: str,
     old = world.graph.get(target, actor)
     before_aff = old.affection if old else 0.0
     before_trust = old.trust if old else 40.0
-    rel = world.graph.update_from_event(target, actor, when, ORIGIN,
-                                        affection, trust, summary)
-    impacts = {"affection_delta": rel.affection - before_aff, "trust_delta": rel.trust - before_trust}
+    # A transfer cannot create a reciprocal edge, reset neglect or buy points.
+    if kind == "gift_support":
+        impacts = {"affection_delta": 0.0, "trust_delta": 0.0}
+    else:
+        rel = world.graph.update_from_event(target, actor, when, ORIGIN, affection, trust, summary)
+        impacts = {"affection_delta": rel.affection - before_aff, "trust_delta": rel.trust - before_trust}
     if due is not None:
         impacts["due_year"] = float(due)
     event = Event(year=when, category="social", title=kind.replace("_", " ").title(),
@@ -534,14 +581,35 @@ def interact(world: WorldState, target: str, action: str, evidence: int | None =
         if len(_ledger(world)) >= MAX_EVENTS:
             raise ValueError("Relationship evidence capacity reached.")
         world.protagonist().finances.transfer_to(npc.finances, 5000, donor_id=actor, recipient_id=target)
-        event = _emit(world, actor, target, action, f"You gave {name} $50 from your fictional savings.", 2.0 * warmth, 3.0)
+        event = _emit(world, actor, target, action, f"You gave {name} $50 from your fictional savings.", 0.0, 0.0)
         event.impacts["gift_amount"] = 50.0
         return event
     if action == "make_promise":
-        return _emit(world, actor, target, "promise", f"You promised to spend meaningful time with {name} next year.", 1.0, 0.0, due=world.current_year + 1)
+        return _emit(world, actor, target, "promise", f"You promised to make time for {name} next year. No outing has been agreed through this promise.", 1.0, 0.0, due=world.current_year + 1)
+    if action == "close_promise":
+        return _close_without_meeting(world, actor, target, evidence, world.current_year)
     if action == "keep_promise":
-        return _emit(world, actor, target, "kept", f"You kept your promise and spent meaningful time with {name}.", 5.0 * warmth, 8.0, evidence)
+        from .living_moments import TIME_INDEX, TIME_TAG
+        done = next(c["completion_index"] for c in view["choices"] if c["id"] == action)
+        event = _emit(world, actor, target, "kept",
+                      f"You kept your promise to {name} through the recorded outing #{done}.",
+                      5.0 * warmth, 8.0, evidence)
+        event.title = "Promise kept through recorded outing"
+        event.tags.append(TIME_TAG)
+        event.impacts[TIME_INDEX] = float(done)
+        return event
     return _emit(world, actor, target, "broken", f"You told {name} that you would not keep your promise.", -3.0, -6.0, evidence)
+
+
+def _close_without_meeting(world, actor, target, source, year):
+    if len(_ledger(world)) >= MAX_EVENTS:
+        raise ValueError("Relationship evidence capacity reached.")
+    event = Event(year=year, category="social", title="Promise closed",
+                  description=f"Promise #{source} closed without counting shared time or changing trust.",
+                  involved=[actor, target], actor_id=actor, tags=["living_relationship", "cancelled"],
+                  origin=ORIGIN, cause_id=source, impacts={"trust_delta": 0.0, "affection_delta": 0.0})
+    world.event_log.append(event)
+    return event
 
 
 def settle_promises(world: WorldState, *, completed_year: int | None = None) -> list[Event]:
@@ -575,6 +643,13 @@ def settle_promises(world: WorldState, *, completed_year: int | None = None) -> 
             world.event_log.append(event)
             results.append(event)
         elif when + 1 > int(e.impacts["due_year"]):
+            from .living_moments import ORIGIN as MOMENT_ORIGIN, validate_committed_world
+            if any(row.origin == MOMENT_ORIGIN and row.involved == [actor, target]
+                   and row.year == when and row.tags[1:2] == ["response"] and row.tags[5:6] == ["decline"]
+                   for row in _ledger(world)):
+                validate_committed_world(world)
+                results.append(_close_without_meeting(world, actor, target, i, when))
+                continue
             name = world.characters[target].name
             results.append(_emit(world, actor, target, "missed",
                                  f"You missed your commitment to {name}.", -4.0, -8.0, i, event_year=when))

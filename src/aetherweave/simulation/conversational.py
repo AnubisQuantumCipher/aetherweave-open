@@ -254,6 +254,10 @@ def contact_brief(world: WorldState, revision: int, target_id: str, topic: str =
             "consents":[c.model_dump() for c in term.consents],"closed_event_index":goal.closed_event_index,
             "note":"Recorded terms and consent only; current private funds are not asserted as NPC knowledge."}}
     suggestion = f"One available next step: {next_step['label']}. " if next_step else ""
+    if "promise_note" in view:
+        suggestion = view["promise_note"] + " " + suggestion
+    if "outing_boundary" in view:
+        suggestion = view["outing_boundary"]["note"] + " " + suggestion
     if "topic_preview" in view:
         activity = view["topic_preview"]["args"]["activities"][0]
         outing = {"walk": "a walk together", "park": "time together at the park"}[activity]

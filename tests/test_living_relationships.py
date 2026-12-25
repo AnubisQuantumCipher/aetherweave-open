@@ -7,7 +7,7 @@ from aetherweave.simulation import living_relationships as r
 
 def fixture():
     w = create_initial_world(42)
-    target = r.contacts(w)[0]["id"]
+    target = "mother_of_prot_42"
     return w, target
 
 
@@ -37,6 +37,11 @@ def test_promise_keep_roundtrip_exact_once():
         r.interact(w, t, "make_promise")
     w = WorldState.model_validate_json(w.model_dump_json())
     w.current_year += 1
+    from aetherweave.simulation import living_moments as moments
+    args = (t, ["walk"], "social", 0)
+    quote = moments.preview(w, *args)
+    assert quote["response"] == "accept"
+    moments.decide(w, *args, quote["offer_digest"])
     before = w.graph.get(t, w.protagonist_id).trust
     with pytest.raises(ValueError):
         r.interact(w, t, "keep_promise", True)

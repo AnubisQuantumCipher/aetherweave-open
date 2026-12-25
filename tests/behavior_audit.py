@@ -125,7 +125,7 @@ class InterruptedAgent:
 
 def focused_checks():
     w = create_initial_world(42)
-    target = social.contacts(w)[0]["id"]
+    target = next(c["id"] for c in social.contacts(w) if c["age"] >= 5)
     social.interact(w, target, "make_promise")
     default_director(w).run_year(None)
     result = default_director(w).run_year(None)

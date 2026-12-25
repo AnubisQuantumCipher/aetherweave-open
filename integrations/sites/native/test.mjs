@@ -31,22 +31,26 @@ const html=await mf.dispatchFetch('http://localhost/');assert.match(await html.t
 
 const who='synthetic-relationship', who2='synthetic-unrelated';
 const st=ok(await call('start_life',{seed:42},who));const contacts=ok(await call('relationship_contacts',{},who));
-assert.equal(contacts.revision,1);const target=contacts.contacts[0].id;const scene=ok(await call('relationship_scene',{target_id:target,topic:'history'},who));assert.equal(scene.revision,1);
+assert.equal(contacts.revision,1);const target='mother_of_prot_42';assert.ok(contacts.contacts.some(c=>c.id===target));const scene=ok(await call('relationship_scene',{target_id:target,topic:'history'},who));assert.equal(scene.revision,1);
 assert.equal(ok(await call('show_life_card',{},who)).card.revision,1);
 denied(await call('relationship_scene',{target_id:target},who2));denied(await call('relationship_interact',{revision:1,target_id:target,action:'keep_promise',evidence:0},who));
 const promise=ok(await call('relationship_interact',{revision:1,target_id:target,action:'make_promise',evidence:null},who));assert.equal(promise.status,'completed');assert.equal(promise.revision,2);assert.equal(promise.card.year,st.card.year);
 denied(await call('relationship_interact',{revision:1,target_id:target,action:'make_promise',evidence:null},who));
 const ps=ok(await call('relationship_scene',{target_id:target},who));assert.equal(ps.pending_promises.length,1);const proof=ps.pending_promises[0].event_index;
 assert.equal(ps.choices.length,0);const year=ok(await call('play_one_year',{revision:2,choice_id:'drift'},who));assert.equal(year.revision,3);
+denied(await call('relationship_interact',{revision:3,target_id:target,action:'keep_promise',evidence:proof},who));
+const walkArgs={target_id:target,activities:['walk'],mode:'social',budget_cents:0};
+const walkQuote=ok(await call('preview_living_moment',walkArgs,who));assert.equal(walkQuote.response,'accept');
+assert.equal(ok(await call('living_moment_decide',{...walkArgs,revision:3,offer_digest:walkQuote.offer_digest},who)).revision,4);
 const due=ok(await call('relationship_scene',{target_id:target},who));assert.ok(due.choices.some(c=>c.id==='keep_promise'&&c.evidence===proof));
-denied(await call('relationship_interact',{revision:3,target_id:target,action:'keep_promise',evidence:proof+1},who));
-const kept=ok(await call('relationship_interact',{revision:3,target_id:target,action:'keep_promise',evidence:proof},who));assert.equal(kept.revision,4);assert.equal(kept.card.year,year.card.year);
+denied(await call('relationship_interact',{revision:4,target_id:target,action:'keep_promise',evidence:proof+1},who));
+const kept=ok(await call('relationship_interact',{revision:4,target_id:target,action:'keep_promise',evidence:proof},who));assert.equal(kept.revision,5);assert.equal(kept.card.year,year.card.year);
 const after=ok(await call('relationship_scene',{target_id:target,topic:'promise'},who));assert.equal(after.pending_promises.length,0);assert.equal(after.reflection.kept,1);assert.ok(after.memories.some(m=>m.kind==='kept'&&m.cause_id===proof));
 const viaWeb=await web('relationship_scene',{target_id:target,topic:'promise'},who);assert.equal(viaWeb.status,200);assert.equal((await viaWeb.json()).result.reflection.kept,1);
-denied(await call('relationship_interact',{revision:4,target_id:target,action:'keep_promise',evidence:proof},who));
+denied(await call('relationship_interact',{revision:5,target_id:target,action:'keep_promise',evidence:proof},who));
 console.log('PASS living relationship read, explicit promise, yearly due, kept, provenance, stale and wrong proof refusal, browser continuity');
-const tree=ok(await call('family_tree',{},who));assert.equal(tree.revision,4);assert.ok(tree.nodes.some(n=>n.is_player));assert.ok(tree.nodes.length<=48);
-const feed=ok(await call('world_updates',{after:-1},who));assert.equal(feed.revision,4);assert.ok(feed.events.some(e=>e.kind==='kept'&&e.cause_id===proof));
+const tree=ok(await call('family_tree',{},who));assert.equal(tree.revision,5);assert.ok(tree.nodes.some(n=>n.is_player));assert.ok(tree.nodes.length<=48);
+const feed=ok(await call('world_updates',{after:-1},who));assert.equal(feed.revision,5);assert.ok(feed.events.some(e=>e.kind==='kept'&&e.cause_id===proof));
 const quiet=ok(await call('world_updates',{after:feed.cursor},who));assert.equal(quiet.events.length,0);
 const resource=await mf.dispatchFetch('http://localhost/mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:900,method:'resources/read',params:{uri:'ui://aetherweave/turn.html'}})});const rd=await resource.json();assert.match(rd.result.contents[0].text,/Family tree/);assert.equal(rd.result.contents[0].mimeType,'text/html;profile=mcp-app');console.log('PASS family snapshot, cursor feed, MCP Apps resource');
 // Backup and restore use the actual D1 checkpoint, not a client card.

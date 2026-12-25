@@ -30,7 +30,7 @@ try{
  assert.equal((await call('render_chronicle',{view:'life'},null)).http,401);
  const started=ok(await call('start_life',{seed:42}));
  const contacts=ok(await call('relationship_contacts'));
- const target=contacts.contacts[0].id;
+ const target=contacts.contacts.find(c=>c.age>=5).id;
  const promised=ok(await call('relationship_interact',{revision:started.card.revision,target_id:target,action:'make_promise',evidence:null}));
  const before=await db.prepare('SELECT * FROM players WHERE owner=?').bind(owner).first();
  const jobs=await db.prepare('SELECT COUNT(*) AS n FROM jobs WHERE owner=?').bind(owner).first();

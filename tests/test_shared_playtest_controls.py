@@ -754,3 +754,270 @@ def test_caregiver_topics_survive_reopen_without_transferring_to_heir():
         for query in (topic, "bullying"):
             assert living_relationships.scene(heir, parent, query)["topic_context"] is None
         assert snapshot() == before
+
+
+def test_decline_across_restart_and_free_relationship_development():
+    api.start_life(1)
+    for rev in range(1, 14):
+        api.play_one_year(rev, "drift")
+    target = "peer_2002_0"
+    args = (target, ["walk"], "social", 0)
+    before = snapshot()
+    quote = api.preview_living_moment(*args)
+    assert quote["response"] == "decline" and "trust is low" in quote["feedback"]
+    assert api.preview_living_moment(*args) == quote and snapshot() == before
+    assert not api.inspect_contact(target).get("outing_boundary")
+    with pytest.raises(DecisionRefused):
+        api.living_moment_decide(14, *args, "0" * 64)
+    assert snapshot() == before
+    cash = balances()
+    card = api.living_moment_decide(14, *args, quote["offer_digest"])
+    index = card["moment_receipt"]["event_index"]
+    assert card["revision"] == 15 and card["age"] == 18 and balances() == cash
+    cp = snapshot()
+    assert engine_case.validate_portable(cp, 15)["age"] == 18
+    api.current.set(Session.model_validate_json(json.loads(cp)["active"]))
+    view = api.inspect_contact(target)
+    assert view["outing_boundary"]["event_index"] == index
+    assert f"response #{index}" in view["spoken_summary"]
+    assert view["outing_options"]["modes"] == []
+    assert [c["id"] for c in view["choices"] if c["id"] != "gift_support"] == ["appreciate"]
+    with pytest.raises(DecisionRefused):
+        api.living_moment_decide(15, *args, quote["offer_digest"])
+    with pytest.raises(DecisionRefused):
+        api.relationship_interact(15, target, "apologize", index)
+    assert snapshot() == cp
+    result = api.relationship_interact(15, target, "appreciate")
+    receipt = result["relationship_receipt"]
+    assert receipt["impacts"]["trust_delta"] == 1 and receipt["event_index"] == index + 1
+    assert result["age"] == 18 and result["revision"] == 16 and balances() == cash
+    saved = snapshot()
+    for rev in (15, 16):
+        with pytest.raises(DecisionRefused):
+            api.relationship_interact(rev, target, "appreciate")
+    assert snapshot() == saved and api.relationship_scene(target)["outing_boundary"]
+    api.play_one_year(16, "drift")
+    promise = api.relationship_interact(17, target, "make_promise")["relationship_receipt"]
+    api.play_one_year(18, "drift")
+    assert api.preview_living_moment(*args)["response"] == "decline"
+    saved = snapshot()
+    with pytest.raises(DecisionRefused):
+        api.relationship_interact(19, target, "keep_promise", promise["event_index"])
+    assert snapshot() == saved
+    closed = api.relationship_interact(19, target, "close_promise", promise["event_index"])
+    assert closed["relationship_receipt"]["impacts"] == {"trust_delta": 0, "affection_delta": 0}
+    api.play_one_year(20, "drift")
+    saved = snapshot()
+    assert api.preview_living_moment(*args)["response"] == "decline"
+    assert snapshot() == saved and engine_case.validate_portable(saved, 21)["age"] == 21
+
+
+def test_refuse_extra_effect_during_relationship_settlement(monkeypatch):
+    import decisions
+
+    api.start_life(1)
+    before = snapshot()
+    original = decisions._WRITERS["relationship_interact"]
+
+    def altered(state, *args, **kwargs):
+        result = original(state, *args, **kwargs)
+        state.world.event_log[-1].impacts["trust_delta"] = 42.0
+        return result
+
+    monkeypatch.setitem(decisions._WRITERS, "relationship_interact", altered)
+    with pytest.raises(ValueError, match="Relationship settlement"):
+        api.relationship_interact(1, "mother_of_prot_1", "appreciate")
+    assert snapshot() == before
+
+
+def test_unconfirmed_coffee_is_separate_from_free_contact():
+    from aetherweave.simulation.engine import create_initial_world
+
+    world = create_initial_world(42, canonical_money=True)
+    world.current_year = 2014
+    friend = "friend_1_of_prot_42"
+    assert world.current_year - world.characters[friend].birth_year == 19
+    world.graph.get(friend, world.protagonist_id).trust = 23.0
+    world.protagonist().finances.post("liquid_savings", credit=1200)
+    api.current.set(Session(world=world, revision=17))
+    assert api.show_life_card()["age"] == 19
+    before = snapshot()
+    args = (friend, ["coffee"], "social", 1200)
+    quote = api.preview_living_moment(*args)
+    assert quote["quoted_cents"] == 1200 and quote["response"] == "decline"
+    assert "trust is low" in quote["feedback"] and not quote["alternative_activities"]
+    assert quote["predicted_spend_cents"] == quote["predicted_outing_minutes"] == 0
+    option = quote["contact_option"]
+    assert option["tool"] == "inspect_contact" and option["target_id"] == friend
+    scene = api.inspect_contact(friend)
+    assert option["choice"] in scene["choices"] and option["choice"]["id"] == "appreciate"
+    assert "outing_boundary" not in scene and snapshot() == before
+    # Leave the coffee preview unconfirmed. A separate choice needs explicit authorization.
+    cash = balances()
+    card = api.relationship_interact(17, friend, "appreciate")
+    assert card["revision"] == 18 and card["age"] == 19 and balances() == cash
+    assert card["relationship_receipt"]["impacts"]["trust_delta"] == 1
+    assert not api.living_moment_status()["recent"]
+    saved = snapshot()
+    assert "contact_option" not in api.preview_living_moment(*args)
+    assert snapshot() == saved and engine_case.validate_portable(saved, 18)["age"] == 19
+
+
+def test_pending_keep_needs_exact_outing_and_recovers_once():
+    api.start_life(42)
+    target = "mother_of_prot_42"
+    proof = api.relationship_interact(1, target, "make_promise")["relationship_receipt"]["event_index"]
+    api.play_one_year(2, "drift")
+    cp = snapshot()
+    args = dict(target_id=target, action="keep_promise", evidence=proof, revision=3)
+    old_job = dict(action="relationship_interact", args=args, base_revision=3, job_id="1"*64,
+                   checkpoint=cp, checkpoint_sha256=hashlib.sha256(cp.encode()).hexdigest())
+    assert engine_case.apply(old_job, report_refusal=True) == {"refused": True}
+    assert snapshot() == cp
+    walk = (target, ["walk"], "social", 0)
+    quote = api.preview_living_moment(*walk)
+    assert quote["response"] == "accept"
+    with pytest.raises(DecisionRefused):
+        api.relationship_interact(**args)
+    assert snapshot() == cp
+    done = api.living_moment_decide(3, *walk, quote["offer_digest"])["moment_receipt"]
+    cp = snapshot()
+    api.current.set(Session.model_validate_json(json.loads(cp)["active"]))
+    assert engine_case.validate_portable(cp, 4)["revision"] == 4
+    with pytest.raises(DecisionRefused):
+        api.relationship_interact(**args)
+    receipt = api.relationship_interact(**dict(args, revision=4))["relationship_receipt"]
+    assert receipt["cause_id"] == proof and receipt["impacts"]["social_completion_index"] == done["event_index"]
+    assert receipt["impacts"]["trust_delta"] == 8 and receipt["event_index"] == done["event_index"] + 1
+    cp = snapshot()
+    assert engine_case.validate_portable(cp, 5)["revision"] == 5
+    assert len([r for r in api.living_moment_status()["recent"] if "minutes" in r["impacts"]]) == 1
+    with pytest.raises(DecisionRefused):
+        api.relationship_interact(**dict(args, revision=5))
+    assert snapshot() == cp
+
+
+@pytest.mark.parametrize("planned", [True, False])
+def test_same_year_family_focus_respects_refusal_and_reopens_safely(planned):
+    api.start_life(2)
+    for rev in range(1, 14):
+        api.play_one_year(rev, "drift")
+    n = "mother_of_prot_2"
+    args = (n, ["walk"], "social", 0)
+    q = api.preview_living_moment(*args)
+    assert q["response"] == "decline"
+    answer = api.living_moment_decide(14, *args, q["offer_digest"])["moment_receipt"]
+    cp = snapshot()
+    api.current.set(Session.model_validate_json(json.loads(cp)["active"]))
+    assert "bond:" + n not in {c["id"] for c in api.year_plan()["choices"]}
+    with pytest.raises(DecisionRefused):
+        api.play_planned_year(15, "bond:" + n)
+    old = dict(action="play_planned_year", args=dict(revision=15, plan_id="bond:" + n),
+               base_revision=15, job_id="1"*64, checkpoint=cp,
+               checkpoint_sha256=hashlib.sha256(cp.encode()).hexdigest())
+    assert engine_case.apply(old, report_refusal=True) == {"refused": True}
+    assert snapshot() == cp
+    card = api.play_planned_year(15, "family_time") if planned else api.play_one_year(15, "family")
+    info = card["year_summary"]["participation"]
+    assert card["revision"] == 16 and info["year"] == 2013
+    w = api.current.get().world
+    row = next(c for c in info["contacts"] if c["target_id"] == n)
+    assert row["status"] == "prior_refusal" and row["response_index"] == answer["event_index"]
+    assert w.event_log[row["response_index"]].actor_id == n
+    event = w.event_log[info["event_index"]]
+    assert n not in event.involved and f"response #{row['response_index']}." in event.description
+    assert not any("annual_contact" in m.tags and f"event_index:{info['event_index']}" in m.tags
+                   for m in w.characters[n].memories)
+    assert not any(h.get("year") == 2013 and h.get("kind") == "annual_contact"
+                   for h in w.graph.get(n, w.protagonist_id).history)
+    saved = snapshot()
+    with pytest.raises(DecisionRefused):
+        api.play_planned_year(15, "family_time")
+    assert snapshot() == saved and engine_case.validate_portable(saved, 16)["year"] == 2014
+
+
+def test_group_protects_one_boundary_without_silencing_everyone():
+    api.start_life(42)
+    n = "mother_of_prot_42"
+    w = api.current.get().world
+    w.graph.get(n, w.protagonist_id).trust = 24
+    args = (n, ["walk"], "social", 0)
+    q = api.preview_living_moment(*args)
+    assert q["response"] == "decline"
+    api.living_moment_decide(1, *args, q["offer_digest"])
+    # A separately chosen action now brings trust to 25. The prior refusal still governs.
+    api.relationship_interact(2, n, "appreciate")
+    assert api.inspect_contact(n)["trust"] == 25
+    offered = {c["id"] for c in api.year_plan()["choices"]}
+    assert "bond:" + n not in offered and "bond:sibling_0_of_prot_42" in offered
+    card = api.play_planned_year(3, "family_time")
+    info = card["year_summary"]["participation"]
+    w = api.current.get().world
+    event = w.event_log[info["event_index"]]
+    assert "father_of_prot_42" in event.involved and n not in event.involved
+    assert event.involved == [r["target_id"] for r in info["contacts"] if r["status"] == "participates"]
+    assert not api.relationship_scene(n).get("outing_boundary")
+
+
+def test_targeted_annual_participation_rejects_forged_actor_list(monkeypatch):
+    import decisions
+
+    api.start_life(42)
+    raw = snapshot()
+    writer = decisions._WRITERS["play_planned_year"]
+
+    def altered(state, *args, **kwargs):
+        card = writer(state, *args, **kwargs)
+        idx = card["plan_receipt"]["path_evidence"]["event_index"]
+        state.world.event_log[idx].involved.append("father_of_prot_42")
+        return card
+
+    monkeypatch.setitem(decisions._WRITERS, "play_planned_year", altered)
+    with pytest.raises(ValueError, match="Annual participation"):
+        api.play_planned_year(1, "bond:mother_of_prot_42")
+    assert snapshot() == raw
+
+
+def test_targeted_annual_time_has_independent_receipt_and_no_promise_credit():
+    from aetherweave.simulation import annual_choices
+
+    api.start_life(42)
+    target = "mother_of_prot_42"
+    source = api.relationship_interact(1, target, "make_promise")["relationship_receipt"]
+    before = snapshot()
+    assert api.year_plan() == api.year_plan() and snapshot() == before
+    result = api.play_planned_year(2, "bond:" + target)
+    row = result["year_summary"]["participation"]
+    assert row["event_index"] == result["plan_receipt"]["path_evidence"]["event_index"]
+    assert [(c["target_id"], c["status"]) for c in row["contacts"]] == [(target, "participates")]
+    w = api.current.get().world
+    assert any("annual_contact" in m.tags and f"event_index:{row['event_index']}" in m.tags
+               for m in w.characters[target].memories)
+    with pytest.raises(DecisionRefused):
+        api.relationship_interact(3, target, "keep_promise", source["event_index"])
+    assert not api.living_moment_status()["recent"]
+    assert annual_choices.participation_receipt(Session.model_validate_json(json.loads(before)["active"]).world,
+                                                w, "bond:" + target) == row
+
+
+def test_explicit_willing_contact_beyond_group_cutoff_never_auto_substituted():
+    from aetherweave.simulation.annual_choices import contact_candidates
+
+    api.start_life(1)
+    for rev in range(1, 14):
+        api.play_one_year(rev, "drift")
+    raw = snapshot()
+    world = api.current.get().world
+    ranked = contact_candidates(world, world.current_year, "social")
+    target = ranked[3].to_id
+    ids = [c["id"] for c in api.year_plan()["choices"]]
+    assert "social_time" not in ids and "bond:" + target in ids
+    assert all("bond:" + e.to_id not in ids for e in ranked[:3])
+    assert snapshot() == raw
+    with pytest.raises(DecisionRefused):
+        api.play_planned_year(14, "social_time")
+    assert snapshot() == raw
+    fresh = api.play_planned_year(14, "bond:" + target)
+    info = fresh["year_summary"]["participation"]
+    assert [c["target_id"] for c in info["contacts"]] == [target]
+    assert api.current.get().world.event_log[info["event_index"]].involved == [target]

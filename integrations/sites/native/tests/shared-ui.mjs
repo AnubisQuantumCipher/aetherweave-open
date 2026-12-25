@@ -197,3 +197,43 @@ context.paySummary.finances.inventory_count_v1={step_index:10,task_net_cents:256
  combined_net_earnings_cents:2432960,note:'Previously settled.'};
 assert.match(run('yearText(paySummary)'),/Inventory job #10 · Already paid \$25.60.*Combined net earnings before expenses \$24329.60/s);
 console.log('PASS inventory preview only, cap and separate annual earnings');
+
+confirmed=false;
+const priorCount=requests.length;
+run(`renderMomentPreview({...current,target_id:"friend",participant_name:"Friend",labels:["walk"],
+ quoted_cents:0,minutes:45,response:"decline",reason:"relationship_boundary",offer_digest:"test",
+ feedback:"The current relationship record shows conflict is high."})`);
+assert.match(get('story').textContent,/Predicted response.*decline.*conflict is high/s);
+assert.doesNotMatch(get('story').textContent,/low trust|relationship boundary/i);
+get('choices').children.find(el=>el.textContent==='Confirm exact outing and response').onclick();
+assert.equal(requests.length,priorCount);
+run("renderScene({...scene,outing_boundary:{note:'No more outings this year. Response #7.'}},'mother')");
+assert.match(get('story').textContent,/Response #7/);
+assert.doesNotMatch(labels(),/Plan a shared outing/);
+run(`render({...world,relationship_receipt:{year:2000,event_index:8,
+ impacts:{trust_delta:1,affection_delta:2.718281},note:'No agreement implied.'}})`);
+assert.match(get('story').textContent,/Recorded #8.*Trust \+1.00.*Affection \+2.72.*No agreement implied/s);
+console.log('PASS predicted refusal, cancellation, response evidence and rounded effects');
+
+run(`renderMomentPreview({...current,target_id:"friend",participant_name:"Friend",labels:["coffee"],
+ quoted_cents:1200,minutes:45,response:"decline",reason:"relationship_boundary",offer_digest:"fixture",
+ feedback:"Trust is low.",contact_option:{tool:"inspect_contact",target_id:"friend",
+ choice:{label:"Express appreciation"},note:"Separate free choice."}})`);
+assert.match(get('story').textContent,/Quoted outing · \$12\.00.*If recorded · \$0\.00 spent · 0 minutes/s);
+assert.match(labels(),/Review free option · Express appreciation/);
+get('choices').children.find(el=>el.textContent.startsWith('Review free option')).onclick();
+await new Promise(resolve=>setImmediate(resolve));
+assert.deepEqual(requested,{name:'relationship_scene',args:{target_id:'friend',topic:''}});
+console.log('PASS coffee preview opens a contact read only');
+
+context.annualPeople={...context.paySummary,from_year:2013,participation:{
+ rule:'annual_contact_v1',year:2013,event_index:22,contacts:[
+  {name:'Alex',status:'participates',response_index:null},
+  {name:'Sam',status:'prior_refusal',response_index:21},
+  {name:'Lee',status:'not_willing',response_index:null}]}};
+const participationText=run('yearText(annualPeople)');
+assert.match(participationText,/Shared time #22 · Alex\nSam · respected response #21 · no further request/);
+assert.doesNotMatch(participationText,/Shared time #22 · .*Lee/);
+context.annualPeople.participation.year=2012;
+assert.doesNotMatch(run('yearText(annualPeople)'),/Shared time #22/);
+console.log('PASS annual participants, prior refusal evidence and mismatched year suppression');

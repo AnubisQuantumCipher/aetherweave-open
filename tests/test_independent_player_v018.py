@@ -1,5 +1,4 @@
 """Reproduce the actual Sol 6.2 synthetic player defects without private data."""
-import json
 from pathlib import Path
 import importlib
 import tomllib
@@ -30,7 +29,10 @@ def test_three_turn_opening_commitment_has_actionable_evidence():
     world = create_initial_world(417)
     first = conversational.voice_plan(world,1)
     assert first["moment"]["kind"] == "opening" and len(first["spoken_summary"].split()) < 65
-    target = first["moment"]["contact"]["target_id"]
+    too_young = first["moment"]["contact"]["target_id"]
+    assert world.current_year - world.characters[too_young].birth_year < 4
+    assert not any(a["id"] == "make_promise" for a in relations.scene(world,too_young)["choices"])
+    target = "friend_0_of_prot_417"
     assert any(a["id"]=="make_promise" for a in relations.scene(world,target)["choices"])
     promise = relations.interact(world,target,"make_promise")
     p = conversational.voice_plan(world,2)
@@ -39,6 +41,11 @@ def test_three_turn_opening_commitment_has_actionable_evidence():
     assert world.event_log[idx]==promise
     year_plan.run(world,"bond:"+target)
     world = WorldState.model_validate_json(world.model_dump_json())
+    from aetherweave.simulation import living_moments as moments
+    args = (target, ["walk"], "social", 0)
+    quote = moments.preview(world, *args)
+    assert quote["response"] == "accept"
+    moments.decide(world, *args, quote["offer_digest"])
     before = world.model_dump_json()
     now = conversational.voice_plan(world,3)
     assert "due this year" in now["spoken_summary"]
