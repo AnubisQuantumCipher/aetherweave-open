@@ -68,6 +68,11 @@ async def smoke() -> None:
                 "revision": state["revision"], "choice_id": "invent-child",
             })
             assert bad.isError and await call("show_life_card") == state
+            assert "year_plan" in bad.content[0].text
+            unknown = await session.call_tool("unsupported_sentinel", {})
+            assert unknown.isError and "unsupported_sentinel" not in unknown.content[0].text
+            assert "life_action_catalog" in unknown.content[0].text and "year_plan" in unknown.content[0].text
+            assert await call("show_life_card") == state
             assert state["choices"] == [] and state["next_year"]["shortlist_tool"] == "voice_plan"
             state = await call("play_one_year", revision=state["revision"], choice_id="social")
             assert state["year"] == original["year"] + 1

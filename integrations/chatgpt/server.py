@@ -49,10 +49,13 @@ class AlphaMCP(FastMCP):
         # The player must never commit an action differing from their terms.
         definitions = {t.name: t for t in await super().list_tools()}
         tool = definitions.get(name)
-        if tool is not None:
-            allowed = set(tool.inputSchema.get("properties", {}))
-            if type(arguments) is not dict or set(arguments) - allowed:
-                raise ValueError("Unexpected action arguments; nothing committed.")
+        if tool is None:
+            raise ValueError("This action is not supported here. Nothing was committed. "
+                             "Read life_action_catalog for activities or year_plan for yearly plans. "
+                             "Never substitute another action.")
+        allowed = set(tool.inputSchema.get("properties", {}))
+        if type(arguments) is not dict or set(arguments) - allowed:
+            raise ValueError("Unexpected action arguments; nothing committed.")
         return await super().call_tool(name, arguments)
 
 
@@ -89,6 +92,26 @@ def _session(*, write: bool = False):
 
 
 
+_LOCAL_REVIEW = (
+    "Read-only local chat. Compare options here. Changes require an authorized writable client "
+    "for this same local save. Check the life and revision there before confirming an exact choice. "
+    "A hosted Site can have a separate save."
+)
+
+
+def _review_read(view: dict[str, Any]) -> dict[str, Any]:
+    if os.environ.get("AETHERWEAVE_MCP_READ_ONLY") in (None, "0"):
+        return view
+    out = {**view, "mcp_write_policy": "private_read_only", "review_instruction": _LOCAL_REVIEW}
+    if "commit_instruction" in view:
+        out["commit_instruction"] = _LOCAL_REVIEW
+    if "existing_routes" in view:
+        out["existing_routes"] = [{"intent": route["intent"], "preview": route["preview"]}
+                                  for route in view["existing_routes"]]
+        out["instruction"] = _LOCAL_REVIEW + " Explain missing mechanics and never substitute an action."
+    return out
+
+
 def _conversation_card(card: dict[str, Any]) -> dict[str, Any]:
     # The stored card and compatibility action authority remain unchanged.
     # Ordinary conversational clients must not mistake legacy options for all plans.
@@ -98,6 +121,12 @@ def _conversation_card(card: dict[str, Any]) -> dict[str, Any]:
         return card
     if card.get("revision", 0) >= 1000:
         return {**card, "choices": [], "next_year": {"mode": "blocked", "instruction": "Resolve the capacity limit first."}}
+    if os.environ.get("AETHERWEAVE_MCP_READ_ONLY") not in (None, "0"):
+        return {**card, "choices": [], "next_year": {
+            "mode": "contextual", "shortlist_tool": "voice_plan", "all_plans_tool": "year_plan",
+            "instruction": "Read voice_plan or year_plan for offers and life_action_catalog for activities today. "
+                           + _LOCAL_REVIEW,
+        }}
     return {**card, "choices": [], "next_year": {
         "mode": "contextual", "shortlist_tool": "voice_plan",
         "all_plans_tool": "year_plan", "commit_tool": "play_planned_year",
@@ -122,9 +151,7 @@ def show_life_card() -> dict[str, Any]:
     """Read committed status in plain text. For next-year choices, call voice_plan or year_plan; never offer legacy categories."""
     with _session() as state:
         card = _conversation_card(_card(state))
-        if os.environ.get("AETHERWEAVE_MCP_READ_ONLY") not in (None, "0"):
-            card["mcp_write_policy"] = "private_read_only"
-        return card
+        return _review_read(card)
 
 
 @app.resource(CHRONICLE_URI, mime_type="text/html;profile=mcp-app",
@@ -355,7 +382,7 @@ def voice_plan(plan_id: Annotated[str, Field(max_length=80)] = "", target_id: An
     with _session() as state:
         if state.world is None:
             return {"stage":"start","revision":0,"choices":[]}
-        return conversation.voice_plan(state.world,state.revision,plan_id,target_id,blocked=_conversation_blocked(state),focus=focus, objective=objective, constraint=constraint, contact_name=contact_name)
+        return _review_read(conversation.voice_plan(state.world,state.revision,plan_id,target_id,blocked=_conversation_blocked(state),focus=focus, objective=objective, constraint=constraint, contact_name=contact_name))
 
 
 @app.tool(annotations=READ)
@@ -364,7 +391,7 @@ def inspect_contact(target_id: Annotated[str, Field(min_length=1,max_length=200)
     with _session() as state:
         if state.world is None:
             raise ValueError("Start a fictional life first.")
-        return contact_read(state, target_id, topic, brief=True, memory_year=memory_year)
+        return _review_read(contact_read(state, target_id, topic, brief=True, memory_year=memory_year))
 
 
 @app.tool(annotations=READ)
@@ -503,7 +530,7 @@ def living_moment_decide(revision:Revision,target_id:Annotated[str,Field(min_len
 def life_action_catalog() -> dict[str, Any]:
     """Discover canonical intent mechanics, exact parameters and real alternatives. Read only; never invent actions."""
     with _session() as state:
-        return life_action_catalog_for(state)
+        return _review_read(life_action_catalog_for(state))
 
 
 @app.tool(annotations=READ)

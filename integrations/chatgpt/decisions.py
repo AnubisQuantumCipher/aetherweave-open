@@ -160,7 +160,8 @@ def _play_one_year(state, next_revision, revision: Revision, choice_id: str) -> 
         raise DecisionRefused("Resolve the pending family decision before advancing time.")
     choices = _actions(world)
     if choice_id != "drift" and choice_id not in choices:
-        raise DecisionRefused("That choice is not on the current card.")
+        raise DecisionRefused("That choice is not on the current card. No year advanced. "
+                              "Read year_plan for current options and confirm only a new explicit selection.")
     staged = world.model_copy(deep=True)
     staged.schema_version = 2
     result = default_director(staged).run_year(choices.get(choice_id))

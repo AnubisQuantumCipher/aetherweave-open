@@ -29,9 +29,11 @@ def refuse_bad_callback(state, sibling):
 
 
 @asynccontextmanager
-async def client(path):
+async def client(path, *, read_only=False):
     script = Path(__file__).with_name("server.py")
     env = dict(os.environ, AETHERWEAVE_ALPHA_DB=str(path))
+    if read_only:
+        env["AETHERWEAVE_MCP_READ_ONLY"] = "1"
     async with stdio_client(StdioServerParameters(command=sys.executable, args=[str(script)], env=env)) as (r, w):
         async with ClientSession(r, w) as s:
             await s.initialize()
@@ -41,6 +43,28 @@ async def client(path):
                 assert bool(answer.isError) == error, (name, answer)
                 return answer.structuredContent
             yield call
+
+
+async def review_only(path):
+    async with client(path) as play:
+        before = await play("start_life", seed=3)
+        assert before["next_year"]["commit_tool"] == "play_planned_year"
+    async with client(path, read_only=True) as review:
+        for tool in ("show_life_card", "open_dashboard", "recap_life"):
+            guide = (await review(tool))["next_year"]
+            assert "commit_tool" not in guide and guide["all_plans_tool"] == "year_plan"
+            assert "same local save" in guide["instruction"]
+        voice = await review("voice_plan")
+        assert "Read-only local" in voice["commit_instruction"]
+        routes = (await review("life_action_catalog"))["existing_routes"]
+        assert routes and all(r["preview"] and "commit" not in r for r in routes)
+        contact = (await review("relationship_contacts"))["contacts"][0]
+        view = await review("inspect_contact", target_id=contact["id"])
+        assert "Read-only local" in view["commit_instruction"]
+        await review("play_planned_year", error=True, revision=1, plan_id=voice["choices"][0]["id"])
+    async with client(path) as play:
+        assert before == await play("show_life_card")
+    print("PASS local read-only onboarding and unchanged writable card")
 
 
 async def main(path, *, stop_at_offer=False):
@@ -180,4 +204,5 @@ if __name__ == "__main__":
         asyncio.run(main(args.demo_db, stop_at_offer=True))
     else:
         with TemporaryDirectory() as folder:
+            asyncio.run(review_only(Path(folder) / "review.sqlite"))
             asyncio.run(main(Path(folder) / "fictional-life.sqlite"))

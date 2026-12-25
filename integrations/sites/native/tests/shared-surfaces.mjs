@@ -124,6 +124,8 @@ async function exercise(){
  assert.ok(initial.capacity);
  assert.equal(initial.pending,null);
  const {epoch}=initial;
+ await recoveryHints(request,state,epoch,owner);
+ await reviewOnly(worker,owner,state,epoch);
  await interleave(request,state,epoch);
  await race(request,state,epoch);
  await roundTrip(worker,owner,epoch,5);
@@ -194,6 +196,34 @@ async function cancelPending(request,state,epoch){
  assert.equal((await request(true,'show_life_card')).result.pending,null);
  assert.deepEqual(before,state());
  console.log('PASS interrupted job, wrong-base rejection, cancellation and late retry');
+}
+
+async function recoveryHints(request,state,epoch,owner){
+ const before=state(),current={epoch,revision:before.revision},unknown='unsupported_sentinel';
+ const jobs=()=>database.prepare('SELECT * FROM jobs WHERE owner=? ORDER BY job_id').all(owner);
+ const prior=jobs();
+ for(const site of [true,false]){
+  for(const [name,args,hint] of [
+   [unknown,{},/life_action_catalog.*year_plan/],
+   ['preview_life_action',{kind:unknown,parameters:{}},/life_action_catalog/],
+   ['play_planned_year',{...current,plan_id:unknown},/year_plan/],
+   ['play_planned_year',{...current,plan_id:'drift'},/year_plan/],
+   ['play_one_year',{...current,choice_id:unknown},/year_plan/],
+  ]){
+   const denied=await request(site,name,args);
+   assert.equal(site?denied.ok:!denied.isError,false);
+   const message=site?denied.error:denied.content[0].text;
+   assert.match(message,hint);
+   assert.ok(message.length<=500&&!message.includes(unknown)&&!message.includes(owner));
+   assert.deepEqual(state(),before);
+   assert.deepEqual(jobs(),prior);
+  }
+ }
+ const plans=(await request(false,'year_plan')).structuredContent;
+ assert.equal(plans.revision,before.revision);
+ assert.ok(plans.choices.length&&!plans.choices.some(c=>c.id==='drift'));
+ assert.deepEqual(state(),before);
+ console.log('PASS unavailable choices guide fresh reads without substitution, write or job');
 }
 
 async function interleave(request,state,epoch){
@@ -489,4 +519,45 @@ async function readingHour(request,state,epoch,owner){
  assert.equal((await request(true,'life_action_decide',write)).ok,false);
  assert.deepEqual(state(),after);
  console.log('PASS reading hour epoch, pending, cancellation, one settlement, retry and cap');
+}
+
+
+async function reviewOnly(worker,owner,state,epoch){
+ const before=state(),host='https://example.invalid';
+ async function read(name,args={}){
+  const body={jsonrpc:'2.0',id:1,...(name==='tools/list'?{method:name}:
+   {method:'tools/call',params:{name,arguments:args}})};
+  const res=await worker.fetch(new Request(host+'/mcp',{method:'POST',
+   headers:{origin:host,'content-type':'application/json','oai-authenticated-user-id':owner},
+   body:JSON.stringify(body)}),{DB,AETHERWEAVE_MCP_READ_ONLY:'1'});
+  const {result}=await res.json();
+  assert.deepEqual(state(),before);
+  if(name==='tools/list')return result.tools.map(t=>t.name);
+  if(name==='play_planned_year'){
+   assert.equal(result.isError,true);
+   assert.match(result.content[0].text,/Browser review required/);
+   return;
+  }
+  const view=result.structuredContent;
+  assert.equal(view.mcp_write_policy,'browser_review_only');
+  assert.deepEqual(JSON.parse(result.content[0].text),view);
+  return view;
+ }
+ const names=await read('tools/list');
+ assert.ok(!names.includes('play_planned_year'));
+ for(const name of ['show_life_card','recap_life','open_dashboard']){
+  const view=await read(name),guide=(view.card??view).next_year;
+  assert.ok(names.includes(guide.shortlist_tool)&&names.includes(guide.all_plans_tool));
+  assert.equal(guide.commit_tool,undefined);
+  assert.match(guide.instruction,/same signed-in Site/);
+ }
+ const voice=await read('voice_plan');
+ assert.match(voice.commit_instruction,/same signed-in Site/);
+ const catalog=await read('life_action_catalog');
+ assert.ok(catalog.existing_routes.length&&catalog.existing_routes.every(r=>r.preview&&!r.commit));
+ const contact=(await read('relationship_contacts')).contacts[0];
+ assert.match((await read('inspect_contact',{target_id:contact.id})).commit_instruction,/Read-only chat/);
+ await read('play_planned_year',{epoch,revision:before.revision,plan_id:voice.choices[0].id});
+ assert.equal(database.prepare("SELECT COUNT(*) n FROM jobs WHERE owner=? AND status='pending'").get(owner).n,0);
+ console.log('PASS review-only MCP guidance matches visible tools and refuses writes');
 }

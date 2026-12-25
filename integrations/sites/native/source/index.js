@@ -234,7 +234,7 @@ function validateAction(action,a,card){
  if(action==="new_life"){requireTrue(a.seed===undefined||int(a.seed,0,999999),"Invalid seed");}
  else if(action==="resume_life"){requireTrue(int(a.slot,1,999)&&card.paused?.some(x=>x.slot===a.slot),"Unknown paused slot");}
  else if(action==="continue_as_heir"){requireTrue(card.stage==="ended"&&validText(a.heir_id)&&card.heirs?.some(x=>x.id===a.heir_id),"Unknown heir");}
- else if(action==="play_one_year"){requireTrue(card.stage==="playing"&&validText(a.choice_id)&&(a.choice_id==="drift"||card.choices?.some(x=>x.id===a.choice_id)),"Choice is not available");}
+ else if(action==="play_one_year"){requireTrue(card.stage==="playing"&&validText(a.choice_id)&&(a.choice_id==="drift"||card.choices?.some(x=>x.id===a.choice_id)),"That classic choice is unavailable. Nothing was queued by this request. Refresh your saved life and check for pending decisions. For current yearly options, read year_plan and confirm only a new explicit selection.");}
  else if(action==="choose_legacy"){requireTrue(card.stage==="legacy"&&validText(a.choice_id),"Legacy decision unavailable");}
  else if(action==="answer_family_offer"){requireTrue(card.stage==="favor"&&["accept","decline"].includes(a.choice_id),"Family offer unavailable");}
 }
@@ -432,7 +432,7 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
   if(name==='recorded_event_evidence')requireTrue(keys(a,evidenceKeys,evidenceRequired)&&int(a.revision,1,1000)&&validText(a.protagonist_id)&&int(a.event_index,0,20000)&&int(a.event_year,1800,5000)&&(!Object.hasOwn(a,'expected_title')||validText(a.expected_title,120))&&(!Object.hasOwn(a,'actor_id')||validText(a.actor_id))&&(!Object.hasOwn(a,'participant_id')||validText(a.participant_id)),'Invalid evidence query');
   if(name==="life_action_catalog")requireTrue(keys(a,[]),"Unexpected action catalog arguments");
   if(name==="travel_preferences")requireTrue(keys(a,travelKeys)&&travelArgs(a),"Invalid travel preference query");
-  if(name==="preview_life_action")requireTrue(keys(a,agencyKeys)&&agencyArgs(a),"Invalid life action preview");
+  if(name==="preview_life_action")requireTrue(keys(a,agencyKeys)&&agencyArgs(a),"This activity preview request is invalid. Refresh your saved life and open Choose what to do today (life_action_catalog). Check the available actions and their required details before previewing again.");
   if(name==="living_moment_status")requireTrue(keys(a,[]),"Unexpected outing status arguments");
   if(name==="preview_living_moment")requireTrue(keys(a,momentKeys)&&momentArgs(a),"Invalid outing preview");
   if(name==="relationship_journey_status")requireTrue(keys(a,[]),"Unexpected relationship journey arguments");
@@ -472,7 +472,7 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
    const start=performance.now();
    const plan=await inspectNative(state.checkpoint,null,"","plan");
    const plan_check_ms=Math.round(performance.now()-start);
-   requireTrue(plan.revision===a.revision&&plan.choices.some(c=>c.id===a.plan_id),"Year plan not offered");
+   requireTrue(plan.revision===a.revision&&plan.choices.some(c=>c.id===a.plan_id),"That plan is not among the current offers. This request was not queued. Refresh your saved life and open Choose a plan for the next year (year_plan). Confirm only a plan you explicitly choose at the displayed revision.");
    const result=await enqueueAndRun(db,owner,name,a,epoch);
    return {...result,plan_check_ms};
   }
@@ -547,7 +547,7 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
   requireTrue(result.job_id===j.job_id&&result.revision===j.base_revision+1,"Retry receipt mismatch. Read the current life.");
   return {...result,before_revision:j.base_revision,after_revision:result.revision};
  }
- throw new Error("Unknown tool");
+ throw new Error("This action is not supported here. Nothing was queued by this request. Refresh your saved life. For activities, open Choose what to do today (life_action_catalog). For yearly plans, read year_plan. Never substitute another action.");
 }
 // Browser-only backup transfer: no raw checkpoint or import through MCP.
 async function exportSave(db,owner,a,epoch){
@@ -639,6 +639,29 @@ async function boundedJSON(request,portable=false){
 // Only conversational MCP presentation changes; no authoritative card, receipt,
  // recovery record, or browser compatibility payload is modified.
 const conversationCardTools=new Set(["show_life_card","open_dashboard","start_life","new_life","resume_life","play_one_year","play_planned_year","continue_as_heir","choose_legacy","answer_family_offer","relationship_interact","shared_ambition_propose","shared_ambition_decide","relationship_journey_decide","npc_agency_enable","living_moment_decide","life_action_decide","retry_pending","poll_turn","configure_ambient","collect_ambient"]);
+// Only project guidance on the MCP response. Stored cards and Site actions stay canonical.
+function reviewGuidance(name,result){
+ const instruction="Read-only chat. Compare options here. To act, open the same signed-in Site, check the life and current revision, and confirm only the exact choice you want there. A preview leaves your save unchanged.";
+ const out={...result,mcp_write_policy:"browser_review_only",review_instruction:instruction};
+ if(result.pending||result.status==="pending"){
+  out.review_instruction="A decision is pending. Check its status on the same signed-in Site before doing anything else. Do not submit another action.";
+  if(result.notice)out.notice=out.review_instruction;
+  if(result.guide?.note)out.guide={...result.guide,note:out.review_instruction};
+ }
+ const guide=result.card?.next_year??result.next_year;
+ if(guide?.mode==="contextual"){
+  const next_year={mode:"contextual",shortlist_tool:"voice_plan",all_plans_tool:"year_plan",
+   instruction:"Read voice_plan or year_plan for actual offers and life_action_catalog for activities today. "+instruction};
+  if(result.card)out.card={...result.card,next_year};
+  else out.next_year=next_year;
+ }
+ if(result.commit_instruction)out.commit_instruction=out.review_instruction;
+ if(name==="life_action_catalog"&&Array.isArray(result.existing_routes)){
+  out.existing_routes=result.existing_routes.map(({intent,preview})=>({intent,preview}));
+  out.instruction=out.review_instruction+" Explain missing mechanics and never substitute an action.";
+ }
+ return out;
+}
 function conversationResult(name,result){
  const next_year={mode:"contextual",shortlist_tool:"voice_plan",all_plans_tool:"year_plan",commit_tool:"play_planned_year",instruction:"Do not offer classic categories as the next-year menu. Call voice_plan for contextual suggestions (goal objective and constraint, or focus/contact), year_plan for all actual offers. For specific within-year actions call life_action_catalog first; never advance the year merely because a player asks to do something ordinary. Commit only an explicitly selected exact plan and revision."};
  if(name==="recap_life"&&result.stage==="playing")return {...result,options:[],next_year:result.pending||result.revision>=1000?{mode:"blocked",instruction:"Resolve the pending decision or capacity limit first."}:next_year};
@@ -691,6 +714,6 @@ export default {async fetch(request,env){
  }
  if(method!=="tools/call")return json({jsonrpc:"2.0",id,error:{code:-32601,message:"Unknown method"}});
  const owner=request.headers.get("oai-authenticated-user-id");if(!validText(owner,256)||owner.startsWith("fixture:"))return json({jsonrpc:"2.0",id,error:{code:-32001,message:"Authentication required"}},401);
- try{requireTrue(obj(params)&&validText(params.name),"Invalid tool request");requireTrue(!strictMcp(env)||MCP_READ_ALLOWLIST.has(params.name),"Browser review required. This deployment blocks all MCP writes and unknown actions; no game operation was queued. Open the same signed-in Site in your browser, read the current life and choose the exact offered action.");const r=conversationResult(params.name,await callTool(env.DB,owner,params.name,params.arguments??{}));if(strictMcp(env))r.mcp_write_policy="browser_review_only";return json({jsonrpc:"2.0",id,result:{resultType:"complete",content:[{type:"text",text:JSON.stringify(r)}],structuredContent:r,isError:false}});}
+ try{requireTrue(obj(params)&&validText(params.name),"Invalid tool request");requireTrue(!strictMcp(env)||MCP_READ_ALLOWLIST.has(params.name),"Browser review required. This deployment blocks all MCP writes and unknown actions; no game operation was queued. Open the same signed-in Site in your browser, read the current life and choose the exact offered action.");let r=conversationResult(params.name,await callTool(env.DB,owner,params.name,params.arguments??{}));if(strictMcp(env))r=reviewGuidance(params.name,r);return json({jsonrpc:"2.0",id,result:{resultType:"complete",content:[{type:"text",text:JSON.stringify(r)}],structuredContent:r,isError:false}});}
  catch(e){return json({jsonrpc:"2.0",id,result:{resultType:"complete",...(e instanceof RevisionConflict?{structuredContent:e.details}:{}),content:[{type:"text",text: e instanceof Error ? e.message : "Bridge refused request"}],isError:true}});}
 }};

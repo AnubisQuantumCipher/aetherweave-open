@@ -233,6 +233,18 @@ jobs:
           node "$suite/inheritance-hosted.mjs" "$scratch/inheritance-fixture.json"
           node "$suite/movements-hosted.mjs" "$scratch"
           node "$suite/death-hosted.mjs" "$scratch"
+      - name: First-use guidance and explicit action recovery
+        run: |
+          root="$GITHUB_WORKSPACE"
+          scratch="$RUNNER_TEMP/lifetime-movements"
+          export HOME="$scratch/home" XDG_DATA_HOME="$scratch/home/data" PYTHONDONTWRITEBYTECODE=1
+          export PYTHONPATH="$root/src:$root/tests:$root/integrations/chatgpt:$root/integrations/sites/native/source"
+          unset AETHERWEAVE_ALPHA_DB AETHERWEAVE_MCP_READ_ONLY AETHERWEAVE_MCP_LEGACY_CARD
+          "$root/.venv/bin/python" tests/action-recovery-capacity.py > "$scratch/capacity.json"
+          node tests/action-recovery-hosted.mjs "$scratch" writable
+          node tests/action-recovery-hosted.mjs "$scratch" strict
+          "$root/.venv/bin/python" "$root/integrations/chatgpt/test_stdio.py"
+          "$root/.venv/bin/python" "$root/integrations/chatgpt/test_continuity.py"
       - name: Shared Site and MCP with disposable SQLite and reference engine
         run: PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH" node tests/shared-surfaces.mjs
       - name: Marriage authority through actual hosted worker
