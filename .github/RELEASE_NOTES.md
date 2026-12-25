@@ -1,9 +1,9 @@
-# AetherWeave v0.36.1 — A Trustworthy Restore
+# AetherWeave v0.36.2 — A Promise Worth Keeping
 
-Preview maintenance release: correct release installation guidance and preserve strict portable-save validation.
+Owner-only Preview maintenance: make existing simulation decisions clearer.
 
-- The browser now validates UTF-8 and JSON syntax, then forwards the original portable envelope text to the existing strict Worker parser. Literal and escaped duplicate fields are refused; valid supported exports still restore into an empty authorized world. No overwrite rights or new persisted fields are introduced.
-- The player guide selects an explicit release, validates the qualification manifest and exact wheel bytes before installing, then verifies the installed version. CI checks this sequence and rejects stale version instructions, mismatched artifacts and ambiguous manifests.
-- The reviewer draft uses actual offered annual plans and recovery guidance rather than the legacy annual path.
-- The same bounded gameplay and reader compatibility floors apply. No existing release tag, gameplay rules, financial authority, database migrations, or saved-world fields are changed.
-- This is an owner-only Preview, not independent human, physical-device, or Directory qualification. See [customer readiness](docs/customer-readiness.md).
+- Explain adult-only relationship eligibility accurately and distinguish unavailable actions from independent character refusals.
+- Explain how to acknowledge a due promise after a qualifying outing; distinguish past-year recaps and suppress new decision guidance while an action is pending. Existing promise settlement and NPC agency remain unchanged.
+- Improve exact monetary presentation and contextual action guidance. No new game rule, persisted schema, authority or save migration.
+- A separately tested general-audience profile remains disabled. Its bounded recreation labels, presentation and private-import restrictions are staging controls, not a public-release claim. Existing owner-compatible portable restore is retained.
+- This release does not establish human usability, physical-device qualification, or public distribution readiness. See [customer readiness](docs/customer-readiness.md).

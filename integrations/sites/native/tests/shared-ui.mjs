@@ -314,3 +314,31 @@ assert.match(movementText(),/unavailable/);
 delete context.annualExample.finances.movements_v1;
 assert.equal(movementText(),'');
 console.log('PASS movement amounts, actor, period, budget, clearance and absent historical detail');
+
+const priorRequest=requested;
+run(`renderLifeActionCatalog({...current,everyday_only:true,kinds:[{kind:'everyday',
+ availability:{kinds:['recreation'],recreation:{choices_v1:['Drawing','Puzzles']}}}]})`);
+assert.doesNotMatch(labels(),/proposal|journey/i);
+get('choices').children.find(e=>e.textContent==='Compose everyday actions').onclick();
+const selector=get('choices').children.find(e=>e.textContent==='Choose recreation 1 ').children[0];
+assert.equal(selector.tag,'select');
+assert.deepEqual(selector.children.map(e=>e.value),['','Drawing','Puzzles']);
+assert.equal(selector.value,'');
+assert.equal(requested,priorRequest);
+console.log('PASS staged recreation menu has no implicit choice or request');
+
+const shownPrompts=[];
+context.confirm=message=>{shownPrompts.push(message);return false;};
+context.due=[{target_id:'mother',event_index:3,completion_index:9,name:'Meera',
+ note:'Promise #3 is due. Confirm outing #9 separately before advancing.'}];
+run("renderMomentStatus({...current,due_promises:due,remaining_proposals:1})");
+assert.match(get('story').textContent,/Promise #3/);
+get('choices').children.find(e=>e.textContent.startsWith('Acknowledge outing #9')).onclick();
+assert.match(shownPrompts.pop(),/Meera.*promise #3/);
+run("renderPlan({...current,due_promises:due,choices:[{id:'health_focus',label:'Health'}]})");
+get('choices').children.find(e=>e.tag==='article').children[1].onclick();
+assert.match(shownPrompts.pop(),/Promise #3.*before advancing/);
+assert.equal(requested,priorRequest);
+run("renderMomentStatus({...current,pending:{job_id:'test'},due_promises:due})");
+assert.doesNotMatch(labels(),/Acknowledge/);
+console.log('PASS explicit promise acknowledgment, annual warning, cancelled confirmations and pending guard');

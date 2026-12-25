@@ -113,6 +113,8 @@ def compare(world: WorldState, revision: int, objective: str, constraint: str = 
             "next_tool": None, "constraint_guaranteed": False,
             "commit_instruction": "Discussion is not consent. For an annual plan, the player must explicitly choose an exact offered ID and revision with play_planned_year. One fictional year advances.",
             "uncertainty": "Direct plan effects are not whole-year forecasts. A hard constraint cannot be guaranteed. Last outcome measures the entire recorded year, not causation. No new goal is saved by this read."}
+    if all_choices and p.get("due_promises"):
+        view["due_promises"] = p["due_promises"]
     from .life_extensions import intentions
     personal = intentions(world,world.protagonist_id)
     if personal:

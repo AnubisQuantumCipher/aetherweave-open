@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {page,script} from './source/web.mjs';
+import {gamePage,page,script} from './source/web.mjs';
 // Browser-script contract test. No network, real sign-in, or live player data.
 class El {
  constructor(tag='div'){this.dataset={};this.tagName=tag;this.children=[];this.hidden=false;this.disabled=false;this.value='';this.textContent='';this.files=[];}
@@ -221,3 +221,22 @@ assert.deepEqual(requests[prior].body,{name:'life_action_decide',args:{revision:
 assert.equal(next.length,0);
 console.log('PASS browser exact day, invoice cents, cancellation and epoch-bound commit');
 }
+
+// No file elements exist in the staged page. Exercise initialization and refresh.
+set.clear();
+for(const [,tag,id,attrs] of gamePage('File restore is unavailable.').matchAll(/<(\w+)[^>]*\bid="([^"]+)"([^>]*)>/g)){
+ const x=new El(tag);x.hidden=attrs.includes('hidden');set.set(id,x);
+}
+for(const id of ['import-save','save-file','restore'])assert.equal($(id),undefined);
+const stagedStart=requests.length;
+next.push({result:first});
+vm.runInNewContext(script,{...context});
+await settle();
+assert.equal($('welcome').hidden,false);
+next.push({result:played});
+$('refresh').click();
+await settle();
+assert.equal($('export-save').hidden,false);
+assert.deepEqual(requests.slice(stagedStart).map(r=>r.body.name),['show_life_card','show_life_card']);
+assert.equal(next.length,0);
+console.log('PASS staged empty and active cards render without file controls or restore requests');

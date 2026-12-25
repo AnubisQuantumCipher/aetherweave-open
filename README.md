@@ -16,7 +16,7 @@ Formal verification covers bounded authority operations only.
 See the release admission for the exact tested commit.
 [Marriage, household and succession checks](reports/word_is_bond_correction.md)
 
-> **v0.36.1 · A Trustworthy Restore (preview).** Preserve exact portable backup text for strict validation and install the selected verified release with explicit version readback. [Maintenance release](RELEASE-v0.36.1.md).
+> **v0.36.2 · A Promise Worth Keeping (preview).** Clearer promise follow-through, recovery guidance and age eligibility; public-profile work remains disabled. [Maintenance release](RELEASE-v0.36.2.md).
 
 > **v0.36.0 · A Clear Next Step (preview).** Recover safely from unavailable choices, distinguish read-only from writable routes, and confirm only a fresh actual offer. [Milestone and limits](RELEASE-v0.36.0.md).
 

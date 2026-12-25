@@ -148,6 +148,8 @@ async function earning(h){
  h.begin(5);
  await settle(h,course);
  await catalog(h,60);
+ const exact=await h.call(chat,'voice_plan',{plan_id:'financial_focus'});
+ assert.ok(exact.selected.reason.includes('$0.60'),exact.selected.reason);
  h.begin(8);
  const plan_id='education_study';
  assert.ok((await h.call(site,'year_plan')).choices.some(c=>c.id===plan_id));

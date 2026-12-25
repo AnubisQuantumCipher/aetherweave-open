@@ -583,6 +583,8 @@ def _activity_blocker(world, kind):
         return reading.blocker(world)
     if kind in {"practice","hobby"} and age<8:
         return "This child is too young for a tracked self-directed skill or hobby."
+    if age < 18 and (kind in contracts.ROMANCE or kind in extensions.PREGNANCY or kind == "family_talk"):
+        return "This choice requires two adult partners (18+)."
     if (kind in MONEY_KINDS or kind in {"apply_job","work","budget"}) and age<18:
         return "Independent finances or employment require an adult."
     if kind in {"exercise","recreation"} and p.health.vitality<30:
@@ -744,6 +746,8 @@ def _simulate(world: WorldState, actions: list[dict], budget_cents: int):
     if type(budget_cents) is not int or not 0<=budget_cents<=MAX_BUDGET:
         raise ValueError("Invalid integer-cent fictional spending ceiling.")
     p=world.protagonist()
+    if world.current_year - p.birth_year < 18 and any(s["kind"] == "buy_asset" for s in actions):
+        raise ValueError("Buying an asset requires age 18 or older, regardless of savings.")
     if any(s["kind"] == "pay_bill" for s in actions):
         blocker = _activity_blocker(world, "pay_bill")
         if blocker:

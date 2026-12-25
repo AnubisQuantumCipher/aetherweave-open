@@ -248,6 +248,12 @@ jobs:
           "$root/.venv/bin/python" "$root/integrations/chatgpt/test_continuity.py"
       - name: Shared Site and MCP with disposable SQLite and reference engine
         run: PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH" node tests/shared-surfaces.mjs
+      - name: Promise guidance and staged audience boundaries
+        run: |
+          export PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH"
+          node tests/shared-surfaces.mjs --promises
+          node tests/shared-surfaces.mjs --audience
+          node tests/shared-native.mjs --pending-only
       - name: Marriage authority through actual hosted worker
         run: |
           cd ../../..

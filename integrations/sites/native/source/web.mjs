@@ -1,4 +1,6 @@
-export const page = `<!doctype html>
+// The Worker supplies fixed profile copy only, never a value from the request.
+export function gamePage(importNotice){
+ return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AetherWeave — Word Is Bond</title>
 <style>
 :root{color-scheme:dark;--bg:#101820;--panel:#182631;--fg:#edf3f7;--muted:#b7c8d7;--accent:#f3d68c;--line:#465866}
@@ -13,15 +15,17 @@ a{color:#9bdcf3}button,input,.button{font:inherit;border-radius:10px;padding:10p
 <section class="section" id="auth" hidden><h2>Begin, then come back anytime</h2><p>Sign in with ChatGPT. Your fictional game lives in this Site, and you can return to the same world on another device using the same account.</p><p><a class="button" href="/signin-with-chatgpt?return_to=/" target="_top">Sign in with ChatGPT</a></p><p class="muted">Voluntary playtest for adults 18+. No installation or payment is requested by this browser game.</p></section>
 <section class="section" id="game" hidden><h2 id="name"></h2><section id="quick-guide" hidden aria-label="Guided next step"><h3 id="guide-title">Your next chapter</h3><p id="guide-note"></p><button id="guided-open">Guide my next year</button></section><p id="story"></p><section id="welcome" hidden><p>Create your own fictional life. Read and talk without advancing; choose when a year passes.</p>
 <div id="start-options"><button id="start">Start my life</button></div><p class="muted">Fictional events may include illness, grief, crime and financial difficulty. This is entertainment, not advice. Play only when you want to.</p><details><summary>Advanced: choose a world seed</summary><label for="seed">World seed (0–999999)</label><input id="seed" type="number" min="0" max="999999" step="1" inputmode="numeric"><p><button class="secondary" id="start-seed">Start with this seed</button></p><small>The same starting seed can be used to replay an initial scenario. Your later decisions still matter.</small></details></section>
-<div id="choices"></div><details id="checkpoint" hidden><summary>My save · backup and restore</summary><p class="muted">Save files contain fictional world and decision history. Keep them private. Use the same engine version to restore. Import works only when this account has no existing life. Erasing your game deletes its active and paused lives from this playtest; export a backup first if you want to keep them.</p><button id="export-save" class="secondary" hidden>Download my save</button><button id="renew-save" hidden>Renew exhausted revisions</button><div id="erase-save" hidden><label for="erase-confirm">Type ERASE MY WORLD to permanently erase this game from the active playtest</label><input id="erase-confirm" type="text" maxlength="20" autocomplete="off"><button id="erase" class="secondary">Erase my game</button></div><div id="import-save" hidden><label for="save-file">Restore a save file (up to 1.5 MB)</label><input id="save-file" type="file" accept=".json,application/json"><p><button id="restore" class="secondary">Restore selected file</button></p></div></details><p id="save-note" class="muted" hidden></p><nav id="navigation" aria-label="Game sections" hidden><button id="refresh" class="secondary">My life</button><button id="contacts" class="secondary">Relationships</button><button id="family" class="secondary">Family tree</button><button id="goal" class="secondary">Shared home goal</button><button id="journey" class="secondary">Relationship journey</button><button id="agency" class="secondary">Their own lives</button><button id="plan" class="secondary">Plan the year</button><button id="journal" class="secondary">Life journal</button><button id="recap" class="secondary">Life briefing</button><button id="ambient" class="secondary">While you were away</button></nav></section>
+<div id="choices"></div><details id="checkpoint" hidden><summary>${importNotice?'My save · download only':'My save · backup and restore'}</summary><p class="muted">Save files contain fictional world and decision history. Keep them private. ${importNotice?importNotice+' Your download includes original history, even hidden labels. Erasure cannot be undone here.':'Use the same engine version to restore. Import works only when this account has no existing life. Erasing your game deletes its active and paused lives from this playtest; export a backup first if you want to keep them.'}</p><button id="export-save" class="secondary" hidden>Download my save</button><button id="renew-save" hidden>Renew exhausted revisions</button><div id="erase-save" hidden><label for="erase-confirm">Type ERASE MY WORLD to permanently erase this game from the active playtest</label><input id="erase-confirm" type="text" maxlength="20" autocomplete="off"><button id="erase" class="secondary">Erase my game</button></div>${importNotice?'':'<div id="import-save" hidden><label for="save-file">Restore a save file (up to 1.5 MB)</label><input id="save-file" type="file" accept=".json,application/json"><p><button id="restore" class="secondary">Restore selected file</button></p></div>'}</details><p id="save-note" class="muted" hidden></p><nav id="navigation" aria-label="Game sections" hidden><button id="refresh" class="secondary">My life</button><button id="contacts" class="secondary">Relationships</button><button id="family" class="secondary">Family tree</button><button id="goal" class="secondary">Shared home goal</button><button id="journey" class="secondary">Relationship journey</button><button id="agency" class="secondary">Their own lives</button><button id="plan" class="secondary">Plan the year</button><button id="journal" class="secondary">Life journal</button><button id="recap" class="secondary">Life briefing</button><button id="ambient" class="secondary">While you were away</button></nav></section>
 <p id="status" role="status" aria-live="polite">Checking your saved world…</p><button class="secondary" id="retry-read" hidden>Refresh saved world</button>
 <section class="section"><h2>Play in conversation, too</h2><p>If the AetherWeave plugin for this exact Site is connected in your ChatGPT account, open it and ask “Show my life” or speak to your Dot, where available. Both interfaces use the same Site-scoped save. If you do not have the plugin, you can still play here in your browser.</p><p class="muted">Sharing a Site does not itself share its plugin. Public plugin distribution is a separate approval process.</p></section>
-<footer><h2 id="help">Help &amp; playtest information</h2><details><summary>How does my game save?</summary><p>Your next revision saves only after the game engine completes a decision. If something interrupts a turn, refresh your life before acting again. When a pending decision appears, retry that exact decision, not a new one. If available, use the checkpoint export/import controls to keep or restore a copy; never publish someone else's save.</p></details>
+<footer><h2 id="help">Help &amp; playtest information</h2><details><summary>How does my game save?</summary><p>Your next revision saves only after the game engine completes a decision. If something interrupts a turn, refresh your life before acting again. When a pending decision appears, retry that exact decision, not a new one. ${importNotice||"If available, use the checkpoint export/import controls to keep or restore a copy; never publish someone else's save."}</p></details>
 <details><summary>Privacy</summary><p>The hosted browser game uses the authenticated ChatGPT identity supplied by the Site to keep each player's world separate. The game stores fictional world data and decision history in the Site database. Do not enter real personal or confidential information into your fictional life or chat. ChatGPT account and platform data are separately governed by OpenAI's <a href="https://openai.com/policies/privacy-policy/" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</p></details>
 <details><summary>Playtest scope</summary><p>AetherWeave is experimental entertainment for adults, not a real person or a substitute for professional advice. You control when life advances. No real money, accounts, or relationships change because of a game decision. Availability and hosting limits depend on ChatGPT. No unlimited service or public plugin installation is promised by this playtest.</p></details>
 <p><small>For developers: <a href="https://github.com/AnubisQuantumCipher/aetherweave-open" target="_blank" rel="noopener noreferrer">Source and issue tracker</a>. Never post saves, account identifiers or credentials in public issues.</small></p></footer>
 </main><script src="/game.js" type="module"></script></body></html>`;
+}
 
+export const page = gamePage('');
 export const script = `
 const $=id=>document.getElementById(id);
 let current=null,busy=false;
@@ -157,7 +161,7 @@ function yearText(summary){
 function render(result){
  current=result.card??result;
  const first=current.stage==='start',pending=Boolean(result.pending);
- resetSection(first?'Begin your story':current.name+' · age '+current.age+' · '+current.year,first?'Your account has no saved life. Start one when you are ready.':(current.story??'')+(current.ruleset_version===1?'\\n\\n'+current.ruleset_notice:''));
+ resetSection(first?'Begin your story':current.name+' · age '+current.age+' · '+current.year,first?'Your account has no saved life. Start one when you are ready.':(result.story_period?result.story_period+goalNL:'')+(current.story??'')+(current.ruleset_version===1?'\\n\\n'+current.ruleset_notice:''));
  const receipt=current.relationship_receipt;
  if(receipt&&receipt.year===current.year){
   const delta=v=>Number.isFinite(v)?(v>0?'+':'')+v.toFixed(2):'unknown';
@@ -166,7 +170,7 @@ function render(result){
  if(current.year_summary&&current.year_summary.revision===current.revision)$('story').textContent+=goalNL+goalNL+yearText(current.year_summary);
  $('navigation').hidden=first;$('contacts').hidden=first||pending;$('goal').hidden=first||pending;$('family').hidden=first||pending;$('plan').hidden=(!['playing','ended'].includes(current.stage))||pending;
  $('journal').hidden=first||pending;$('recap').hidden=first||pending;$('ambient').hidden=current.stage!=='playing'||pending;
- $('renew-save').hidden=pending||current.revision!==1000;$('checkpoint').hidden=pending;$('export-save').hidden=first||pending;$('import-save').hidden=!first||pending;$('erase-save').hidden=first||pending;
+ $('renew-save').hidden=pending||current.revision!==1000;$('checkpoint').hidden=pending;$('export-save').hidden=first||pending;if($('import-save'))$('import-save').hidden=!first||pending;$('erase-save').hidden=first||pending;
  $('save-note').hidden=first;$('save-note').textContent=first?'':'Saved revision '+current.revision+' · Fictional world'+(result.capacity?' · '+goalCapacity(result.capacity):'');
  if(result.pending){$('story').textContent+='\\n\\nYour existing decision is pending. A retry cannot create another turn.';action('Retry pending decision','retry_pending',{job_id:result.pending.job_id});
   const job=result.pending;
@@ -191,7 +195,15 @@ function render(result){
   button('Choose a plan for the next year',()=>read('year_plan',{},renderPlan));
   button('Living moments and outings',()=>read('living_moment_status',{},renderMomentStatus),true);
   button('Choose what to do today',()=>read('life_action_catalog',{},renderLifeActionCatalog),true);
-  if(opts.length)button('Show classic choices (compatibility)',()=>{ $('choices').replaceChildren(); for(const c of opts)if(typeof c.id==='string')action(c.label??c.id,kind,{revision:current.revision,choice_id:c.id}); button('Back to current life',()=>render(result),true);},true);
+  if(opts.length)button('Show classic choices (compatibility)',()=>read('year_plan',{},x=>{
+   if(x.pending){renderPlan(x);return;}
+   resetSection('Classic choices','Choose one option to advance one year.');
+   reviewPromises(x);
+   for(const c of opts)if(typeof c.id==='string')button(c.label??c.id,()=>{
+    if(confirm(promiseWarning(x)+(c.label??c.id)+'? Advance one fictional year.'))run(kind,{revision:x.revision,choice_id:c.id});
+   });
+   button('Back to current life',()=>render(result),true);
+  }),true);
  }else for(const c of opts)if(typeof c.id==='string')action(c.label??c.id,kind,{revision:current.revision,choice_id:c.id});
  for(const p of current.paused??[])action('Resume '+p.name,'resume_life',{revision:current.revision,slot:p.slot});
  if(current.can_start_new)button('Pause and start a new life',()=>{if(busy)return;if(confirm('Pause this fictional life and begin a different one? You can resume the paused life later.'))run('new_life',{revision:current.revision,seed:randomSeed()});},true);
@@ -269,9 +281,9 @@ function renderStudyOptions(x){
 }
 function renderLifeActionCatalog(x){
  if(x.pending){resetSection('A decision is pending','Refresh your committed world.');return;}
- goalFresh(x);resetSection('What would you like to do?', 'Plan specific activities, trips or proposals. Only a confirmed action changes your fictional world. No year advances.');
+ goalFresh(x);resetSection('What would you like to do?', x.everyday_only?'Choose a current activity. Preview first and confirm only your choice.':'Plan specific activities, trips or proposals. Only a confirmed action changes your fictional world. No year advances.');
  button('Compose everyday actions',()=>renderEverydayPlan(x),true);
- button('Plan a journey or proposal with someone',()=>read('relationship_contacts',{},renderContacts),true);
+ if(!x.everyday_only)button('Plan a journey or proposal with someone',()=>read('relationship_contacts',{},renderContacts),true);
  const everyday=x.kinds?.find(k=>k.kind==='everyday')?.availability;
  const study=x.study_options_v1;
  if(study&&study.actor_id===everyday?.actor_id&&(study.solo||study.contacts.length)){
@@ -382,7 +394,9 @@ function renderEverydayPlan(x){
  const rows=[];for(let i=0;i<4;i++){
   const row={kind:lifeInput('Activity '+(i+1),'select',i===0&&kinds.includes('rest')?'rest':'none',{values:['none',...kinds]}),
    subject:lifeInput('Catalog subject '+(i+1),'select','',{values:['']}),
-   label:lifeInput('Generic recreational activity label '+(i+1),'text','',{maxLength:60}),
+   label:available.recreation?.choices_v1?
+    lifeInput('Choose recreation '+(i+1),'select','',{values:['',...available.recreation.choices_v1]}):
+    lifeInput('Generic recreational activity label '+(i+1),'text','',{maxLength:60}),
    minutes:lifeInput('Minutes '+(i+1),'number','60',{min:15,max:480,step:15}),
    amount:lifeInput('Debt, gift, invoice or limit dollars '+(i+1),'number','0',{min:0,step:0.01})};
   const hint=document.createElement('p');row.amount.parentElement.append(hint);
@@ -469,6 +483,7 @@ function renderLifeActionPreview(x){
  for(const outcome of x.outcomes??[]){
   lines.push(outcome.location_name,outcome.description,Object.entries(outcome.impacts??{}).map(metricText).join(' · '));
  }
+ if(x.simulation_notice)lines.push(x.simulation_notice);
  lines.push(solo?'Only a confirmed trip uses your fictional budget and calendar.':x.note);
  resetSection('Exact action preview',lines.filter(Boolean).join(goalNL));
  if(!blocked&&x.offer_digest)button(x.kind==='journey'&&x.response!=='accept'?(constraint?'Record constraint only · no trip':'Record response only · no trip'):'Confirm exact displayed action',()=>{try{
@@ -487,9 +502,26 @@ function renderMomentForm(scene){
  button('Preview exact outing',()=>{try{goalFresh(scene);const activities=picks.map(x=>x.value).filter(Boolean);const budget_cents=goalCents(budget.value);if(!/^[0-9]+(?:[.][0-9]{1,2})?$/.test(budget.value)||!activities.length||new Set(activities).size!==activities.length||!Number.isSafeInteger(budget_cents)||budget_cents<0||budget_cents>100000)throw Error('Choose distinct activities and a valid fictional budget.');read('preview_living_moment',{target_id:scene.contact_id,activities,mode:mode.value,budget_cents},renderMomentPreview);}catch(e){$('status').textContent=e.message;}},true);
  }catch(e){$('status').textContent=e.message;}
 }
+function promiseWarning(x){
+ const due=x.due_promises??[];
+ return due.length?due.map(p=>p.note).join(goalNL)+goalNL+goalNL:'';
+}
+function reviewPromises(x,afterOuting=false){
+ if(x.pending)return;
+ for(const p of x.due_promises??[]){
+  if(!$('story').textContent.includes(p.note))$('story').textContent+=goalNL+goalNL+p.note;
+  if(afterOuting&&Number.isSafeInteger(p.completion_index)){
+   action('Acknowledge outing #'+p.completion_index+' with '+p.name+' for promise #'+p.event_index+' (no extra time or cost)',
+    'relationship_interact',{revision:x.revision,target_id:p.target_id,action:'keep_promise',evidence:p.event_index});
+  }
+  button('Review promise #'+p.event_index+' with '+p.name,()=>read('relationship_scene',
+   {target_id:p.target_id},scene=>renderScene(scene,p.target_id)),true);
+ }
+}
 function renderMomentStatus(x){
  if(x.pending){resetSection('A decision is pending','No new outing is available.');return;}goalFresh(x);
  resetSection('Living moments',[x.remaining_proposals+' outing proposals remain this year.',...(x.recent??[]).map(r=>r.year+' · evidence #'+r.event_index+' · '+r.description+(r.impacts?.spent_cents!==undefined?' · $'+(r.impacts.spent_cents/100).toFixed(2)+' · '+r.impacts.minutes+' min':'')),x.note??''].join(goalNL+goalNL));
+ reviewPromises(x,true);
  button('Choose a contact for an outing',()=>read('relationship_contacts',{},renderContacts),true);
 }
 function renderMomentPreview(x){
@@ -545,6 +577,7 @@ function renderPlan(x,showAll=false){
  if(x.pending){resetSection('A decision is pending','Read or retry the existing decision; no new action has committed.');action('Retry pending decision','retry_pending',{job_id:x.pending.job_id});return;}
  const guide=x.guide;
  resetSection(guide?.title??'Plan the year',(guide?.moment?.headline?guide.moment.headline+goalNL+goalNL:'')+(guide?.note??x.warning??'Review the offered goals, then choose exactly one plan to advance one year.')+(x.life_path?'\\n\\n'+pathSummary(x.life_path):'')+(x.ruleset_version===1?'\\n\\n'+x.ruleset_notice:''));
+ reviewPromises(x);
  const choices=x.choices??[];
  const allowed=new Set(guide?.recommended_choice_ids??[]);
  const shown=showAll||!guide?choices:choices.filter(c=>allowed.has(c.id));
@@ -554,7 +587,7 @@ function renderPlan(x,showAll=false){
  for(const c of list){
   const section=document.createElement('article');section.className='plan-choice';$('choices').append(section);
   const summary=document.createElement('p');summary.textContent=(c.reason??'')+(c.tradeoff?' — '+c.tradeoff:'');section.append(summary);
-  button(c.label,()=>{if(busy)return;if(confirm('Use this plan and advance one fictional year?'))run('play_planned_year',{revision:x.revision,plan_id:c.id});},false,section);
+  button(c.label,()=>{if(busy)return;if(confirm(promiseWarning(x)+'Use this plan and advance one fictional year?'))run('play_planned_year',{revision:x.revision,plan_id:c.id});},false,section);
  }
  if(guide&&!showAll&&list.length<choices.length)button('See all '+choices.length+' plans',()=>renderPlan(x,true),true);
  if(choices.length){
@@ -573,10 +606,11 @@ function renderIntent(x){
  const last=x.last_outcome;
  resetSection('Your goal and tradeoffs',String(x.spoken_summary??x.notice??x.error??'No current comparison.')+
    (last?goalNL+goalNL+pathSummary({recent:[last]}):'')+goalNL+(x.uncertainty??''));
+ reviewPromises(x);
  for(const c of x.choices??[]){
   const section=document.createElement('article');section.className='plan-choice';$('choices').append(section);
   const line=document.createElement('p');line.textContent=c.reason+' — '+c.tradeoff;section.append(line);
-  button(c.label,()=>{if(!busy&&confirm('Use this exact plan and advance one fictional year?'))run('play_planned_year',{revision:x.revision,plan_id:c.id});},false,section);
+  button(c.label,()=>{if(!busy&&confirm(promiseWarning(x)+'Use this exact plan and advance one fictional year?'))run('play_planned_year',{revision:x.revision,plan_id:c.id});},false,section);
  }
  button('Back to yearly choices',()=>read('year_plan',{},renderPlan),true);
 }
@@ -694,7 +728,7 @@ $('renew-save').onclick=async()=>{
 $('erase').onclick=async()=>{
  if(busy||!current||current.stage==='start'||$('erase-confirm').value!=='ERASE MY WORLD'){$('status').textContent='Type ERASE MY WORLD exactly to confirm.';return;}
  const offeredEpoch=current.epoch,offeredRevision=current.revision;
- if(!confirm('Permanently erase this playtest account’s active and paused lives? A minimal generation marker is retained to reject old requests. Download your save first if you want to keep them.'))return;
+ if(!confirm('Permanently erase this playtest account’s active and paused lives? A minimal generation marker is retained to reject old requests. '+($('restore')?'Download your save first if you want to keep them.':'Downloaded files cannot restore your progress here.')))return;
  setBusy(true);$('status').textContent='Erasing your game…';
  try{const r=await request('/save/erase',{revision:offeredRevision,confirmation:'ERASE MY WORLD'},offeredEpoch);
   if(r.status!=='erased')throw new Error('Erase not confirmed');
@@ -702,7 +736,7 @@ $('erase').onclick=async()=>{
  }catch(e){$('status').textContent=e.message+' Refresh before making another change.';$('game').hidden=true;$('retry-read').hidden=!$('auth').hidden;}
  finally{setBusy(false);}
 };
-$('restore').onclick=async()=>{
+if($('restore'))$('restore').onclick=async()=>{
  if(busy||!current||current.stage!=='start')return;
  const f=$('save-file').files?.[0];
  if(!f||f.size===0||f.size>1500000){$('status').textContent='Choose a JSON save file no larger than 1.5 MB.';return;}

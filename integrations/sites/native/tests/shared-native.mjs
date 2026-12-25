@@ -78,6 +78,12 @@ async function exercise(){
  assert.ok(identity.runtime_files['assets/authority-m1.wasm']);
  assert.equal((await database.prepare("SELECT COUNT(*) n FROM players").first()).n,0);
  console.log("PASS exact public build identity and unauthenticated read with no player rows");
+ if(process.argv[2]==='--pending-only'){
+  const {pendingProjection}=await import('./promise-guidance.mjs');
+  return pendingProjection({fetch:async r=>mf.dispatchFetch(r.url,{
+   method:r.method,headers:Object.fromEntries(r.headers),body:await r.text()
+  })},database);
+ }
  const owner='synthetic-shared';
  const state=()=>database.prepare('SELECT revision,checkpoint_sha256 FROM players WHERE owner=?').bind(owner).first();
  async function request(site,name,args={}){

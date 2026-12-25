@@ -51,6 +51,23 @@ def _attitudes(world: WorldState, target_id: str) -> dict[str, Any]:
                      "An attitude is not a guarantee of future behavior."}
 
 
+def _promise_context(view, target):
+    due = view.get("due_promises", [])
+    if not due:
+        return view
+    match = next((row for row in due if row["target_id"] == target), None)
+    warning = (match or due[0])["note"]
+    if len(due) > 1:
+        warning += f" Review all {len(due)} due promises before advancing."
+    if warning not in view["spoken_summary"]:
+        view["spoken_summary"] = warning + " " + view["spoken_summary"]
+    if match:
+        view["moment"] = {"kind": "promise", "headline": match["note"],
+                          "contact": {"target_id": target, "name": match["name"]},
+                          "evidence": {"event_index": match["event_index"], "year": match["year"]}}
+    return view
+
+
 def voice_plan(world: WorldState, revision: int, plan_id: str = "",
                target_id: str = "", blocked: bool = False, focus: str = "",
                objective: str = "", constraint: str = "", contact_name: str = "") -> dict[str, Any]:
@@ -65,7 +82,8 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
     if objective or constraint or contact_name:
         if plan_id or focus:
             raise ValueError("Compare an objective or inspect a focus/plan separately.")
-        return player_intent.compare(world, revision, objective, constraint, target_id, contact_name, blocked)
+        view = player_intent.compare(world, revision, objective, constraint, target_id, contact_name, blocked)
+        return _promise_context(view, (view.get("contact") or {}).get("target_id"))
     focuses = {"": (), "career": ("career_push", "education_study", "education_work", "practice:programming"),
                 "finances": ("financial_focus", "career_push", "education_work"),
                 "health": ("restore_balance", "health_focus", "practice:fitness"),
@@ -109,7 +127,8 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
         target_id = selected["target_id"]
     if target_id:
         context = _attitudes(world, target_id)
-        context["plan_targets_contact"] = bool(selected and selected["target_id"] == target_id)
+        context["plan_targets_contact"] = any(
+            c["target_id"] == target_id for c in ([selected] if selected else spoken))
         context["future_response"] = "Unknown until a year is committed and measured."
     if selected:
         summary = f"{selected['label']}. {selected['reason']} {selected['tradeoff']}"
@@ -152,7 +171,9 @@ def voice_plan(world: WorldState, revision: int, plan_id: str = "",
         result["personal_life_threads"]=personal
     if family:
         result["family_plan_records"]=family[-8:]
-    return result
+    if choices and p.get("due_promises"):
+        result["due_promises"] = p["due_promises"]
+    return _promise_context(result, target_id)
 
 
 def block_contact_choices(view):

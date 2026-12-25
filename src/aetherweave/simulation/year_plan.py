@@ -41,6 +41,11 @@ class Choice:
                 "tradeoff": self.tradeoff, "skill": self.skill, "target_id": self.target_id}
 
 
+def _balance(cents: int) -> str:
+    dollars, remainder = divmod(abs(cents), 100)
+    return ("-" if cents < 0 else "") + f"${dollars:,}.{remainder:02d}"
+
+
 def _choices(world: WorldState) -> list[Choice]:
     char = world.protagonist()
     age = world.current_year - char.birth_year
@@ -80,7 +85,8 @@ def _choices(world: WorldState) -> list[Choice]:
         ])
     if age >= 18 and context.status in {"free", "unemployed", "retired"}:
         out.append(Choice("financial_focus","Protect the household budget","financial_focus",
-                          f"Recorded savings: ${char.finances.liquid_savings:,.0f}; outstanding debt: ${char.finances.debt_principal:,.0f}.",
+                          f"Recorded savings: {_balance(char.finances.cents('liquid_savings'))}. "
+                          f"Outstanding debt: {_balance(char.finances.cents('debt_principal'))}.",
                           "Reduces the discretionary share of after-tax income above essentials from 70% to 30%; adds up to 1.5 stress points. No cash or income is created."))
     if context.status in {"free", "unemployed", "retired"}:
         groups = {"family": family, "social": participation(world, "social", menu=True)}
@@ -145,6 +151,11 @@ def describe(world: WorldState) -> dict[str, Any]:
     if future is not world:
         future.schema_version = 2
     choices = [choice.card() for choice in _choices(future)]
+    due = life_guide.due_promises(world)
+    for choice in choices:
+        for row in due:
+            if choice["target_id"] == row["target_id"]:
+                choice["tradeoff"] = row["note"] + " " + choice["tradeoff"]
     path = life_paths.history(world)
     return {
         "year": world.current_year, "name": char.name, "character_id": char.id,
@@ -161,6 +172,7 @@ def describe(world: WorldState) -> dict[str, Any]:
         "aspirations": [{"id": a.id, "title": a.title, "progress": a.progress, "achieved": a.achieved}
                         for a in char.aspirations[:MAX_ASPIRATIONS]],
         "choices": choices,
+        **({"due_promises": due} if due else {}),
         "life_path": path,
         "guide": life_guide.guide(world, choices, path),
         "skill_limit": MAX_SKILLS,

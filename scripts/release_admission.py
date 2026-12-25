@@ -54,6 +54,7 @@ REQUIRED = {
         "Community reading, compatible recovery and exact retry receipts",
         "Lifetime inheritance and annual movement reconciliation",
         "First-use guidance and explicit action recovery",
+        "Promise guidance and staged audience boundaries",
         "Shared Site and MCP with disposable SQLite and reference engine",
         "Run node test-epoch.mjs", "Run python3 test-wasm-profile.py",
         "Run node test-financial-hosted.mjs", "Run node test-capacity.mjs",

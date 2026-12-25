@@ -447,7 +447,11 @@ def living_moment_status_for(state):
     from aetherweave.simulation import living_moments as moments
     if state.world is None:
         return {"stage":"start","revision":0,"recent":[]}
-    return {**moments.status(state.world),"revision":state.revision}
+    from aetherweave.simulation.life_guide import due_promises
+    due = due_promises(state.world) if (state.revision < 1000 and not state.legacy
+                                       and not (state.favor and state.favor.offered)) else []
+    return {**moments.status(state.world),"revision":state.revision,
+            **({"due_promises": due} if due else {})}
 
 
 def _solo_study(state):

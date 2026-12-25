@@ -480,6 +480,11 @@ def eligibility(world: WorldState, target: str) -> dict[str, str | None]:
                 _travel_participants(world, target, mode)
         except ValueError as error:
             blockers[key] = str(error)
+            if mode == "social":
+                reason = str(error)
+                if not _adult(world, world.protagonist_id) or not _adult(world, target):
+                    reason = "A trip together requires two living adults (18+)."
+                blockers[key] = reason + " This restriction concerns travel. Check local outings separately."
         else:
             blockers[key] = None
     return blockers

@@ -1,7 +1,7 @@
 const publicBuildInfo=null; // Replaced only by the pinned Worker build.
 import {admitPlayer,allowPilotRequest} from "./pilot-limits.mjs";
 import {dashboard,chronicle} from "./dashboard.mjs";
-import {page,script} from "./web.mjs";
+import {gamePage,script} from "./web.mjs";
 import {executeNative,inspectNative,validatePortable,archiveBytes} from "./native-engine.mjs";
 /* AetherWeave native hosted engine. Only authenticated, explicit player decisions can commit. */
 const MAX_REQUEST = 1_500_000;
@@ -44,14 +44,14 @@ tools.push({name:"open_dashboard",description:"Only on an explicit visual dashbo
 tools.push({name:"chronicle_summary",description:"Text-only committed fictional life, family, life threads or finances. Never requires a widget; no decisions or time advance.",inputSchema:chronicleArgs,annotations:visualReadHints});
 tools.push({name:"render_chronicle",description:"Only when the player explicitly asks for a visual card. Read-only Living Chronicle; if the visual fails read its identical structured/text result or use chronicle_summary.",inputSchema:chronicleArgs,annotations:visualReadHints,_meta:{ui:{resourceUri:chronicleURI}}});
 tools.push(
- {name:"year_plan",description:"Offer grounded plans for this fictional character for one year; read-only.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
+ {name:"year_plan",description:"Offer grounded plans for this fictional character for one year. Explain due_promises before advancing. Read only.",inputSchema:schema(),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},
  {name:"play_planned_year",description:"Commit one explicitly selected offered plan after the player confirms, one year only, with the current revision. Never infer selection from a question. Summarize card.year_summary events by evidence number separately from plan effects. On REVISION_CONFLICT read fresh options and ask again. Tell a v1 player about the revised v2 future rules before confirming.",inputSchema:schema({revision:rev,plan_id:{type:"string",minLength:1,maxLength:80}},["revision","plan_id"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}}
 );
 const conversationTools = new Set(["voice_plan","inspect_contact","life_recap","life_journal","shared_ambition_status","preview_shared_ambition","relationship_journey_status","preview_relationship_journey"]);
 const readHints = {readOnlyHint:true,destructiveHint:false,openWorldHint:false};
 const cursorSchema = {type:"string",maxLength:100};
 tools.push(
- {name:"voice_plan",description:"Compare the player’s words using objective and optional constraint (e.g. home_savings/protect_stress). Resolve contact_name or target_id without substituting a namesake. Otherwise read contextual plans by focus or inspect exact ID. No prediction or commit; year_plan lists all offers.",inputSchema:schema({plan_id:{type:"string",maxLength:80},target_id:{type:"string",maxLength:200},focus:{type:"string",enum:["","career","finances","health","relationships","education","skills","family"]},objective:{type:"string",enum:["","home_savings","career","wellbeing","education","skills","family","relationship","dating","shared_home"]},constraint:{type:"string",enum:["","protect_stress","protect_savings"]},contact_name:{type:"string",maxLength:160}}),annotations:readHints},
+ {name:"voice_plan",description:"Compare the player’s words using objective and optional constraint (e.g. home_savings/protect_stress). Resolve contact_name or target_id without substituting a namesake. Otherwise read contextual plans by focus or inspect exact ID. Read due_promises aloud before any annual choice. Annual bonding cannot keep a promise. No prediction or commit; year_plan lists all offers.",inputSchema:schema({plan_id:{type:"string",maxLength:80},target_id:{type:"string",maxLength:200},focus:{type:"string",enum:["","career","finances","health","relationships","education","skills","family"]},objective:{type:"string",enum:["","home_savings","career","wellbeing","education","skills","family","relationship","dating","shared_home"]},constraint:{type:"string",enum:["","protect_stress","protect_savings"]},contact_name:{type:"string",maxLength:160}}),annotations:readHints},
  {name:"inspect_contact",description:"Read a fictional contact's recorded beliefs, memories and commitments; optionally filter memory evidence by exact year. No mutation.",inputSchema:schema({target_id:text,topic:{type:"string",maxLength:200},memory_year:{type:"integer",minimum:1800,maximum:5000}},["target_id"]),annotations:readHints},
  {name:"life_recap",description:"Read cursor-bound committed fictional updates only after the player opts in. No automatic time advance or schedule.",inputSchema:schema({opt_in:{type:"boolean"},cursor:cursorSchema},["opt_in"]),annotations:readHints},
  {name:"life_journal",description:"Read one bounded portable journal page of real recorded fictional events and causal evidence. Use cursor only on the same revision.",inputSchema:schema({cursor:cursorSchema,limit:{type:"integer",minimum:1,maximum:12}}),annotations:readHints}
@@ -97,7 +97,7 @@ const momentArgs=a=>validText(a.target_id,128)&&Array.isArray(a.activities)&&a.a
 conversationTools.add("living_moment_status");conversationTools.add("preview_living_moment");
 tools.push({name:"living_moment_status",description:"Read fictional outing catalog, remaining proposals and recent recorded moments. No save or year changes.",inputSchema:schema(),annotations:readHints},
 {name:"preview_living_moment",description:"For a specific fictional outing (e.g. gym, healthy_dinner, movie), resolve the exact contact ID and preview the ordered agenda, total fictional cost, duration and independent response. Read only. Confirm the exact preview before committing.",inputSchema:schema(momentFields,momentKeys),annotations:readHints},
-{name:"living_moment_decide",description:"Only after explicit confirmation commit the exact fictional outing and NPC response. Accepted outings have measured costs and consequences; decline or alternative costs nothing. No year advances. Never invent a date.",inputSchema:schema({revision:rev,...momentFields,offer_digest:job},["revision",...momentKeys,"offer_digest"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
+{name:"living_moment_decide",description:"Only after explicit confirmation commit the exact fictional outing and NPC response. Accepted outings have measured costs and consequences; decline or alternative costs nothing. No year advances. Never invent a date. Read living_moment_status after completion and offer any due acknowledgment separately.",inputSchema:schema({revision:rev,...momentFields,offer_digest:job},["revision",...momentKeys,"offer_digest"]),annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}});
 
 const agencyKinds=["everyday","journey","proposal"];
 const agencyStepKinds=["exercise","rest","practice","hobby","study","buy_asset","repay_debt","apply_job","work","reading_hour_v1","inventory_count_v1","budget","gift_support","recreation","buy_title","move_home","rent_room_v1","leave_room_v1","course","appointment","project","care_visit","marriage_talk","private_intimacy","wedding","share_home","set_limit","pay_bill","family_talk","pregnancy_self","pregnancy_partner","household_work","parent_time","child_learning","set_intention","clear_intention"];
@@ -107,6 +107,76 @@ const agencyKeys=Object.keys(agencyFields);
 const travelFields={target_id:{type:"string",minLength:1,maxLength:128},scope:{type:"string",enum:scopes}};
 const travelKeys=Object.keys(travelFields);
 const travelArgs=a=>validText(a.target_id,128)&&scopes.includes(a.scope);
+// Compile-time experiment only. No request parameter or runtime toggle.
+// Qualify in an isolated database with a single writer version.
+const stagedAudience = false;
+const importNotice = "File restore is unavailable in this profile. A file checksum cannot verify its origin or owner. Reopen your saved life with the same account on this Site. Keep downloads private and never paste a save into chat.";
+const page=gamePage(stagedAudience?importNotice:"");
+if(stagedAudience){
+ const show=tools.find(t=>t.name==="show_life_card");
+ show.description+=" "+importNotice;
+}
+const recreationV1 = Object.freeze(["Bird watching","Drawing","Puzzles","Reading for leisure"]);
+const partnerKinds = new Set(["marriage_talk","private_intimacy","family_talk",
+ "pregnancy_self","pregnancy_partner","household_work","wedding","share_home"]);
+const recreationHelp = "Choose an exact recreation option from life_action_catalog. Ask which option the player wants. Never substitute a label or enter personal details.";
+const fictionalTerms = "In-game amounts only. No real payment, checkout or purchase.";
+
+function checkAudienceAction(a,card){
+ requireTrue(agencyArgs(a),"Use an exact action from the current catalog.");
+ const steps=a.kind==="everyday"?a.parameters.actions:[];
+ requireTrue(steps.every(x=>x.kind!=="recreation"||recreationV1.includes(x.subject)),recreationHelp);
+ if(!Number.isInteger(card.age)||card.age<18){
+  requireTrue(a.kind==="everyday"&&!steps.some(x=>partnerKinds.has(x.kind)),
+   "This activity requires adults. Read life_action_catalog for current choices.");
+ }
+}
+
+async function verifyAudienceOffer(a,state){
+ checkAudienceAction(a,cardOf(state));
+ const preview=await inspectNative(state.checkpoint,null,"","preview_life_action",-1,
+  {kind:a.kind,parameters:a.parameters});
+ requireTrue(preview.read_only===true&&preview.revision===a.revision&&
+  ID.test(a.offer_digest)&&preview.offer_digest===a.offer_digest,
+  "No matching current offer. Read the catalog and confirm a fresh preview.");
+}
+
+function audienceCatalog(x,age){
+ const everyday=x.kinds?.find(k=>k.kind==="everyday");
+ if(!everyday)return;
+ const v=everyday.availability;
+ v.recreation={...v.recreation,subject:recreationHelp,choices_v1:recreationV1};
+ v.note=v.note.replace("or a plain label for generic recreation","or an exact recreation choice")+" "+fictionalTerms;
+ everyday.step_contract=everyday.step_contract.replace("an allowed plain recreation label","an exact recreation choice");
+ if(Number.isInteger(age)&&age>=18)return;
+ x.kinds=[everyday];
+ x.everyday_only=true;
+ x.existing_routes=x.existing_routes.filter(r=>!r.preview.startsWith("preview_relationship_journey"));
+ for(const key of ["family_planning","romantic_conversation","household","parenting"])delete x.grounding[key];
+ delete v.contracts.family_planning;
+ const hidden=v.kinds.filter(k=>v.kind_blockers[k]);
+ v.kinds=v.kinds.filter(k=>!v.kind_blockers[k]);
+ for(const k of hidden){
+  delete v.kind_blockers[k];
+  delete v.contracts.rules[k];
+ }
+}
+
+// Project only the returned copy. Canonical checkpoints and owner backups remain exact.
+// V1 descriptions and serialized event tags are distinct representations.
+function audienceText(key,value){
+ if(typeof value!=="string")return value;
+ if(key==="subject"&&this?.kind==="recreation"&&!recreationV1.includes(value))return "Recreation (label withheld)";
+ if(value.includes('"kind":"recreation"'))return "Recreation details withheld from this view.";
+ const marker="Recorded generic recreational session: ";
+ if(!value.includes(marker))return value;
+ return value.replaceAll(/Recorded generic recreational session: ([^.]*)(\.|$)/gu,
+  (full,label)=>recreationV1.includes(label)?full:"Recorded recreation (label withheld).");
+}
+function audienceView(value){
+ return JSON.parse(JSON.stringify(value,audienceText));
+}
+
 function agencyArgs(a){
  if(!agencyKinds.includes(a.kind)||!obj(a.parameters))return false;
  const p=a.parameters;
@@ -280,6 +350,7 @@ async function enqueue(db,owner,action,a,epoch){
  if(state){
   requireTrue(card.revision===base&&await hash(state.checkpoint)===state.checkpoint_sha256,"Inconsistent player snapshot");
   const active=await checkSnapshot(state.checkpoint,card);
+  if(stagedAudience&&action==="life_action_decide")await verifyAudienceOffer(a,state);
   if(action==="new_life"){
    const saved=JSON.parse(await archiveBytes(state.checkpoint)).paused;
    const slots=saved===null?[]:Object.values(JSON.parse(saved).lives);
@@ -355,6 +426,10 @@ async function runQueued(db,owner,id,queued,epoch){
   requireTrue(j&&j.status==="pending"&&(state?.revision??0)===j.base_revision,"No current pending job");
   const input={job_id:id,action:j.action,args:JSON.parse(j.args_json),base_revision:j.base_revision,checkpoint:state?.checkpoint??null,checkpoint_sha256:state?.checkpoint_sha256??null};
   const start=performance.now();
+  if(stagedAudience&&j.action==="life_action_decide"){
+   try{checkAudienceAction(input.args,cardOf(state));}
+   catch{return {...queued,status:"pending",notice:"This pending action could not be verified. No new action was taken. Check status and explicitly cancel if needed."};}
+  }
   const output=await executeNative(input);
   const engine_ms=Math.round(performance.now()-start);
   requireTrue(output.job_id===id&&output.base_revision===j.base_revision,"Hosted engine identity mismatch");
@@ -390,13 +465,25 @@ async function callTool(db,owner,name,a){
  }
  const started=performance.now();
  const result=await callToolWithinEpoch(db,owner,name,args,epoch,admitted);
+ // A pending reservation blocks new decisions, including promise acknowledgments.
+ if(result.pending&&Array.isArray(result.due_promises))delete result.due_promises;
+ if(result.status==="completed"&&result.card?.moment_receipt?.phase==="completed"&&
+    (name==="living_moment_decide"||name==="retry_pending")){
+  result.promise_review="An outing alone does not keep a promise. Read living_moment_status and review any matching acknowledgment separately before advancing.";
+ }
+ if(stagedAudience&&name==="show_life_card")result.portable_import={available:false,note:importNotice};
+ const record=result.card??result;
+ if(Number.isInteger(record.year)&&Number.isInteger(record.age)&&
+    (record.story??record.recap??"").startsWith("Year "+(record.year-1)+".")){
+  result.story_period="Now "+record.year+", age "+record.age+". The following recap describes "+(record.year-1)+".";
+ }
  if(result.status==="completed"&&result.revision===args.revision+1){
   result.before_revision=args.revision;
   result.after_revision=result.revision;
   result.worker_elapsed_ms=Math.round(performance.now()-started);
  }
  await checkEpoch(db,owner,epoch);
- return withEpoch(result,epoch);
+ return withEpoch(stagedAudience?audienceView(result):result,epoch);
 }
 async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
  if(name==="cancel_pending"){
@@ -451,7 +538,10 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
   // Pending work must never be translated into another offered action.
   if(j&&["voice_plan","inspect_contact","preview_shared_ambition","preview_relationship_journey","preview_living_moment","preview_life_action"].includes(name))return {stage:"pending",revision:state.revision,choices:[],pending:publicJob(j),notice:"Read the committed life or retry the pending decision; no new choice is available."};
   if(j&&name==="life_action_catalog")return {stage:"pending",revision:state.revision,kinds:[],pending:publicJob(j)};
+  if(stagedAudience&&name==="preview_life_action")checkAudienceAction(a,cardOf(state));
   const projection=await inspectNative(state.checkpoint,null,"",name,-1,a);
+  if(stagedAudience&&name==="life_action_catalog")audienceCatalog(projection,cardOf(state).age);
+  if(stagedAudience&&name==="preview_life_action"&&projection.read_only)projection.simulation_notice=fictionalTerms;
   return j&&["shared_ambition_status","relationship_journey_status","npc_agency_status","living_moment_status","life_action_catalog"].includes(name)?{...projection,choices:[],can_enable:false,...(projection.life_thread?{life_thread:{...projection.life_thread,next_reads:[],next_question:"A decision is pending; review the committed record."}}:{}),pending:publicJob(j)}:projection;
  }
  // Pilot bounds cover all actual engine execution and heavy model reads.
@@ -495,7 +585,8 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
    const e=log[i];if(a.year!==undefined&&a.year!==e.year)continue;
    const actor=typeof e.actor_id==="string"&&Object.hasOwn(world.characters,e.actor_id)?e.actor_id:null;
    const participants=[...new Set(e.involved.filter(id=>Object.hasOwn(world.characters,id)))];
-   if(person&&!e.description.toLocaleLowerCase("en").includes(person)&&![...participants,actor].some(id=>id!==null&&world.characters[id]?.name.toLocaleLowerCase("en").includes(person)))continue;
+   const searchable=stagedAudience?audienceText("description",e.description):e.description;
+   if(person&&!searchable.toLocaleLowerCase("en").includes(person)&&![...participants,actor].some(id=>id!==null&&world.characters[id]?.name.toLocaleLowerCase("en").includes(person)))continue;
    const cause=Number.isSafeInteger(e.cause_id)&&e.cause_id>=0&&e.cause_id<i?log[e.cause_id]:null;
    events.push({event_index:i,year:e.year,title:e.title,description:e.description,origin:e.origin,actor_id:actor,recorded_participant_ids:participants,cause:cause?{event_index:e.cause_id,year:cause.year,title:cause.title}:null});
   }
@@ -519,7 +610,11 @@ async function callToolWithinEpoch(db,owner,name,a,epoch,admitted){
   const state=await getState(db,owner);
   const job=await pending(db,owner);
   if(job)return {stage:"pending",revision:state?.revision??0,choices:[],pending:publicJob(job)};
-  return inspectNative(state?.checkpoint??null,a.target_id,a.topic??"");
+  const scene=await inspectNative(state?.checkpoint??null,a.target_id,a.topic??"");
+  if(stagedAudience&&!(cardOf(state).age>=18)){
+   for(const k of ["social_blocker","date_blocker","proposal_blocker","invitation_blocker"])delete scene[k];
+  }
+  return scene;
  }
  if(name==="relationship_interact"){
   const state=await getState(db,owner);const card=cardOf(state);validateAction(name,a,card);
@@ -562,6 +657,7 @@ async function exportSave(db,owner,a,epoch){
  return result;
 }
 async function importSave(db,owner,a,epoch){
+ requireTrue(!stagedAudience,importNotice);
  await checkEpoch(db,owner,epoch);
  requireTrue(keys(a,["format","version","revision","checkpoint","checkpoint_sha256"])&&a.format==="aetherweave-save"&&a.version===1&&int(a.revision,1,1000)&&validText(a.checkpoint,MAX_CHECKPOINT)&&enc.encode(a.checkpoint).length<=MAX_CHECKPOINT&&typeof a.checkpoint_sha256==="string"&&ID.test(a.checkpoint_sha256),"Invalid portable save envelope");
  requireTrue(!(await getState(db,owner))&&!(await pending(db,owner)),"Restore requires a fresh empty player");
@@ -692,7 +788,11 @@ export default {async fetch(request,env){
   const owner=request.headers.get("oai-authenticated-user-id");
   if(!validText(owner,256)||owner.startsWith("fixture:"))return json({ok:false,error:"Authentication required"},401);
   if(request.headers.get("origin")!==u.origin||!/^application\/json(?:;|$)/i.test(request.headers.get("content-type")??""))return json({ok:false,error:"Same-origin JSON request required"},403);
-  try{const body=await boundedJSON(request,true);const epoch=request.headers.get("x-aetherweave-epoch");requireTrue(epochOK(epoch),"Missing world generation. Refresh and explicitly choose again.");const result=u.pathname==="/save/renew"?await renewSave(env.DB,owner,body,epoch):u.pathname==="/save/export"?await exportSave(env.DB,owner,body,epoch):u.pathname==="/save/import"?await importSave(env.DB,owner,body,epoch):await eraseSave(env.DB,owner,body,epoch);return json({ok:true,result});}
+  // No body parsing, admission, rate accounting, epoch claim or database access.
+  if(stagedAudience&&u.pathname==="/save/import"){
+   return json({ok:false,code:"PORTABLE_IMPORT_DISABLED",error:importNotice},403);
+  }
+  try{const body=await boundedJSON(request,true);const epoch=request.headers.get("x-aetherweave-epoch");requireTrue(epochOK(epoch),"Missing world generation. Refresh and explicitly choose again.");const result=u.pathname==="/save/renew"?await renewSave(env.DB,owner,body,epoch):u.pathname==="/save/export"?await exportSave(env.DB,owner,body,epoch):u.pathname==="/save/import"?await importSave(env.DB,owner,body,epoch):await eraseSave(env.DB,owner,body,epoch);return json({ok:true,result:stagedAudience&&u.pathname!=="/save/export"?audienceView(result):result});}
   catch(e){return json({ok:false,error:e instanceof Error?e.message:"Request refused"},400);}
  }
  if(u.pathname==="/play"&&request.method==="POST"){
@@ -714,6 +814,7 @@ export default {async fetch(request,env){
  }
  if(method!=="tools/call")return json({jsonrpc:"2.0",id,error:{code:-32601,message:"Unknown method"}});
  const owner=request.headers.get("oai-authenticated-user-id");if(!validText(owner,256)||owner.startsWith("fixture:"))return json({jsonrpc:"2.0",id,error:{code:-32001,message:"Authentication required"}},401);
- try{requireTrue(obj(params)&&validText(params.name),"Invalid tool request");requireTrue(!strictMcp(env)||MCP_READ_ALLOWLIST.has(params.name),"Browser review required. This deployment blocks all MCP writes and unknown actions; no game operation was queued. Open the same signed-in Site in your browser, read the current life and choose the exact offered action.");let r=conversationResult(params.name,await callTool(env.DB,owner,params.name,params.arguments??{}));if(strictMcp(env))r=reviewGuidance(params.name,r);return json({jsonrpc:"2.0",id,result:{resultType:"complete",content:[{type:"text",text:JSON.stringify(r)}],structuredContent:r,isError:false}});}
+ try{requireTrue(obj(params)&&validText(params.name),"Invalid tool request");if(stagedAudience&&["import_save","restore_save","save/import","/save/import"].includes(params.name))throw Error(importNotice);
+  requireTrue(!strictMcp(env)||MCP_READ_ALLOWLIST.has(params.name),"Browser review required. This deployment blocks all MCP writes and unknown actions; no game operation was queued. Open the same signed-in Site in your browser, read the current life and choose the exact offered action.");let r=conversationResult(params.name,await callTool(env.DB,owner,params.name,params.arguments??{}));if(strictMcp(env))r=reviewGuidance(params.name,r);return json({jsonrpc:"2.0",id,result:{resultType:"complete",content:[{type:"text",text:JSON.stringify(r)}],structuredContent:r,isError:false}});}
  catch(e){return json({jsonrpc:"2.0",id,result:{resultType:"complete",...(e instanceof RevisionConflict?{structuredContent:e.details}:{}),content:[{type:"text",text: e instanceof Error ? e.message : "Bridge refused request"}],isError:true}});}
 }};

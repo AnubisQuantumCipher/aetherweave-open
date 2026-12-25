@@ -22,7 +22,7 @@ RESOLVED = {"kept", "broken", "missed", "cancelled"}
 LABELS = {
     "appreciate": "Tell them you appreciate them",
     "apologize": "Apologize for a recorded hurt",
-    "make_promise": "Promise to make time next year (requires a completed social outing, no agreement yet)",
+    "make_promise": "Promise to make time next year (requires a completed social outing and separate acknowledgment, no agreement yet)",
     "keep_promise": "Acknowledge time already spent together",
     "close_promise": "Close without meeting (no penalty or relationship points)",
     "break_promise": "Tell them you cannot keep your promise",
@@ -440,7 +440,12 @@ def scene(world: WorldState, target: str, topic: str = "", *, memory_year: int |
                if direct_commitments else "No resolved commitment between you two is recorded yet.")
     options: list[dict[str, Any]] = []
     followup = {}
-    if active and not _spent(world, target):
+    spent = active and _spent(world, target)
+    if spent and not promises:
+        followup["promise_note"] = (
+            f"The relationship action for this person was used in {world.current_year}. "
+            "An outing does not reopen it. Check next year's choices before making a new promise.")
+    if active and not spent:
         if promises:
             i, e = promises[0]
             due = int(e.impacts["due_year"])
@@ -449,8 +454,8 @@ def scene(world: WorldState, target: str, topic: str = "", *, memory_year: int |
                 done = completed_time(world, target, i)
                 if done is None:
                     followup["promise_note"] = (
-                        f"Your promise #{i} is due. Only an accepted, completed social outing this year "
-                        "counts. You can close it without asking or losing trust. "
+                        f"Your promise #{i} is due. Complete an accepted social outing together this year, "
+                        "then acknowledge it separately. Annual bonding cannot keep it. You can close without losing trust. "
                         "Leaving it unresolved can count as missed.")
                     options.append({"id": "close_promise", "label": LABELS["close_promise"], "evidence": i})
                 else:

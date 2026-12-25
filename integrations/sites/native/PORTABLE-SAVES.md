@@ -1,6 +1,23 @@
 # Portable player backups (format 1)
 
-The Sites browser UI can export the authenticated player's committed active and
+## Staged audience profile · import withheld
+
+This isolated experiment is disabled by default. Its Shared browser offers a
+private download only. The file may contain original text hidden from game
+views. It cannot restore a life in this profile. Do not upload or paste it
+into chat. To resume, use the same signed-in account on the same Site.
+Erasure cannot be undone here with a download.
+
+The staged Worker denies even intact format-1 imports before reading the body
+or accessing storage. A recomputed file digest cannot establish the issuer,
+source profile or owner. Keep staged storage isolated from every import-capable
+writer. Never downgrade an existing staged database to an unrestricted writer.
+Server-side continuity and authorized operator recovery are separate from
+portable player import.
+
+## Default Shared profile
+
+The default Shared browser UI can export the authenticated player's committed active and
 paused fictional worlds as a portable JSON file, then restore that file into a
 fresh, empty player. Export does not advance a turn, and restore preserves the
 exact revision and checkpoint bytes. The engine reconstructs the displayed card

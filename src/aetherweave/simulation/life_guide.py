@@ -12,6 +12,52 @@ from aetherweave.simulation import living_relationships as relationships
 MAX_GUIDED = 3
 
 
+
+def due_promises(world: WorldState) -> list[dict]:
+    """Read only this actor's due promises. The scene owns all action eligibility."""
+    if (not relationships._live(world, world.protagonist_id)
+            or len(world.event_log) >= relationships.MAX_EVENTS):
+        return []
+    pending = relationships._pending(world)
+    if len(pending) > relationships.MAX_PENDING:
+        raise ValueError("Invalid commitment ledger.")
+    result = []
+    for index, event in pending.items():
+        if (event.actor_id != world.protagonist_id or event.year + 1 != world.current_year
+                or len(event.involved) != 2 or event.involved[0] != world.protagonist_id
+                or event.impacts.get("due_year") != world.current_year):
+            continue
+        target = event.involved[1]
+        if not relationships._known(world, target) or not relationships._live(world, target):
+            continue
+        scene = relationships.scene(world, target)
+        options = {c["id"]: c for c in scene["choices"] if c["evidence"] == index}
+        name = scene["name"][:160]
+        prefix = f"Promise #{index} to {name} is due in {world.current_year}. "
+        done = options.get("keep_promise", {}).get("completion_index")
+        if done is not None:
+            note = (f"Outing #{done} is complete. Confirm the separate acknowledgment "
+                    "before advancing or the promise may be missed. No extra time or cost.")
+            if scene.get("outing_boundary"):
+                note = (f"Outing #{done} is complete. You may acknowledge it separately. "
+                        "Respect the later refusal. Otherwise the promise closes without penalty.")
+        elif scene.get("outing_boundary"):
+            note = "Respect the refusal. The promise closes without penalty at year end."
+        elif "close_promise" in options and "social" not in scene["outing_options"]["modes"]:
+            note = "No social outing is currently available. You may close without penalty before advancing."
+        elif "close_promise" in options:
+            note = ("Annual bonding cannot keep it. Preview a social outing together. "
+                    "If accepted and completed, separately acknowledge it before advancing "
+                    "or it may be missed. You can also close without penalty.")
+        else:
+            note = "Check the contact's current options before advancing. It may be missed."
+        result.append({"event_index": index, "year": event.year, "due_year": world.current_year,
+                       "target_id": target, "name": name, "completion_index": done,
+                       "note": prefix + note, "review_tool": "relationship_scene",
+                       "review_action": "keep_promise" if done is not None else None})
+    return result
+
+
 def _moment(world: WorldState, choices: list[dict], memory: dict | None) -> dict:
     """One bounded, evidence-linked reason to return. No new event or decision."""
     actor = world.protagonist_id

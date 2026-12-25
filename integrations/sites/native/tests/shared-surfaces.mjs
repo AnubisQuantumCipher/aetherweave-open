@@ -70,12 +70,17 @@ export function archiveBytes(raw){assert.ok(!raw.includes('"archive":"aw-pages-1
 export const dashboard='',chronicle='';
 const hooks=registerHooks({
  resolve(spec,ctx,next){
-  if(ctx.parentURL===source.href+'index.js'&&['./native-engine.mjs','./dashboard.mjs'].includes(spec)){
+  if((ctx.parentURL===source.href+'index.js'||ctx.parentURL===source.href+'index.js?audience')&&['./native-engine.mjs','./dashboard.mjs'].includes(spec)){
    return {url:import.meta.url,shortCircuit:true};
   }
   return next(spec,ctx);
  },
  load(url,ctx,next){
+  if(url===source.href+'index.js?audience'){
+   const code=read('index.js');
+   assert.equal(code.split('const stagedAudience = false;').length,2);
+   return {format:'module',source:code.replace('const stagedAudience = false;','const stagedAudience = true;'),shortCircuit:true};
+  }
   if(url===source.href+'index.js')return {format:'module',source:read('index.js'),shortCircuit:true};
   return next(url,ctx);
  }
@@ -105,6 +110,12 @@ async function roundTrip(worker,owner,epoch,revision){
 }
 async function exercise(){
  const {default:worker}=await import('../source/index.js');
+ if(process.argv[2]==="--audience"){
+  const {default:staged}=await import('../source/index.js?audience');
+  hooks.deregister();
+  const {run}=await import('./audience.mjs');
+  return run(worker,staged,DB,database,()=>{interruptNext=true;});
+ }
  hooks.deregister();
  if(process.argv[2]==="--intents"){
   const {run}=await import("./product-intents.mjs");
@@ -127,6 +138,10 @@ async function exercise(){
  assert.ok(initial.capacity);
  assert.equal(initial.pending,null);
  const {epoch}=initial;
+ if(process.argv[2]==="--promises"){
+  const {run}=await import("./promise-guidance.mjs");
+  return run(worker,DB,database,()=>{interruptNext=true;});
+ }
  await recoveryHints(request,state,epoch,owner);
  await reviewOnly(worker,owner,state,epoch);
  await interleave(request,state,epoch);
