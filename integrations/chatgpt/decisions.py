@@ -508,7 +508,10 @@ def living_moment_preview_for(state, target_id, activities, mode, budget_cents):
     world = _current(state, state.revision)
     if _card(state)["stage"] != "playing":
         raise DecisionRefused("Resolve the current family decision first.")
-    result = {**moments.preview(world,target_id,activities,mode,budget_cents),"revision":state.revision}
+    try:
+        result = {**moments.preview(world,target_id,activities,mode,budget_cents),"revision":state.revision}
+    except moments.OutingContextError as exc:
+        raise DecisionRefused(str(exc)) from exc
     if mode == "social" and activities == ["study"]:
         solo = _solo_study(state)
         if solo:

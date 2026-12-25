@@ -1,9 +1,10 @@
-# AetherWeave v0.36.2 — A Promise Worth Keeping
+# AetherWeave v0.36.3 — A Safe Connection
 
-Owner-only Preview maintenance: make existing simulation decisions clearer.
+Owner-only Preview maintenance: preserve meaningful childhood and family connections.
 
-- Explain adult-only relationship eligibility accurately and distinguish unavailable actions from independent character refusals.
-- Explain how to acknowledge a due promise after a qualifying outing; distinguish past-year recaps and suppress new decision guidance while an action is pending. Existing promise settlement and NPC agency remain unchanged.
-- Improve exact monetary presentation and contextual action guidance. No new game rule, persisted schema, authority or save migration.
-- A separately tested general-audience profile remains disabled. Its bounded recreation labels, presentation and private-import restrictions are staging controls, not a public-release claim. Existing owner-compatible portable restore is retained.
+- Require recorded family, mentoring or established childhood-friendship context for mixed-age social outings. Unavailable interactions do not invent an invitation or a person's refusal.
+- Keep legitimate family and child-peer outings, independently modeled NPC responses, and existing promises and memories. Reject an obsolete or interrupted inappropriate outing without advancing the save.
+- Explain adult-only caregiving eligibility accurately, with no automatic substitute recipient.
+- Keep existing histories readable, including legacy introductions with incoherent ages. No new persisted fields or save migration.
+- The prospective age-cohort peer generator, retail occupation and broader protagonist authority are not enabled in this release; the general-audience profile remains disabled.
 - This release does not establish human usability, physical-device qualification, or public distribution readiness. See [customer readiness](docs/customer-readiness.md).

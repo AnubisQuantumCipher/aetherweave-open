@@ -240,6 +240,7 @@ function renderScene(x,id){
  if(x.alive===true&&typeof x.contact_id==='string'){
   if(x.shared_goal_participant_blocker===null)button('Check eligibility and preview shared goal',()=>renderGoalForm(x),true);
   else if(typeof x.shared_goal_participant_blocker==='string')$('story').textContent+=goalNL+goalNL+'Shared goal unavailable: '+x.shared_goal_participant_blocker;
+  if(x.outing_options?.blocker)$('story').textContent+=goalNL+x.outing_options.blocker;
   if(x.outing_options?.modes?.length)button('Plan a shared outing',()=>renderMomentForm(x),true);
   if(x.social_blocker===null)button('Plan a journey together',()=>renderJourneyForm(x),true);
   if(x.proposal_blocker===null)button('Preview a marriage proposal',()=>read('preview_life_action',{kind:'proposal',parameters:{target_id:x.contact_id}},renderLifeActionPreview),true);

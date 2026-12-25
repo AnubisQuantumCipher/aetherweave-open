@@ -502,6 +502,11 @@ def scene(world: WorldState, target: str, topic: str = "", *, memory_year: int |
         options = [item for item in options if item["id"] != "make_promise"]
         if any(item["id"] == "close_promise" for item in options):
             followup["promise_note"] = "You can close the promise now. It will also close without penalty at year end."
+    if outings.get("blocker"):
+        options = [item for item in options if item["id"] != "make_promise"]
+        if any(item["id"] == "close_promise" for item in options):
+            followup["promise_note"] = ("No outing is available with this contact. You can close the "
+                                        "promise without losing trust before advancing the year.")
     if context and active and rel and trust >= 30 and affection >= -10 and rel.conflict < 55:
         activity = {"bullying": "walk", "birth": "park"}.get(_topic_request(topic)[0])
         if len(context.get("sources", [])) == 2:

@@ -73,6 +73,7 @@ async function positive(call,state,epoch,interrupt){
 }
 
 export async function run(original,staged,DB,db,interrupt){
+ await childCare(original,staged,DB,db);
  const {pendingProjection}=await import("./promise-guidance.mjs");
  await pendingProjection(staged,DB);
  await importChecks(original,staged,DB,db,interrupt);
@@ -275,4 +276,38 @@ async function surfaceChecks(original,staged,DB){
   assert.match(refused.content[0].text,/File restore is unavailable/);
  }
  console.log('PASS web controls and age notice, MCP catalogs and refusal guidance in both chat modes');
+}
+
+async function childCare(original,staged,DB,db){
+ const owner='synthetic-care-child';
+ const call=client(original,DB,owner);
+ const {epoch}= (await call('start_life',{seed:420819,epoch:'initial'})).result;
+ const state=()=>db.prepare('SELECT * FROM players WHERE owner=?').get(owner);
+ const before=state();
+ assert.equal(before.revision,1);
+ const request=plan(step('mother_of_prot_420819','care_visit'));
+ for(const worker of [original,staged]){
+  const read=client(worker,DB,owner);
+  for(const route of ['play','mcp']){
+   const catalog=(await read('life_action_catalog',{},route)).result;
+   const v=catalog.kinds[0].availability;
+   const q=(await read(preview,request,route)).result;
+   assert.equal(q.status,'refused');
+   assert.match(q.error,/care visit.*18/i);
+   assert.doesNotMatch(q.error,/finances|employment|walk/i);
+   assert.equal(catalog.grounding.support,q.error);
+   if(worker===original){
+    assert.equal(v.kind_blockers.care_visit,q.error);
+    assert.deepEqual(v.contracts.rules.care_visit.subjects,[]);
+   }else assert.equal(v.kinds.includes('care_visit'),false);
+   assert.deepEqual(state(),before);
+  }
+  const forged={...request,epoch,revision:1,offer_digest:'0'.repeat(64)};
+  const denied=await read(commit,forged);
+  if(worker===original)assert.equal(denied.result.status,"refused");
+  else assert.equal(denied.ok,false);
+  assert.deepEqual(state(),before);
+  assert.equal(db.prepare("SELECT count(*) n FROM jobs WHERE owner=? AND status='pending'").get(owner).n,0);
+ }
+ console.log('PASS child care age guidance, no offered recipients, no substitution or commit across profiles');
 }

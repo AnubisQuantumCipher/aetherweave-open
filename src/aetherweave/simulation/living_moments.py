@@ -252,6 +252,41 @@ def _discussions(world):
             if r.actor_id == world.protagonist_id and r.year == world.current_year and r.shared_minutes]
 
 
+class OutingContextError(ValueError):
+    """No independent response is requested when the pair lacks context."""
+
+
+def _mixed_age_context(world, player, npc, edge):
+    """Only called for a reciprocal pair with exactly one adult."""
+    actor, target = player.id, npc.id
+    tree = FamilyTree.from_graph(world.graph, character_ids=world.characters)
+    if excludes_romance(world.graph, tree, actor, target):
+        return True
+    # MentorAgent tags the pupil's outgoing edge. An arbitrary coaching
+    # description, affection level or gift does not establish this role.
+    if world.current_year - npc.birth_year >= 18 and len(edge.history) <= 128:
+        tags = [h for h in edge.history if h.get("kind") == "mentor_tagged"]
+        if len(tags) == 1:
+            year = tags[0].get("year")
+            if (type(year) is int and max(player.birth_year, npc.birth_year + 18) <= year
+                    <= world.current_year and tags[0].get("summary") == f"recognized {npc.name} as a mentor"):
+                return True
+    # Keep an existing childhood friendship as the older friend turns 18.
+    # Use the same two-year cohort as the initial world's seeded friends.
+    if abs(player.birth_year - npc.birth_year) > 2:
+        return False
+    if target in {f"friend_{i}_of_{actor}" for i in range(3)}:
+        return True
+    from .living_relationships import _life_start
+    for event in world.event_log[_life_start(world):MAX_EVENTS]:
+        if (event.origin == "agent:social" and event.tags == ["social", "new_tie"]
+                and event.involved == [target] and event.category == "social"
+                and max(player.birth_year, npc.birth_year) + 5 <= event.year
+                < min(player.birth_year, npc.birth_year) + 18 and event.year <= world.current_year):
+            return True
+    return False
+
+
 def _participants(world: WorldState, target_id: str, mode: Mode):
     p=world.protagonist_id
     if (world.schema_version!=2 or type(target_id) is not str or not 1<=len(target_id)<=128 or
@@ -265,6 +300,11 @@ def _participants(world: WorldState, target_id: str, mode: Mode):
     if derive_life_context(world).status in ("deceased","hospitalized","incarcerated") or _unavailable(npc,world.current_year):
         raise ValueError("An outing is not available in the participants' present circumstances.")
     age=world.current_year-player.birth_year
+    if (mode == "social" and (age < 18) != (world.current_year - npc.birth_year < 18)
+            and not _mixed_age_context(world, player, npc, a)):
+        raise OutingContextError(
+            "A child and an adult need a recorded family, mentoring or childhood friendship "
+            "connection for an outing. Choose another eligible contact. No invitation was sent.")
     if mode=="date":
         j=world.relationship_journey
         if (age<18 or world.current_year-npc.birth_year<18 or
@@ -289,6 +329,8 @@ def outing_options(world: WorldState, target: str) -> dict:
     for mode in ("social", "date"):
         try:
             player, _, _, _, age, _ = _participants(world, target, mode)
+        except OutingContextError as exc:
+            return {"modes": [], "activities": [], "blocker": str(exc)}
         except ValueError:
             continue
         modes.append(mode)

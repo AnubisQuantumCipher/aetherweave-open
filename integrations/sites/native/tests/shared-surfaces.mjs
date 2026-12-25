@@ -117,6 +117,10 @@ async function exercise(){
   return run(worker,staged,DB,database,()=>{interruptNext=true;});
  }
  hooks.deregister();
+ if(process.argv[2]==='--outing-context'){
+  const {run}=await import('./outing-context.mjs');
+  return run(worker,DB);
+ }
  if(process.argv[2]==="--intents"){
   const {run}=await import("./product-intents.mjs");
   return run(worker,DB,database,()=>{interruptNext=true;});

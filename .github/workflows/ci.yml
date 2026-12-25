@@ -255,6 +255,13 @@ jobs:
           node tests/shared-surfaces.mjs --promises
           node tests/shared-surfaces.mjs --audience
           node tests/shared-native.mjs --pending-only
+      - name: Childhood outing context and legacy continuity
+        run: |
+          export PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src:$GITHUB_WORKSPACE/tests:$GITHUB_WORKSPACE/integrations/chatgpt:$GITHUB_WORKSPACE/integrations/sites/native/source:$GITHUB_WORKSPACE/integrations/sites/native/tests"
+          python -W error tests/test_outing_context.py -v
+          node tests/shared-surfaces.mjs --outing-context
+          node tests/shared-native.mjs --outing-context
       - name: Marriage authority through actual hosted worker
         run: |
           cd ../../..

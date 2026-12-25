@@ -21,13 +21,14 @@ def _check(kind, parameters):
 
 def catalog(world):
     """Discover available mechanics, including previously supported entry points."""
+    available = everyday_agency.status(world)
     return {
         "year": world.current_year,
         "read_only": True,
         "kinds": [
             {"kind": "everyday", "parameters": sorted(_KEYS["everyday"]),
              "description": "Compose ordered self-directed actions across health, leisure, study, work and finances.",
-             "availability": everyday_agency.status(world),
+             "availability": available,
              "example": {"actions": [{"kind":"rest","subject":"","minutes":60,"amount_cents":0}], "budget_cents":0},
              "step_contract":"Every step has exactly kind, subject, integer minutes and integer amount_cents. Use the catalog IDs or an allowed plain recreation label; Use amount_cents for debt, exact gift, set_limit or pay_bill. Optional integer day 1–365 on first step only. See availability.contracts for prices, subjects and progress."},
             {"kind": "journey", "parameters": sorted(_KEYS["journey"]),
@@ -43,7 +44,7 @@ def catalog(world):
             "home": "buy_title with exact location, then move_home. A generic asset does not establish ownership.",
             "work": "Ordinary work improves performance with no immediate wages. Preview inventory_count_v1 separately for immediate cash if eligible.",
             "study": "course for a vocational certificate, then apply_job if eligible. project requires employment.",
-            "support": "care_visit for time with a willing adult, gift_support for money. Never replace one with the other.",
+            "support": available["kind_blockers"]["care_visit"] or "care_visit for time with a willing adult, gift_support for money. Never replace one with the other.",
             "family_planning": "Use family_talk, then a separately confirmed pregnancy_self or pregnancy_partner attempt. Pregnancy uses an explicit fictional gestational role and independent partner response; only a later confirmed annual turn may record birth. No adoption mechanic yet.",
             "romantic_conversation": "Use marriage_talk to invite an adult partner to discuss the future; private_intimacy is a separately consented, non-graphic private event. Neither implies engagement or parenthood. Respect refusal.",
             "household": "Accepted proposal, then wedding, then share_home at your occupied studio. Each invitation has its own answer.",

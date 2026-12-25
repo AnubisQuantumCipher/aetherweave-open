@@ -546,8 +546,11 @@ def status(world: WorldState):
         if pid!=p.id and world.graph.get(p.id,pid) is not None and world.graph.get(pid,p.id) is not None:
             person=world.characters[pid]
             gift_contacts.append({"target_id":pid,"name":person.name[:160],"blocker":blocked["gift_support"] or _gift_blocker(world,pid)})
+    terms = ledger.catalog(world,gift_contacts)
+    if blocked["care_visit"]:
+        terms["rules"]["care_visit"]["subjects"] = []
     return {"year": world.current_year, "actor_id": p.id,
-            "contracts":ledger.catalog(world,gift_contacts),
+            "contracts":terms,
             "remaining_plans": max(0,MAX_PLANS-used),
             "remaining_activity_minutes": max(0,MAX_YEAR_MINUTES-minutes),
             "maximum_plan_minutes": MAX_PLAN_MINUTES, "maximum_budget_cents": MAX_BUDGET,
@@ -583,6 +586,8 @@ def _activity_blocker(world, kind):
         return reading.blocker(world)
     if kind in {"practice","hobby"} and age<8:
         return "This child is too young for a tracked self-directed skill or hobby."
+    if kind == "care_visit" and age < 18:
+        return "Offering a care visit requires age 18 or older. The other adult can accept or decline."
     if age < 18 and (kind in contracts.ROMANCE or kind in extensions.PREGNANCY or kind == "family_talk"):
         return "This choice requires two adult partners (18+)."
     if (kind in MONEY_KINDS or kind in {"apply_job","work","budget"}) and age<18:
